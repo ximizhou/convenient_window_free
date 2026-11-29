@@ -8,18 +8,18 @@
 <p>A fast, local Windows 11 companion for edge hiding, hot corners, mouse gestures, window layouts, and pinned screenshots.</p>
 
 <p>
-  <a href="https://github.com/ximizhou/convenient_window_free/releases/tag/v0.6.11"><img src="https://img.shields.io/badge/Desktop-v0.6.11-3f6ee4?style=for-the-badge" alt="Desktop stable 0.6.11"></a>
+  <a href="https://github.com/ximizhou/convenient_window_free/releases/tag/v0.6.12"><img src="https://img.shields.io/badge/Desktop-v0.6.12-3f6ee4?style=for-the-badge" alt="Desktop stable 0.6.12"></a>
   <img src="https://img.shields.io/badge/Windows_11-x64-1f2937?style=for-the-badge" alt="Windows 11 x64">
   <img src="https://img.shields.io/badge/100%25_Local-No_Cloud-15915c?style=for-the-badge" alt="100% Local">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-PolyForm_NC-6366f1?style=for-the-badge" alt="PolyForm Noncommercial 1.0.0"></a>
 </p>
 
 <p>
-  <a href="https://github.com/ximizhou/convenient_window_free/releases/download/v0.6.11/convenient-window-0.6.11-windows-x64-setup.exe"><strong>⬇ Download Installer</strong></a>
+  <a href="https://github.com/ximizhou/convenient_window_free/releases/download/v0.6.12/convenient-window-0.6.12-windows-x64-setup.exe"><strong>⬇ Download Installer</strong></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/ximizhou/convenient_window_free/releases/download/v0.6.11/convenient-window-0.6.11-windows-x64-portable.zip">Portable ZIP</a>
+  <a href="https://github.com/ximizhou/convenient_window_free/releases/download/v0.6.12/convenient-window-0.6.12-windows-x64-portable.zip">Portable ZIP</a>
   &nbsp;·&nbsp;
-  <a href="docs/release-notes/0.6.11.md">Release Notes</a>
+  <a href="docs/release-notes/0.6.12.md">Release Notes</a>
   &nbsp;·&nbsp;
   <a href="#also-available-in-dsh">DSH Plugin</a>
 </p>
@@ -136,7 +136,7 @@ Windows multitasking shouldn't feel like hunting for tiny title bars and minimiz
 
 ## Quick Start
 
-1. **Download & run**: Grab the [**Windows Installer**](https://github.com/ximizhou/convenient_window_free/releases/download/v0.6.11/convenient-window-0.6.11-windows-x64-setup.exe) (recommended) or unzip the [**Portable ZIP**](https://github.com/ximizhou/convenient_window_free/releases/download/v0.6.11/convenient-window-0.6.11-windows-x64-portable.zip). Everything is bundled—no extra helper download needed.
+1. **Download & run**: Grab the [**Windows Installer**](https://github.com/ximizhou/convenient_window_free/releases/download/v0.6.12/convenient-window-0.6.12-windows-x64-setup.exe) (recommended) or unzip the [**Portable ZIP**](https://github.com/ximizhou/convenient_window_free/releases/download/v0.6.12/convenient-window-0.6.12-windows-x64-portable.zip). Everything is bundled—no extra helper download needed.
 2. **Turn on what you like**: Open Convenient Window from the system tray, flip the master switch on, and enable the features you want.
 3. **Try edge hiding right away**: Drag any normal window to a screen edge until the blue line appears, then release (at the top edge, pause briefly until the line fills so regular Windows Snap still works). Move your mouse to the edge to bring it back.
 
@@ -147,11 +147,11 @@ Closing the settings window keeps Convenient Window active in the tray. Use the 
 
 - **Platform**: Published packages target **Windows 11 x64**. macOS and Linux builds are not published for this release.
 - **100% Local**: Window control, settings, and OCR run locally on your machine. OCR uses your installed Windows language packs and never uploads screenshots.
-- **Unsigned builds & checksums**: Binaries are currently unsigned, so Windows SmartScreen may show an unknown-publisher prompt. Every [release](https://github.com/ximizhou/convenient_window_free/releases/tag/v0.6.11) ships `SHA256SUMS` and `artifact-manifest.json` so you can verify file integrity.
+- **Unsigned builds & checksums**: Binaries are currently unsigned, so Windows SmartScreen may show an unknown-publisher prompt. Every [release](https://github.com/ximizhou/convenient_window_free/releases/tag/v0.6.12) ships `SHA256SUMS` and `artifact-manifest.json` so you can verify file integrity.
 - **Updating the portable edition**: Extract the new archive over your existing folder—your settings live in Local AppData and stay intact.
 - **Taskbar material (Experimental)**: Off by default; supports transparent, acrylic, and tinted styles on supported Windows 11 systems.
 
-[All releases](https://github.com/ximizhou/convenient_window_free/releases) · [v0.6.10 rollback](https://github.com/ximizhou/convenient_window_free/releases/tag/v0.6.10)
+[All releases](https://github.com/ximizhou/convenient_window_free/releases) · [v0.6.11 rollback](https://github.com/ximizhou/convenient_window_free/releases/tag/v0.6.11)
 
 </details>
 

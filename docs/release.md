@@ -1,6 +1,6 @@
 # Release Process
 
-Version 0.6.11 is the current stable Windows 11 x64 release. The user accepted the helper and desktop releases on November 20, 2026; the existing assets were promoted without rebuilding or re-uploading. Version 0.6.10 remains available for rollback. See the [0.6.11 release notes](release-notes/0.6.11.md) and [acceptance scope](testing.md#0611-online-acceptance).
+Version 0.6.12 is the current stable Windows 11 x64 release. The user accepted the helper and desktop releases on November 29, 2026; the existing assets were promoted without rebuilding or re-uploading. Version 0.6.11 remains available for rollback. See the [0.6.12 release notes](release-notes/0.6.12.md).
 
 Version 0.6.5 remains available as an older stable release with its own immutable assets and build source `57c52d8c4d3beed12fdc2b9ae1ba3a91bfa9fa16`.
 
