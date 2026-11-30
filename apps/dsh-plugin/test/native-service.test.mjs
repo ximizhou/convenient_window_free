@@ -1,10 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import * as native from '../host/native-service.js';
+import { root } from '../host/assets.js';
 import childProcess from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
+
+// The native payload is a build artifact (`*.exe` is gitignored), so a clean checkout has no
+// bytes to hand the service. `npm run prepack` builds and verifies them; cases that need a live
+// payload skip there instead of failing on a missing artifact.
+const payloadSkip = existsSync(join(root, 'lib', 'cw-dsh-native.exe'))
+  ? false
+  : 'pinned native payload is not built in this checkout';
 
 async function fixture(t) {
   const children = [];
@@ -57,7 +67,7 @@ test('native deadlines bound ordinary operations and allow time for interactive 
   assert.equal(native.nativeDeadline('status', 0), 10_000);
 });
 
-test('call and send apply default deadlines to pending requests', async (t) => {
+test('call and send apply default deadlines to pending requests', { skip: payloadSkip }, async (t) => {
   const { service, session } = await fixture(t);
   const scheduled = [];
   const set = globalThis.setTimeout;
@@ -82,7 +92,7 @@ test('call and send apply default deadlines to pending requests', async (t) => {
   assert.equal(session.pending.size, 0);
 });
 
-test('a timed out request terminates its native session and rejects every pending operation', async (t) => {
+test('a timed out request terminates its native session and rejects every pending operation', { skip: payloadSkip }, async (t) => {
   const { service, session } = await fixture(t);
   const cleared = t.mock.method(globalThis, 'clearTimeout');
   let readerClosed = false;
@@ -114,7 +124,7 @@ test('a timed out request terminates its native session and rejects every pendin
   await assert.rejects(service.send(session, 'status'), /native-disconnected/);
 });
 
-test('native exit clears pending timers and its reader exactly once', async (t) => {
+test('native exit clears pending timers and its reader exactly once', { skip: payloadSkip }, async (t) => {
   const { service, session } = await fixture(t);
   const cleared = t.mock.method(globalThis, 'clearTimeout');
   let readerCloses = 0;
@@ -141,7 +151,7 @@ test('native exit clears pending timers and its reader exactly once', async (t) 
   assert(cleared.mock.calls.some(({ arguments: args }) => args[0] === entry.timer));
 });
 
-test('a timeout avoids killing a process that has already exited', async (t) => {
+test('a timeout avoids killing a process that has already exited', { skip: payloadSkip }, async (t) => {
   const { service, session } = await fixture(t);
   session.child.exitCode = 0;
   await assert.rejects(service.send(session, 'status', null, 5), /native-busy/);
@@ -150,7 +160,7 @@ test('a timeout avoids killing a process that has already exited', async (t) => 
   assert.equal(service.session, null);
 });
 
-test('graceful close does not kill an already exited child while its streams close', async (t) => {
+test('graceful close does not kill an already exited child while its streams close', { skip: payloadSkip }, async (t) => {
   const { service, session } = await fixture(t);
   const original = globalThis.setTimeout;
   let forceClose;
@@ -166,7 +176,7 @@ test('graceful close does not kill an already exited child while its streams clo
   await closing;
 });
 
-test('the native environment forwards NUMBER_OF_PROCESSORS without the misspelled key', async (t) => {
+test('the native environment forwards NUMBER_OF_PROCESSORS without the misspelled key', { skip: payloadSkip }, async (t) => {
   const expected = process.env.NUMBER_OF_PROCESSORS;
   const { session } = await fixture(t);
   assert.equal(session.child.options.env.NUMBER_OF_PROCESSORS, expected);
