@@ -19,6 +19,19 @@ fn main() {
     println!("cargo:rustc-env=CW_DSH_PACKAGE_NAME={name}");
     let source = "../../desktop/src-tauri/src/windows_autostart.rs";
     println!("cargo:rerun-if-changed={source}");
+    // The native host compiles sources that live outside its own crate. Without
+    // these declarations cargo keeps a stale binary when one of them changes.
+    for shared in [
+        "../../desktop/src-tauri/src/adjustment_hud.rs",
+        "../../desktop/src-tauri/src/command_broker.rs",
+        "../../desktop/src-tauri/src/startup_manager.rs",
+        "../../desktop/src-tauri/src/windows_elevation.rs",
+        "../../desktop/src-tauri/src/windows_lifecycle.rs",
+        "../../desktop/src-tauri/src/supervisor.rs",
+        "../../../shared/windows_process.rs",
+    ] {
+        println!("cargo:rerun-if-changed={shared}");
+    }
     let mut code = fs::read_to_string(source).expect("desktop autostart source");
     for (old, new) in [
         (

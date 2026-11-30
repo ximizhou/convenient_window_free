@@ -1,13 +1,13 @@
 {
   "name": "dsh-convenient-window",
-  "version": "0.2.0",
+  "version": "0.2.0-adapt.3",
   "productVersion": "0.6.12",
   "description": "Convenient Window desktop control panel for DeepSeek Harness on Windows",
   "type": "module",
   "license": "SEE LICENSE IN LICENSE",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ximizhou/convenient_window_free.git",
+    "url": "git+https://github.com/zeki520/convenient_window_free.git",
     "directory": "apps/dsh-plugin"
   },
   "keywords": [
@@ -20,7 +20,7 @@
     "贴边隐藏"
   ],
   "engines": {
-    "dsh": "0.2.2-rc.5"
+    "dsh": "0.2.2-rc.1 || 0.2.2-rc.5"
   },
   "exports": {
     ".": "./host/index.js",
@@ -50,14 +50,17 @@
     "runtime-assets.json",
     "payload/*",
     "cordis.patch.yml",
-    "README.md"
+    "README.md",
+    "ADAPTATION.md",
+    "CHANGELOG.md",
+    "AUDIT-REPORT.md"
   ],
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "node scripts/build.mjs && node --test test/*.test.mjs",
     "build:native": "node scripts/build-native.mjs",
     "stage:helper": "node scripts/stage-helper.mjs",
-    "prepack": "node scripts/build.mjs && node scripts/check-package.mjs",
+    "prepack": "node scripts/build.mjs && node scripts/pin-native.mjs && node scripts/check-package.mjs",
     "test:native": "node scripts/test-native.mjs",
     "test:desktop": "node scripts/test-desktop.mjs"
   },
@@ -67,9 +70,15 @@
     "playwright-core": "1.55.0",
     "prettier": "3.6.2",
     "prettier-plugin-svelte": "3.4.0",
+    "semver": "^7.7.2",
     "svelte": "5.56.8"
   },
-  "homepage": "https://github.com/ximizhou/convenient_window_free",
+  "homepage": "https://github.com/zeki520/convenient_window_free/tree/release/dsh-0.2.0-adapt.3",
+  "upstream": {
+    "repository": "https://github.com/ximizhou/convenient_window_free",
+    "tag": "dsh-v0.2.0",
+    "commit": "e3c783dbdbfd637f6ded8d2ede024b142d83a95b"
+  },
   "os": [
     "win32"
   ],

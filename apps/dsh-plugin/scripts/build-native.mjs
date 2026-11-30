@@ -22,7 +22,9 @@ const desktopLock = await readFile(
 );
 if (
   (await readFile(join(native, 'Cargo.lock'), 'utf8'))
-    .replace('name = "cw-dsh-native"', 'name = "convenient-window"')
+    // Every occurrence has to be renamed: the desktop lock can mention the
+    // package more than once, and a partial rename hides a dependency change.
+    .replaceAll('name = "cw-dsh-native"', 'name = "convenient-window"')
     .replaceAll('\r\n', '\n') !== desktopLock.replaceAll('\r\n', '\n')
 )
   throw Error(

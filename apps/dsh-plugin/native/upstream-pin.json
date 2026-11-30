@@ -1,0 +1,24 @@
+{
+  "upstream": {
+    "repository": "https://github.com/ximizhou/convenient_window_free",
+    "tag": "dsh-v0.2.0",
+    "commit": "e3c783dbdbfd637f6ded8d2ede024b142d83a95b",
+    "package": "dsh-convenient-window",
+    "version": "0.2.0",
+    "productVersion": "0.6.12",
+    "release": "https://github.com/ximizhou/convenient-window-helper-releases/releases/tag/v0.6.12"
+  },
+  "exe": {
+    "name": "cw-dsh-native.exe",
+    "sha256": "92880e1fe2fedeed9fd4c323158b940da280060bd47366d9ce372990d3410d42",
+    "bytes": 9771520
+  },
+  "hudJs": {
+    "sha256": "5ad6710b3ed8cf764dccfb48868aa3ff0663323989bd2746f0b6e7d24d772ca9",
+    "bytes": 159410
+  },
+  "notices": "781b41ce421cceb78d907eb18017cab817724db83626f91a911281d1e0096b15",
+  "nativeInputs": "85a0f3b902c14149b1513690a07696b52fc3e4520c3bf7663788fe672146e2fc",
+  "reuseInputs": "79617c3427a6fde99e29bab7ec97979d6cd11265b3afe7836c1d90c1c22f7ca4",
+  "generatedHudSha256": "9c0a59d74c6462d07da8faf64e430edb224344585d6fce4f1fc9e7ce3ddd1ff4"
+}

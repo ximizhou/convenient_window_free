@@ -4,7 +4,9 @@ export { name };
 export const inject = ['slots', 'locale'];
 const ID = 'convenient-window';
 function Shell({ language }) {
-  const url = new URL('convenient-window/panel.html', document.baseURI);
+  // The panel route is registered at the origin root, so the URL must not be resolved
+  // against a base path the host may use for its own routes.
+  const url = new URL('/convenient-window/panel.html', location.origin);
   url.searchParams.set('lang', language);
   return React.createElement('iframe', {
     title: name,
@@ -18,6 +20,11 @@ function Shell({ language }) {
       border: 0,
     },
     allow: 'clipboard-write',
+    // The panel only needs its own document: no top-level navigation, no forms, no
+    // plugins. Scripts and same-origin access stay on, because the panel talks to
+    // the host over its own origin.
+    sandbox:
+      'allow-scripts allow-same-origin allow-downloads allow-popups allow-modals',
   });
 }
 function Mark({ size = 20 }) {
