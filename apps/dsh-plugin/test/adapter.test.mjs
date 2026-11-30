@@ -342,7 +342,7 @@ test('package and native asset versions agree without install hooks', () => {
   for (const k of ['preinstall', 'install', 'postinstall', 'prepare'])
     assert.equal(metadata.scripts[k], undefined);
   assert.equal(metadata.name, 'dsh-convenient-window');
-  assert.equal(metadata.version, '0.2.0-beta.3');
+  assert.equal(metadata.version, '0.2.0');
 });
 
 test('publishes the same name in the lockfile, Cordis backend and compiled sidebar', async () => {

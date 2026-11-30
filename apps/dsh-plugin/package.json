@@ -1,7 +1,7 @@
 {
   "name": "dsh-convenient-window",
-  "version": "0.2.0-beta.3",
-  "productVersion": "0.6.11",
+  "version": "0.2.0",
+  "productVersion": "0.6.12",
   "description": "Convenient Window desktop control panel for DeepSeek Harness on Windows",
   "type": "module",
   "license": "SEE LICENSE IN LICENSE",

@@ -1,6 +1,6 @@
 [package]
 name = "cw-dsh-native"
-version = "0.6.11"
+version = "0.6.12"
 description = "Native Windows services for the Convenient Window DSH panel"
 authors = ["ximizhou"]
 edition = "2021"

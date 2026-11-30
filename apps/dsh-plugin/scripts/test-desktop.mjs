@@ -220,6 +220,10 @@ try {
         legacyV2,
         'c713a4815860e5f0c1c6d404a91d28ef017080eebd8175bbd49195be00bc1b25',
       ],
+      [
+        `${metadata.name}-0.2.0-beta.3.tgz`,
+        'c06691a5a736e455c2c26486e6f030d62cf78bc64f8585c876183d68c14aae2e',
+      ],
     ]);
     assert.equal(
       known.get(basename(old)),
@@ -254,10 +258,14 @@ try {
       },
     });
     await writeFile(join(dir, 'settings.json'), oldBytes);
-    if (basename(old) === legacyV2) {
+    const sameNameUpgrade = basename(old).startsWith(`${metadata.name}-`);
+    if (basename(old) === legacyV2 || sameNameUpgrade) {
       // Exercise the previous package itself, including the old host's persistence rules.
       app = await boot();
-      const oldPanel = await panelPage(app, /^(便捷窗口|Convenient Window)$/);
+      const oldPanel = await panelPage(
+        app,
+        sameNameUpgrade ? metadata.name : /^(便捷窗口|Convenient Window)$/,
+      );
       await oldPanel.page.evaluate(async () => {
         const path = '/convenient-window/control';
         const snapshot = await (await fetch(path)).json();
@@ -292,10 +300,12 @@ try {
       for (const name of ['panel-settings.json', 'panel-view.json'])
         savedFiles.set(name, await readFile(join(dir, name)));
     }
-    await cli(['plugin', '--profile', 'desktop', 'remove', legacyPackage]);
-    await assert.rejects(stat(join(profile, 'node_modules', legacyPackage)), {
-      code: 'ENOENT',
-    });
+    if (!sameNameUpgrade) {
+      await cli(['plugin', '--profile', 'desktop', 'remove', legacyPackage]);
+      await assert.rejects(stat(join(profile, 'node_modules', legacyPackage)), {
+        code: 'ENOENT',
+      });
+    }
   }
   const installed = await cli([
     'plugin',
@@ -308,6 +318,11 @@ try {
   ]);
   assert(!/downloaded [1-9]\d*/i.test(installed.stdout));
   const moduleDir = join(profile, 'node_modules', metadata.name);
+  const installedPackage = JSON.parse(
+    await readFile(join(moduleDir, 'package.json'), 'utf8'),
+  );
+  assert.equal(installedPackage.version, metadata.version);
+  assert.equal(installedPackage.productVersion, assets.version);
   const manifest = JSON.parse(
     await readFile(join(profile, 'package.json'), 'utf8'),
   );
