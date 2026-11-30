@@ -138,15 +138,15 @@ DSH 侧栏 → 独立文档内的桌面 App.svelte + styles.css（同一份源�
 
 为已验收的插件提交创建 `dsh-v<插件版本>` Tag，并将实装验收通过的 `.tgz` 附在 GitHub Pre-release 中。桌面和 DSH 插件共用[产品 Releases 入口](https://github.com/ximizhou/convenient_window_free/releases)。
 
-将同一个 `.tgz` 发布到所选 npm 渠道。候选需要测试分发时用 `beta`；转正式后由发布者将已验收的同一包发布到 `latest`。先预览包名、版本和文件清单，再创建待发布条目；不要在转正式时重打包。下面为候选频道示例，正式发布时改用 `--tag latest`。将路径换成本次验收文件。
+将同一个 `.tgz` 发布到所选 npm 渠道。候选需要测试分发时用 `beta`；转正式后由发布者将已验收的同一包发布到 `latest`。先预览包名、版本和文件清单，再由发布者在自己的终端执行发布；不要在转正式时重打包。下面为候选频道示例，正式发布时改用 `--tag latest`。将路径换成本次验收文件。
 
 ```powershell
 $pkg = (Resolve-Path -LiteralPath '<本轮验收的 .tgz>').Path
-npm.cmd stage publish "$pkg" --dry-run --access public --tag beta --registry=https://registry.npmjs.org/
-npm.cmd stage publish "$pkg" --access public --tag beta --registry=https://registry.npmjs.org/
+npm.cmd publish "$pkg" --dry-run --access public --tag beta --registry=https://registry.npmjs.org/
+npm.cmd publish "$pkg" --access public --tag beta --registry=https://registry.npmjs.org/
 ```
 
-包所有者在 npm 的 **Staged Packages** 页面批准并完成双重验证。批准后查官方源的 `beta` 指向，匿名下载 npm 和 GitHub 两边的包，核对大小及 SHA-256，再在全新的 DSH `desktop` 配置按发布页命令试装。见 [npm 暂存发布说明](https://docs.npmjs.com/cli/v11/commands/npm-stage/)。
+发布者按 npm 提示完成登录和双重验证。发布后查询所选标签的实际指向，匿名下载 npm 和 GitHub 两边的包，核对大小及 SHA-256，再在全新的 DSH `desktop` 配置按发布页命令试装。`npm publish --dry-run` 只预览，不代表已经发布。见 [npm 发布说明](https://docs.npmjs.com/cli/v11/commands/npm-publish/)。
 
 要进入社区 `dshmarket` 搜索列表，先确认下方条目的 `main/apps/dsh-plugin` 链接可访问，给公开仓库添加 `dsh-plugin` topic，再向 `awesome-dsh-plugin` 提交子目录条目。填写带具体标签的 GitHub Release 附件地址，审核合并后在市场搜索并试装。[市场投稿说明](https://github.com/dsh-market/dsh-market/blob/main/README.zh.md) · [子目录与条目格式](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md)。
 
