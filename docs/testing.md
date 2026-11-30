@@ -1,5 +1,13 @@
 # Testing
 
+## DSH 0.2.0 candidate
+
+The [DSH 0.2.0 pre-release](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.2.0) bundles product/native/helper 0.6.12, built from clean commit `e3c783dbdbfd637f6ded8d2ede024b142d83a95b`. The 26-file archive is 6,364,890 bytes with SHA-256 `d1825fbad7c7b927489606d01701283015ba15bb9f4b424d62877f5760e3fb62`. On November 30, 2026, adapter tests (14), native lifecycle checks, fresh installation and direct same-name upgrade from the accepted beta.3 archive passed on Windows 11 x64 / DSH 0.2.2-rc.5. Installed bytes matched the archive; settings and exclusion preferences survived the upgrade. GitHub attachments, npm publication, market availability and user acceptance are separate states.
+
+The desktop acceptance script completes the host's welcome flow immediately after each launch, including initial profile creation: it selects the API setup entry and **Configure later**, then requires the plugin shell before proceeding. It never supplies an API key. Each test uses its own isolated profile; a new run still checks onboarding rather than inheriting a completed user profile. Failed onboarding saves a screenshot and fails the run. A visible API prompt during this short transition is expected; a persistent prompt must not be bypassed by weakening acceptance checks.
+
+These test-script and documentation changes do not alter or rebuild the accepted archive, its build commit or release tag. Real login/UAC, multi-monitor/DPI and everyday window behavior still require user acceptance.
+
 ## DSH 0.2.0-beta.3 acceptance
 
 Accepted package source: `9021bdc9ed346492f9bbfdd1ea23e3e823173d96` (`dsh-v0.2.0-beta.3`). The Windows 11 x64 / DSH 0.2.2-rc.5 package contains engine 0.6.11. On November 24, 2026, the adapter suite passed 14 tests; native lifecycle checks and an isolated DSH installation/old-name migration passed. The 26 installed files matched the accepted archive byte-for-byte. A fresh profile installed the npm beta from the official registry; GitHub and npm downloads matched the accepted 6,352,237-byte tarball with SHA-256 `c06691a5a736e455c2c26486e6f030d62cf78bc64f8585c876183d68c14aae2e`.

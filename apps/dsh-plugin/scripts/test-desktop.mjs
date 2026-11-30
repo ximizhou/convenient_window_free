@@ -89,6 +89,7 @@ async function boot() {
       shell,
     );
     assert.equal(await app.evaluate(() => process.env.DSH_HOME), home);
+    await finishOnboarding(app);
     return app;
   } catch (e) {
     await app.close();
@@ -104,32 +105,68 @@ async function lookup(fn) {
   }
   throw Error('Timed out waiting for the DSH shell.');
 }
+async function welcomeStep(page) {
+  // Prefer the explicit skip action. #api-key is only an entry button on
+  // DSH's login screen, never a reason to click or fill the key input.
+  for (const [label, button] of [
+    [
+      "configure later",
+      page.getByRole("button", {
+        name: /^(稍后配置|Configure later|Set up later|Skip for now)$/i,
+      }),
+    ],
+    ["skip key", page.locator("button#skip-key, a#skip-key")],
+    ["API setup entry", page.locator("button#api-key, a#api-key")],
+    ["continue", page.getByRole("button", { name: /^(继续|Continue)$/ })],
+  ]) {
+    const target = button.first();
+    if (await target.isVisible().catch(() => false)) {
+      await target.click({ timeout: 2000 });
+      console.log(`DSH onboarding: ${label} (no credential entered).`);
+      return true;
+    }
+  }
+  return false;
+}
+async function finishOnboarding(app) {
+  try {
+    await lookup(async () => {
+      const pages = app.windows().filter((p) => !p.isClosed());
+      for (const page of pages) if (await welcomeStep(page)) return false;
+      for (const page of pages)
+        if (
+          await page
+            .getByRole("button", { name: /^(插件|Plugins)$/ })
+            .first()
+            .isVisible()
+            .catch(() => false)
+        )
+          return true;
+      return false;
+    });
+    console.log(
+      "DSH onboarding complete: plugin shell ready without an API key.",
+    );
+  } catch (error) {
+    for (const [index, page] of app.windows().entries()) {
+      if (page.isClosed()) continue;
+      await page
+        .screenshot({ path: join(qa, `onboarding-failure-${index}.png`) })
+        .catch(() => {});
+    }
+    throw new Error(
+      "DSH onboarding did not reach the plugin shell; see QA screenshots.",
+      {
+        cause: error,
+      },
+    );
+  }
+}
 async function panelPage(app, label = metadata.name) {
   const page = await lookup(async () => {
     for (const p of app.windows()) {
       if (p.isClosed()) continue;
-      // Use the real welcome flow without entering any credential.
-      let handled = false;
-      for (const id of ['#skip-key', '#api-key']) {
-        if (
-          await p
-            .locator(id)
-            .isVisible()
-            .catch(() => false)
-        ) {
-          await p.locator(id).click();
-          handled = true;
-          break;
-        }
-      }
-      if (handled) continue;
-      const accept = p
-        .getByRole('button', { name: /^(继续|Continue)$/ })
-        .first();
-      if (await accept.isVisible().catch(() => false)) {
-        await accept.click().catch(() => {});
-        continue;
-      }
+      if (await welcomeStep(p)) continue;
       if (
         await p
           .getByRole('button', { name: label, exact: true })
