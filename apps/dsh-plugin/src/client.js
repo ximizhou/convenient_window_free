@@ -4,7 +4,9 @@ export { name };
 export const inject = ['slots', 'locale'];
 const ID = 'convenient-window';
 function Shell({ language }) {
-  const url = new URL('convenient-window/panel.html', document.baseURI);
+  // The panel route is registered at the origin root, so the URL must not be resolved
+  // against a base path the host may use for its own routes.
+  const url = new URL('/convenient-window/panel.html', location.origin);
   url.searchParams.set('lang', language);
   return React.createElement('iframe', {
     title: name,

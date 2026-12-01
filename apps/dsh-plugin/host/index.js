@@ -2,31 +2,34 @@ import { isAbsolute, join } from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { PanelController } from './panel-controller.js';
 import { metadata, root } from './assets.js';
+import { isKnownCode, statusForCode } from './errors.js';
 export const name = metadata.name;
 export const inject = ['webServer', 'connection', 'profileContext'];
 export const ROUTE = '/convenient-window/control';
 const loopIP = (a) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(a);
 export function permitted(req, connection) {
-  if (!loopIP(req.socket.remoteAddress) || !loopIP(req.socket.localAddress))
+  const socket = req?.socket;
+  if (!socket || !loopIP(socket.remoteAddress) || !loopIP(socket.localAddress))
     return false;
+  const headers = req?.headers ?? {};
   if (
-    !/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(
-      req.headers.host || '',
-    )
+    !/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(headers.host || '')
   )
     return false;
   if (
-    Object.keys(req.headers).some(
+    Object.keys(headers).some(
       (h) => h === 'forwarded' || h.startsWith('x-forwarded-'),
     )
   )
     return false;
-  if (
-    req.headers['sec-fetch-site'] &&
-    req.headers['sec-fetch-site'] !== 'same-origin'
-  )
+  if (headers['sec-fetch-site'] && headers['sec-fetch-site'] !== 'same-origin')
     return false;
-  return connection.requestRejection(req) === undefined;
+  try {
+    return connection.requestRejection(req) === undefined;
+  } catch {
+    // A host that cannot judge the request must not turn into a permissive answer.
+    return false;
+  }
 }
 export function dataDir(profile) {
   if (!profile || typeof profile.dir !== 'string' || !isAbsolute(profile.dir))
@@ -39,12 +42,21 @@ export function handler(ctl, connection) {
     res.once('close', () => abort.abort());
     const send = (s, v) => {
       if (res.destroyed) return;
+      // Serialize before the status line is written: a payload that cannot be encoded
+      // must not leave the response half-written and then fail a second time.
+      let body;
+      try {
+        body = JSON.stringify(v);
+      } catch {
+        body = JSON.stringify({ error: 'host-failed' });
+        s = 503;
+      }
       res.writeHead(s, {
         'content-type': 'application/json; charset=utf-8',
         'cache-control': 'no-store',
         'x-content-type-options': 'nosniff',
       });
-      res.end(JSON.stringify(v));
+      res.end(body);
     };
     try {
       if (!permitted(req, connection))
@@ -73,17 +85,17 @@ export function handler(ctl, connection) {
         return send(400, { error: 'invalid-command' });
       return send(200, await ctl.request(body, abort.signal));
     } catch (e) {
-      const known =
-        /^(stale|local-only|invalid-(?:command|settings)|cancelled|entry-changed|pick-again|invalid-state|missing-(?:dsh|profile)|native-(?:busy|disconnected|failed)|admin[A-Z]\w+|settings-unreadable|helper-(?:in-use|disconnected|start-failed|timeout)|stream-expired|stream-busy|owner-unavailable|ordinary-host-required|incompatible-helper|payload-invalid|unsupported-platform|apply-failed|stop-failed|power-off|startup-unavailable|unloaded)$/;
-      const code = known.test(e.message) ? e.message : 'host-failed';
-      return send(
-        code === 'stale' || code === 'helper-in-use'
-          ? 409
-          : code.startsWith('invalid-')
-            ? 400
-            : 503,
-        { error: code },
-      );
+      const code = isKnownCode(e?.message) ? e.message : 'host-failed';
+      try {
+        return send(statusForCode(code), { error: code });
+      } catch {
+        try {
+          res.destroy();
+        } catch {
+          // The peer is already gone; nothing else can be reported.
+        }
+        return undefined;
+      }
     }
   };
 }
@@ -110,6 +122,9 @@ export function apply(ctx) {
       handler: handler(ctl, ctx.connection),
     }),
   );
+  // The panel assets never change while the host runs, so they are read once and served
+  // from memory instead of hitting the disk on every panel request.
+  const cache = new Map();
   for (const [file, mime] of Object.entries(files))
     ctx.effect(() =>
       ctx.webServer.register({
@@ -122,7 +137,11 @@ export function apply(ctx) {
             return;
           }
           try {
-            const bytes = await readFile(join(root, 'lib', file));
+            let bytes = cache.get(file);
+            if (!bytes) {
+              bytes = await readFile(join(root, 'lib', file));
+              cache.set(file, bytes);
+            }
             res.writeHead(200, {
               'content-type': mime,
               'cache-control': 'no-store',

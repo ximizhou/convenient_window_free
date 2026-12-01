@@ -1,5 +1,5 @@
 // The DSH renderer never receives the engine token or a generic IPC/shell/file API.
-import { readFile, stat } from 'node:fs/promises';
+import { rename, readFile, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { verifyNative } from './native-service.js';
@@ -44,8 +44,27 @@ const allowedEvents = new Set([
 const plain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const idOk = (v) => typeof v === 'string' && /^[a-zA-Z0-9._:-]{1,128}$/.test(v);
 async function boundedJSON(path, limit) {
-  if ((await stat(path)).size > limit) throw Error('settings-unreadable');
-  return JSON.parse(await readFile(path, 'utf8'));
+  if ((await stat(path)).size > limit) {
+    const err = Error('settings-unreadable');
+    err.corrupt = true;
+    throw err;
+  }
+  const text = await readFile(path, 'utf8');
+  try {
+    return JSON.parse(text);
+  } catch {
+    const err = Error('settings-unreadable');
+    err.corrupt = true;
+    throw err;
+  }
+}
+function systemLanguage() {
+  const locale = Intl.DateTimeFormat().resolvedOptions().locale || '';
+  return /^zh/i.test(locale) ? 'zh-CN' : 'en-US';
+}
+export function resolvePanelLanguage(view) {
+  const saved = view?.['convenient-window-language'];
+  return saved === 'en-US' || saved === 'zh-CN' ? saved : systemLanguage();
 }
 export function cleanConfig(s) {
   if (
@@ -76,17 +95,60 @@ export function configuredCommands(cfg) {
       if (a?.kind === 'open-command' && a.value?.trim()) commands.add(a.value);
   return [...commands].sort();
 }
+// Every native request is validated before it reaches the native host: that host
+// runs in its own process, shows its own prompts and starts Windows processes, so an
+// unchecked payload must never get that far.
+export function validNativePayload(op, data) {
+  if (op === 'startup') {
+    const action = data?.action;
+    if (action === 'list') return true;
+    if (action === 'add')
+      return (
+        typeof data?.executablePath === 'string' &&
+        data.executablePath.length > 0 &&
+        data.executablePath.length < 1024 &&
+        typeof data?.name === 'string' &&
+        data.name.length <= 256
+      );
+    if (action === 'setEnabled')
+      return (
+        typeof data?.id === 'string' &&
+        data.id.length > 0 &&
+        data.id.length <= 256 &&
+        (typeof data?.revision === 'string' || Number.isSafeInteger(data?.revision)) &&
+        typeof data?.enabled === 'boolean'
+      );
+    return false;
+  }
+  if (op === 'pick' || op === 'login') return data === null || data === undefined;
+  if (op === 'set-login' || op === 'set-login-admin')
+    return typeof data === 'boolean';
+  if (op === 'language') return data === 'en-US' || data === 'zh-CN';
+  return false;
+}
+function corruptError() {
+  const err = Error('settings-unreadable');
+  err.corrupt = true;
+  return err;
+}
 export async function readPanel(dir) {
   try {
     const v = await boundedJSON(
       join(dir, 'panel-settings.json'),
       MAX_SETTINGS_STORAGE_BYTES + 1024,
     );
-    if (v.format !== 2 || !Number.isSafeInteger(v.rev) || v.rev < 0)
-      throw Error();
-    return { rev: v.rev, settings: cleanConfig(v.settings) };
+    if (!plain(v) || v.format !== 2 || !Number.isSafeInteger(v.rev) || v.rev < 0)
+      throw corruptError();
+    try {
+      return { rev: v.rev, settings: cleanConfig(v.settings) };
+    } catch {
+      throw corruptError();
+    }
   } catch (e) {
-    if (e.code !== 'ENOENT') throw Error('settings-unreadable');
+    if (e.code !== 'ENOENT') {
+      if (e.corrupt) throw e;
+      throw Error('settings-unreadable');
+    }
   }
   try {
     await stat(join(dir, 'settings.json'));
@@ -108,10 +170,11 @@ export async function loadView(dir) {
       !plain(v) ||
       Object.entries(v).some(([k, v]) => !keys.has(k) || typeof v !== 'string')
     )
-      throw Error();
+      throw corruptError();
     return v;
   } catch (e) {
     if (e.code === 'ENOENT') return {};
+    if (e.corrupt) throw e;
     throw Error('settings-unreadable');
   }
 }
@@ -132,25 +195,73 @@ export class PanelController {
     this.events = [];
     this.disposed = false;
     this.waiters = new Set();
+    this.verified = null;
     helper.onEnd = () => this.notify();
     helper.onFrame = (m) => this.record(m);
   }
-  load() {
-    return (this.loaded ??= Promise.all([
-      readPanel(this.dir),
-      loadView(this.dir),
-      Promise.all([verifyPayload(), verifyNative()]).then(
+  // The bundled payload cannot change while the host runs, so its verification is
+  // cached. The settings and view files can be changed by another panel tab or by
+  // an external tool, so they are re-read on every request: a cached revision would
+  // let a save overwrite newer settings.
+  verify() {
+    if (!this.verified)
+      this.verified = Promise.all([verifyPayload(), verifyNative()]).then(
         () => true,
-        () => false,
-      ),
+        () => {
+          this.verified = null;
+          return false;
+        },
+      );
+    return this.verified;
+  }
+  async quarantine(file) {
+    // Move damaged bytes aside once, preserving every distinct file for diagnosis.
+    const backup = join(
+      this.dir,
+      `${file}.corrupt-${Date.now()}-${randomUUID()}.bak`,
+    );
+    try {
+      await rename(join(this.dir, file), backup);
+    } catch (e) {
+      if (e.code !== 'ENOENT') throw Error('settings-unreadable');
+    }
+    return backup;
+  }
+  async readState() {
+    try {
+      return await readPanel(this.dir);
+    } catch (e) {
+      if (!e?.corrupt) throw e;
+      // Only quarantine definite JSON/format corruption; transient I/O locks surface
+      // settings-unreadable without moving a healthy user file aside.
+      await this.quarantine('panel-settings.json');
+      return {
+        rev: 0,
+        settings: { ...structuredClone(defaultSettings), enabled: false },
+      };
+    }
+  }
+  async readView() {
+    try {
+      return await loadView(this.dir);
+    } catch (e) {
+      if (!e?.corrupt) throw e;
+      await this.quarantine('panel-view.json');
+      return {};
+    }
+  }
+  load() {
+    return Promise.all([
+      this.readState(),
+      this.readView(),
+      this.verify(),
     ]).then(([v, view, valid]) => {
       this.v = v;
       this.view = view;
       this.payloadValid = valid;
       if (this.helper.native)
-        this.helper.native.lang =
-          view['convenient-window-language'] === 'en-US' ? 'en-US' : 'zh-CN';
-    }));
+        this.helper.native.lang = resolvePanelLanguage(view);
+    });
   }
   serial(fn) {
     const p = this.queue.then(fn);
@@ -216,17 +327,36 @@ export class PanelController {
   notify() {
     for (const wake of this.waiters) wake();
   }
+  // The helper may still be starting up. Waiting for its ready frame is better
+  // than failing the first observation and forcing the panel to rebuild its socket.
+  waitReady(signal, timeoutMs = 4000) {
+    if (this.ready) return Promise.resolve(true);
+    return new Promise((ok) => {
+      const wake = () => {
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', wake);
+        this.waiters.delete(wake);
+        ok(!!this.ready);
+      };
+      const timer = setTimeout(wake, timeoutMs);
+      this.waiters.add(wake);
+      signal?.addEventListener('abort', wake, { once: true });
+    });
+  }
   async observe(b, signal) {
     const check = () => {
       if (this.disposed || b.session !== this.session) throw Error('stale');
-      if (
-        !this.helper.running ||
-        !this.ready ||
-        (b.epoch && b.epoch !== this.epoch)
-      )
-        throw Error('helper-disconnected');
+      // An obsolete epoch means the helper restarted: the client has to restart the
+      // stream from the beginning instead of waiting for a dead session.
+      if (b.epoch && b.epoch !== this.epoch) throw Error('stream-expired');
     };
     check();
+    if (!this.helper.running) throw Error('helper-disconnected');
+    if (!this.ready) {
+      await this.waitReady(signal);
+      check();
+      if (!this.ready) throw Error('helper-disconnected');
+    }
     if (b.cursor === null)
       return {
         epoch: this.epoch,
@@ -298,10 +428,13 @@ export class PanelController {
     });
   }
   request(b, signal) {
+    if (signal?.aborted) return Promise.reject(Error('cancelled'));
     if (b?.action === 'observe') return this.observe(b, signal);
     return this.serial(async () => {
+      if (signal?.aborted) throw Error('cancelled');
       if (this.disposed) throw Error('unloaded');
       await this.load();
+      if (signal?.aborted) throw Error('cancelled');
       if (b === null) return this.snapshot();
       if (!plain(b) || b.session !== this.session) throw Error('stale');
       if (b.action === 'stop') {
@@ -320,6 +453,7 @@ export class PanelController {
           !(await this.helper.native.call('confirm-commands', added))
         )
           throw Error('cancelled');
+        if (signal?.aborted) throw Error('cancelled');
         const next = { rev: this.v.rev + 1, settings };
         await atomicJSON(this.dir, 'panel-settings.json', {
           format: 2,
@@ -360,27 +494,7 @@ export class PanelController {
       if (b.action === 'native') {
         if (!this.payloadValid && this.helper instanceof Helper)
           throw Error('payload-invalid');
-        if (
-          ![
-            'startup',
-            'pick',
-            'login',
-            'set-login',
-            'set-login-admin',
-            'language',
-          ].includes(b.op)
-        )
-          throw Error('invalid-command');
-        if (
-          b.op === 'startup' &&
-          !['list', 'add', 'setEnabled'].includes(b.data?.action)
-        )
-          throw Error('invalid-command');
-        if (
-          ['set-login', 'set-login-admin'].includes(b.op) &&
-          typeof b.data !== 'boolean'
-        )
-          throw Error('invalid-command');
+        if (!validNativePayload(b.op, b.data)) throw Error('invalid-command');
         if (b.op === 'language') {
           this.helper.native.lang = b.data === 'en-US' ? 'en-US' : 'zh-CN';
           if (!this.helper.native.child) return null;
@@ -431,10 +545,7 @@ export class PanelController {
           )
             throw Error('stale');
           const cfg = settingsForHelper(this.v.settings);
-          const lang =
-            this.view['convenient-window-language'] === 'en-US'
-              ? 'en-US'
-              : 'zh-CN';
+          const lang = resolvePanelLanguage(this.view);
           try {
             await this.helper.apply(
               cfg,

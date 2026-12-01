@@ -164,8 +164,8 @@
 </p>
 
 <p align="center">
-  <strong>DSH 插件 v0.2.0 候选 · 引擎 0.6.12</strong> · 已验收宿主 <strong>DSH 0.2.2-rc.5</strong>（Windows 11 x64）<br />
-  <a href="apps/dsh-plugin/README.md#安装">安装与升级说明</a> · <a href="https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.2.0">下载插件</a>
+  <strong>DSH 插件 v0.2.1 · 引擎 0.6.12</strong> · 兼容宿主 <strong>DSH 0.2.2-rc.1 / 0.2.2-rc.5</strong>（Windows 11 x64）<br />
+  <a href="apps/dsh-plugin/README.md#安装">安装与升级说明</a> · <a href="https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.2.1">下载插件</a>
 </p>
 
 > 插件已内置助手，无需单独下载。桌面版与 DSH 的配置互相独立；如果同时安装，请只开启其中一个的后台助手。

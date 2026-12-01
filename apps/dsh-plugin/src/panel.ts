@@ -7,21 +7,45 @@ import {
   configureHostBridge,
   type HostBridge,
 } from '../../desktop/src/host-bridge';
-import { init, start, save, call, text, elevate } from './globals.js';
+import {
+  init,
+  start,
+  save,
+  call,
+  text,
+  elevate,
+  showMessage,
+  INTERACTION_TIMEOUT_MS,
+} from './globals.js';
 async function importFile() {
   return new Promise<unknown | null>((ok, no) => {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = '.json,application/json';
-    input.oncancel = () => ok(null);
+    input.style.display = 'none';
+    document.body.appendChild(input);
+    const done = (v: unknown | null) => {
+      input.remove();
+      ok(v);
+    };
+    input.oncancel = () => done(null);
     input.onchange = async () => {
       try {
         const file = input.files?.[0];
-        if (!file) return ok(null);
+        if (!file) return done(null);
         if (file.size > 900 * 1024)
           throw Error(text('文件超过 900 KB', 'File exceeds 900 KB'));
-        ok(JSON.parse(await file.text()));
+        const parsed = JSON.parse(await file.text());
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
+          throw Error(
+            text(
+              '文件不是有效的便捷窗口设置',
+              'Not a valid Convenient Window settings file',
+            ),
+          );
+        done(parsed);
       } catch (e) {
+        input.remove();
         no(e);
       }
     };
@@ -48,12 +72,17 @@ async function exportFile(name: string, body: string) {
       throw e;
     }
   }
+  // A detached anchor is not a guaranteed download trigger: it has to be in the
+  // document when it is clicked.
   const a = document.createElement('a');
   const url = URL.createObjectURL(blob);
   a.href = url;
   a.download = name;
+  a.style.display = 'none';
+  document.body.appendChild(a);
   a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
   return true;
 }
 async function boot() {
@@ -61,7 +90,13 @@ async function boot() {
   const repo = 'https://github.com/ximizhou/convenient_window_free';
   let elevated: boolean | null = s.running ? s.elevated : false;
   const native = (op: string, data: unknown = null) =>
-    call({ action: 'native', op, data });
+    call(
+      { action: 'native', op, data },
+      undefined,
+      ['pick', 'startup', 'set-login', 'set-login-admin', 'confirm-commands'].includes(op)
+        ? INTERACTION_TIMEOUT_MS
+        : undefined,
+    );
   const login = async (op: string, admin = false, value?: boolean) => {
     try {
       const v = await native(op, value);
@@ -176,5 +211,5 @@ async function boot() {
 }
 void boot().catch((e) => {
   document.documentElement.dataset.appError = 'true';
-  document.querySelector('#panel-message')!.textContent = e.message;
+  showMessage(e.message);
 });

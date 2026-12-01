@@ -19,6 +19,8 @@ import {
   PanelController,
   readPanel,
   configuredCommands,
+  validNativePayload,
+  resolvePanelLanguage,
 } from '../host/panel-controller.js';
 import { defaultSettings } from '../lib/model.mjs';
 
@@ -335,6 +337,274 @@ test('loopback route rejects malformed requests, limits bodies and only exposes 
   ])
     assert.equal((await fetch(url, { method, body, headers })).status, status);
 });
+test('a damaged settings file is quarantined instead of locking the panel', async (t) => {
+  const { dir, c, cmd } = await fixture(t);
+  await cmd('save', {
+    settings: { ...(await c.request(null)).settings, enabled: true },
+  });
+  await writeFile(join(dir, 'panel-settings.json'), 'not json');
+  // The panel still answers and reports the default power state.
+  const s = await c.request(null);
+  assert.equal(s.settings.enabled, false);
+  // Repeated reads must not duplicate the same damaged bytes or leave them active.
+  await c.request(null);
+  await c.request(null);
+  const files = await readdir(dir);
+  const backups = files.filter((f) =>
+    f.startsWith('panel-settings.json.corrupt-'),
+  );
+  assert.equal(backups.length, 1, files.join(','));
+  assert.equal(await readFile(join(dir, backups[0]), 'utf8'), 'not json');
+  await assert.rejects(readFile(join(dir, 'panel-settings.json')), {
+    code: 'ENOENT',
+  });
+  // And a new save restores a valid file.
+  await cmd('save', { settings: { ...s.settings, enabled: true } });
+  const panel = JSON.parse(
+    await readFile(join(dir, 'panel-settings.json'), 'utf8'),
+  );
+  assert.equal(panel.format, 2);
+  assert.equal(panel.rev, 1);
+});
+test('damaged view files are moved once and distinct damage preserves unique backups', async (t) => {
+  const { dir, c } = await fixture(t);
+  t.mock.method(Date, 'now', () => 1700000000000);
+  const path = join(dir, 'panel-view.json');
+  await writeFile(path, 'broken view');
+  for (let i = 0; i < 3; i++) assert.deepEqual((await c.request(null)).view, {});
+  let backups = (await readdir(dir)).filter((f) =>
+    f.startsWith('panel-view.json.corrupt-'),
+  );
+  assert.equal(backups.length, 1);
+  await assert.rejects(readFile(path), { code: 'ENOENT' });
+  await writeFile(path, 'another broken view');
+  await c.request(null);
+  backups = (await readdir(dir)).filter((f) =>
+    f.startsWith('panel-view.json.corrupt-'),
+  );
+  assert.equal(backups.length, 2);
+  assert.deepEqual(
+    (
+      await Promise.all(backups.map((f) => readFile(join(dir, f), 'utf8')))
+    ).sort(),
+    ['another broken view', 'broken view'],
+  );
+});
+test('quarantine ignores a missing source but surfaces other rename errors', async (t) => {
+  const { dir, c } = await fixture(t);
+  await c.quarantine('missing.json');
+  await writeFile(join(dir, 'panel-settings.json'), 'damaged');
+  // Renaming a directory into itself fails on Windows and Unix (ENOENT differs).
+  await assert.rejects(c.quarantine('.'), /settings-unreadable/);
+  assert.equal(
+    await readFile(join(dir, 'panel-settings.json'), 'utf8'),
+    'damaged',
+  );
+});
+test('the host re-reads the settings revision instead of trusting a cached one', async (t) => {
+  const { dir, c } = await fixture(t);
+  const first = await c.request(null);
+  // Another tab writes a newer revision behind this panel's back.
+  await writeFile(
+    join(dir, 'panel-settings.json'),
+    JSON.stringify({ format: 2, rev: 5, settings: first.settings }),
+  );
+  await assert.rejects(
+    c.request({
+      session: first.session,
+      rev: 0,
+      action: 'save',
+      settings: first.settings,
+    }),
+    /stale/,
+  );
+});
+test('already aborted requests do not load state or invoke native operations', async (t) => {
+  const { dir, c, helper } = await fixture(t);
+  const before = await c.request(null);
+  let nativeCalls = 0;
+  helper.native = {
+    call: async () => {
+      nativeCalls++;
+      return true;
+    },
+  };
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(
+    c.request(
+      { session: before.session, action: 'native', op: 'set-login', data: true },
+      controller.signal,
+    ),
+    /cancelled/,
+  );
+  await writeFile(join(dir, 'panel-view.json'), 'damaged but unobserved');
+  await assert.rejects(c.request(null, controller.signal), /cancelled/);
+  assert.equal(
+    await readFile(join(dir, 'panel-view.json'), 'utf8'),
+    'damaged but unobserved',
+  );
+  assert.equal(nativeCalls, 0);
+});
+test('a queued request aborted while waiting does not invoke native operations', async (t) => {
+  const { c, helper } = await fixture(t);
+  const before = await c.request(null);
+  const settings = structuredClone(before.settings);
+  settings.mouseGestures.gestures[0].action = {
+    kind: 'open-command',
+    value: 'not run',
+  };
+  let confirm;
+  let entered;
+  const confirmation = new Promise((resolve) => {
+    confirm = resolve;
+  });
+  const prompt = new Promise((resolve) => {
+    entered = resolve;
+  });
+  let nativeCalls = 0;
+  helper.native = {
+    call: async (op) => {
+      if (op === 'confirm-commands') {
+        entered();
+        return confirmation;
+      }
+      nativeCalls++;
+      return true;
+    },
+  };
+  const saving = c.request({
+    session: before.session,
+    rev: before.rev,
+    action: 'save',
+    settings,
+  });
+  await prompt;
+  const controller = new AbortController();
+  const queued = assert.rejects(
+    c.request(
+      { session: before.session, action: 'native', op: 'set-login', data: true },
+      controller.signal,
+    ),
+    /cancelled/,
+  );
+  controller.abort();
+  confirm(true);
+  await saving;
+  await queued;
+  assert.equal(nativeCalls, 0);
+});
+test('a late native confirmation cannot commit an aborted save', async (t) => {
+  const { dir, c, helper } = await fixture(t);
+  const before = await c.request(null);
+  const settings = structuredClone(before.settings);
+  settings.mouseGestures.gestures[0].action = {
+    kind: 'open-command',
+    value: 'not run',
+  };
+  let confirm;
+  let entered;
+  const confirmation = new Promise((resolve) => {
+    confirm = resolve;
+  });
+  const prompt = new Promise((resolve) => {
+    entered = resolve;
+  });
+  helper.native = {
+    call: async (op, data) => {
+      assert.equal(op, 'confirm-commands');
+      assert.deepEqual(data, ['not run']);
+      entered();
+      return confirmation;
+    },
+  };
+  const controller = new AbortController();
+  const saving = assert.rejects(
+    c.request(
+      { session: before.session, rev: before.rev, action: 'save', settings },
+      controller.signal,
+    ),
+    /cancelled/,
+  );
+  await prompt;
+  controller.abort();
+  confirm(true);
+  await saving;
+  assert.deepEqual(await c.request(null), before);
+  await assert.rejects(readFile(join(dir, 'panel-settings.json')), {
+    code: 'ENOENT',
+  });
+});
+test('same-controller concurrent saves compare revisions at their serialized commit', async (t) => {
+  const { dir, c } = await fixture(t);
+  const before = await c.request(null);
+  const save = (enabled) =>
+    c.request({
+      session: before.session,
+      rev: before.rev,
+      action: 'save',
+      settings: { ...before.settings, enabled },
+    });
+  const results = await Promise.allSettled([save(true), save(false)]);
+  assert.deepEqual(results[0], { status: 'fulfilled', value: { rev: 1 } });
+  assert.equal(results[1].status, 'rejected');
+  assert.match(results[1].reason.message, /stale/);
+  const saved = JSON.parse(
+    await readFile(join(dir, 'panel-settings.json'), 'utf8'),
+  );
+  assert.equal(saved.rev, 1);
+  assert.equal(saved.settings.enabled, true);
+});
+test('native requests are validated before they reach the native host', () => {
+  assert(validNativePayload('startup', { action: 'list' }));
+  assert(
+    validNativePayload('startup', {
+      action: 'add',
+      executablePath: 'C:\\a.exe',
+      name: 'a',
+    }),
+  );
+  assert(
+    validNativePayload('startup', {
+      action: 'setEnabled',
+      id: 'x',
+      revision: 'r1',
+      enabled: true,
+    }),
+  );
+  assert(validNativePayload('set-login', true));
+  assert(validNativePayload('language', 'en-US'));
+  for (const [op, data] of [
+    ['startup', { action: 'remove' }],
+    ['startup', { action: 'add', executablePath: '', name: 'a' }],
+    ['startup', { action: 'setEnabled', id: 'x', revision: 'r1' }],
+    ['set-login', 'yes'],
+    ['language', 'fr-FR'],
+    ['pick', { path: 'C:\\a.exe' }],
+    ['unknown-op', null],
+  ])
+    assert.equal(
+      validNativePayload(op, data),
+      false,
+      op + ' ' + JSON.stringify(data),
+    );
+});
+test('resolvePanelLanguage preserves explicit preferences and falls back to system locale', () => {
+  assert.equal(
+    resolvePanelLanguage({ 'convenient-window-language': 'en-US' }),
+    'en-US',
+  );
+  assert.equal(
+    resolvePanelLanguage({ 'convenient-window-language': 'zh-CN' }),
+    'zh-CN',
+  );
+  const expected = /^zh/i.test(
+    Intl.DateTimeFormat().resolvedOptions().locale || '',
+  )
+    ? 'zh-CN'
+    : 'en-US';
+  assert.equal(resolvePanelLanguage({}), expected);
+});
 test('package and native asset versions agree without install hooks', () => {
   assert.equal(assets.platform, 'win32-x64');
   assert.equal(metadata.productVersion, assets.version);
@@ -342,7 +612,23 @@ test('package and native asset versions agree without install hooks', () => {
   for (const k of ['preinstall', 'install', 'postinstall', 'prepare'])
     assert.equal(metadata.scripts[k], undefined);
   assert.equal(metadata.name, 'dsh-convenient-window');
-  assert.equal(metadata.version, '0.2.0');
+  assert.equal(metadata.version, '0.2.1');
+});
+test('declares exactly the two supported DSH prereleases', () => {
+  const range = metadata.engines.dsh;
+  assert.equal(range, '0.2.2-rc.1 || 0.2.2-rc.5');
+  const exactVersions = new Set(range.split('||').map((v) => v.trim()));
+  for (const v of ['0.2.2-rc.1', '0.2.2-rc.5'])
+    assert.equal(exactVersions.has(v), true, v);
+  for (const v of [
+    '0.2.1',
+    '0.2.2-rc.0',
+    '0.2.2-rc.2',
+    '0.2.2',
+    '0.2.3-alpha.1',
+    '0.3.0',
+  ])
+    assert.equal(exactVersions.has(v), false, v);
 });
 
 test('publishes the same name in the lockfile, Cordis backend and compiled sidebar', async () => {

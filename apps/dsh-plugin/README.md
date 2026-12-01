@@ -22,11 +22,11 @@
 
 设置页直接复用独立桌面版，Windows 助手已装在插件包里，无需再下载一次。
 
-| 插件 | 内置窗口引擎 | 已验收环境 |
+| 插件 | 内置窗口引擎 | 声明兼容环境 |
 | --- | --- | --- |
-| **0.2.0** | **0.6.12** | Windows 11 x64、DSH **0.2.2-rc.5** |
+| **0.2.1** | **0.6.12** | Windows 11 x64、DSH **0.2.2-rc.5**（已验收）及 **0.2.2-rc.1**（社区适配验证） |
 
-[查看发布与下载](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.2.0) · [项目首页](../../README.zh-CN.md) · [反馈问题](https://github.com/ximizhou/convenient_window_free/issues/new/choose)
+[查看发布与下载](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.2.1) · [项目首页](../../README.zh-CN.md) · [反馈问题](https://github.com/ximizhou/convenient_window_free/issues/new/choose)
 
 ## 安装
 
@@ -36,13 +36,13 @@
 2. 打开 PowerShell，粘贴下面的命令并回车。安装时保持联网。
 
    ```powershell
-   dsh plugin --profile desktop add dsh-convenient-window@0.2.0 --ignore-scripts --registry=https://registry.npmjs.org/
+   dsh plugin --profile desktop add dsh-convenient-window@0.2.1 --ignore-scripts --registry=https://registry.npmjs.org/
    ```
 
 3. 安装成功后重新打开 DSH，点击左侧 **dsh-convenient-window**。
 4. 按需开启右上角的功能总开关，再打开需要的功能。首次安装默认关闭总开关。
 
-上面的命令固定本版，只有 npm 已提供 `0.2.0` 后才可用。GitHub 预发布、npm 发布和市场索引是独立状态；如果 npm 尚未提供本版，先按下方 GitHub 下载包方式安装。不要把 `latest` 或 `beta` 默认当成本版，也不要仅凭包号判断已经转正式，具体状态以对应发布页为准。
+上面的命令固定本版，只有 npm 已提供 `0.2.1` 后才可用。GitHub 发布、npm 发布和市场索引是独立状态；如果 npm 尚未提供本版，先按下方 GitHub 下载包方式安装。不要把 `latest` 或 `beta` 默认当成本版，具体状态以对应发布页为准。
 
 <details>
 <summary><strong>PowerShell 提示找不到 dsh，怎么办？</strong></summary>
@@ -50,17 +50,17 @@
 找到 DSH 的安装目录，再打开其中的 `resources\runtime\cli\bin` 文件夹，找到 `dsh.cmd`。在 PowerShell 中用其完整路径替换命令开头的 `dsh`。下面的路径是占位示例，需要换成你自己的安装位置：
 
 ```powershell
-& "你的 DSH 安装目录\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add dsh-convenient-window@0.2.0 --ignore-scripts --registry=https://registry.npmjs.org/
+& "你的 DSH 安装目录\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add dsh-convenient-window@0.2.1 --ignore-scripts --registry=https://registry.npmjs.org/
 ```
 
 </details>
 
 ### 也可以安装 GitHub 下载包
 
-从[本版 Release](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.2.0)下载 `dsh-convenient-window-0.2.0.tgz`。退出 DSH，在下载目录打开 PowerShell：
+从[本版 Release](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.2.1)下载 `dsh-convenient-window-0.2.1.tgz`。退出 DSH，在下载目录打开 PowerShell：
 
 ```powershell
-$pkg = (Resolve-Path -LiteralPath '.\dsh-convenient-window-0.2.0.tgz').Path
+$pkg = (Resolve-Path -LiteralPath '.\dsh-convenient-window-0.2.1.tgz').Path
 dsh plugin --profile desktop add "file:$pkg" --ignore-scripts
 ```
 
@@ -96,7 +96,7 @@ dsh plugin --profile desktop remove dsh-convenient-window
 
 - **安装成功但没有页签：** 确认安装到正在使用的 `desktop` profile，并从托盘完全退出后重开 DSH。
 - **助手被占用：** 桌面版、uTools 和 DSH 共用单实例窗口引擎。先在原宿主正常关闭助手，再启用这里的总开关。
-- **DSH 升级后不兼容：** 本版只声明已验收的 `0.2.2-rc.5`。记录两边版本并反馈，不要通过删除兼容限制强行启用。
+- **DSH 升级后不兼容：** 本版声明支持 `0.2.2-rc.1` 和 `0.2.2-rc.5`（其中 `0.2.2-rc.5` 经过完整桌面实装验收，`0.2.2-rc.1` 已完成安装与控制面适配验证）。遇到其他版本请记录两边版本并反馈，不要通过删除兼容限制强行启用。
 - **部分功能入口没显示：** 在右上角齿轮里的功能入口设置中调整。底部空间有限，并非功能被删除。
 - **切页后还能工作吗：** 开启后，切换页签和最小化不停止助手；退出 DSH 会停止本插件拥有的进程。
 - **能和桌面版互相同步吗：** 两边配置独立保存，不自动同步。
@@ -131,7 +131,7 @@ DSH 侧栏 → 独立文档内的桌面 App.svelte + styles.css（同一份源�
 
 - `src/client.js` 只注册 DSH 插槽；隔离文档避免桌面样式、事件和主题污染 DSH。`src/panel.ts` 接宿主功能；`src/globals.js` 仅对本次构建注入传输和偏好适配，不替换 DSH 的全局对象。构建检查桌面组件确实进入成品，拒绝打入 Tauri 渲染 API。
 - `host/panel-controller.js` 复用构建自桌面源码的模型，对写入核对 session/revision，确认回执才显示已应用；不向页面发助手 token，不开放计算任意命令或访问任意文件的接口。旧设置仅用于首次迁移。两个版本使用同一个 Rust helper 源码；本包同步已发布的 0.6.12 引擎，桌面版与 uTools 无需随此版重发。
-- 产品/助手 **0.6.12**，DSH 适配包 **0.2.0**；只声明已验证的 Windows DSH **0.2.2-rc.5**。仅 DSH 变化，先改宿主适配并升级适配包号。不要改已发布的产品版本或 stable 资产。
+- 产品/助手 **0.6.12**，DSH 适配包 **0.2.1**；声明兼容 Windows DSH **`0.2.2-rc.1 || 0.2.2-rc.5`**。仅 DSH 变化，先改宿主适配并升级适配包号。不要改已发布的产品版本或 stable 资产。
 - 在 `apps/dsh-plugin` 运行 `npm ci`、`npm test`。按 `runtime-assets.json` 准备正式资产后执行 `npm run stage:helper -- <解压目录>`。使用 native 工具链执行 `npm run build:native -- <与桌面 Cargo.lock 对应的 THIRD-PARTY-NOTICES.txt>`，再执行 `npm run test:native`；测试不抢占其他助手。`npm pack` 生成单包。`npm run test:desktop -- "<DSH.exe>" "<新版.tgz>" ["<已验收的旧版.tgz>"]` 在隔离配置验最终包（可验证升级）；同时保留日常有其他插件时不加 `--offline` 的安装回归。测试不替用户修改登录设置、操作真实窗口布局或自动发布。
 
 ## 发布与市场收录
@@ -162,11 +162,11 @@ description:
   en: Manage Windows windows from the DeepSeek Harness sidebar with edge hiding and hover-to-reveal, hot corners and screen-edge actions, mouse gestures, saved window layouts, window pinning, dragging and resizing, region screenshots, pinned images and OCR.
   zh: 在 DeepSeek Harness 侧栏集中管理 Windows 窗口：将窗口贴边收起、鼠标移近唤回，为屏幕边角设置快捷动作，用鼠标手势执行常用操作，保存并恢复窗口布局；还支持窗口置顶、拖拽缩放、区域截图、截图贴图与文字识别。
 icon: https://raw.githubusercontent.com/ximizhou/convenient_window_free/main/docs/images/app-icon.png
-tarball: https://github.com/ximizhou/convenient_window_free/releases/download/dsh-v0.2.0/dsh-convenient-window-0.2.0.tgz
+tarball: https://github.com/ximizhou/convenient_window_free/releases/download/dsh-v0.2.1/dsh-convenient-window-0.2.1.tgz
 ```
 
 另一个 [2BingLing/dsh-market](https://github.com/2BingLing/dsh-market/blob/master/CONTRIBUTING.md) 支持 topic 扫描及插件申请 Issue。填写源码子目录、插件类型 `cordis-plugin`、已验收宿主版本、固定安装包和带版本的安装命令；收录后检查它生成的命令是否错误地指向仓库根目录或无版本 npm 包。
 
-上面的目录条目固定到本版附件。后续发版须更新条目并复核市场实际安装目标；审核通过、索引更新、搜索可见和安装成功分别确认。npm 页面中的 README 来自发布包，仓库文档更新不会回写已发布 npm 包；只改介绍时不重打同版本包。GitHub Release 正文以 [版本说明](../../docs/release-notes/dsh-0.2.0.md) 为准。
+上面的目录条目固定到本版附件。后续发版须更新条目并复核市场实际安装目标；审核通过、索引更新、搜索可见和安装成功分别确认。npm 页面中的 README 来自发布包，仓库文档更新不会回写已发布 npm 包；只改介绍时不重打同版本包。GitHub Release 正文以 [版本说明](../../docs/release-notes/dsh-0.2.1.md) 为准。
 
 市场截图通过本目录的 `screenshots.json` 声明，按顺序展示 DSH 页签、触发角和鼠标手势。复用仓库已有浅色图的 GitHub HTTPS 地址，不复制图片，不用越出插件目录的相对路径。声明合入默认分支后等待目录采集；简介改动则更新上面的社区 YAML 条目并提交 PR。展示资料更新无需发布新的插件包。

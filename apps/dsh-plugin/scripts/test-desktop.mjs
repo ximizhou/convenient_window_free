@@ -230,9 +230,13 @@ let app;
 try {
   await release(await claim());
   const version = (await cli(['--version'])).stdout.trim();
+  const declaredVersions = metadata.engines.dsh
+    .split('||')
+    .map((entry) => entry.trim())
+    .filter(Boolean);
   assert(
-    version.includes(metadata.engines.dsh),
-    'Use the DSH version declared by this adapter.',
+    declaredVersions.some((entry) => version.includes(entry)),
+    'Use one of the DSH versions declared by this adapter.',
   );
   app = await boot();
   await lookup(() =>
@@ -260,6 +264,10 @@ try {
       [
         `${metadata.name}-0.2.0-beta.3.tgz`,
         'c06691a5a736e455c2c26486e6f030d62cf78bc64f8585c876183d68c14aae2e',
+      ],
+      [
+        `${metadata.name}-0.2.0.tgz`,
+        'd1825fbad7c7b927489606d01701283015ba15bb9f4b424d62877f5760e3fb62',
       ],
     ]);
     assert.equal(
@@ -378,6 +386,7 @@ try {
     'README.md',
     'cordis.patch.yml',
     'host/assets.js',
+    'host/errors.js',
     'host/helper.js',
     'host/index.js',
     'host/settings.js',

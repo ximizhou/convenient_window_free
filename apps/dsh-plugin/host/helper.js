@@ -65,8 +65,11 @@ export class Helper {
   constructor(dir) {
     this.dir = dir;
     this.native = new NativeService(dirname(dir));
-    this.native.onExit = () => {
-      if (this.child) this.fault = 'native-disconnected';
+    this.native.onExit = (code) => {
+      // Exit code 78 means the host itself is already elevated: report that instead of
+      // the generic disconnect so the panel can ask for an ordinary-permission host.
+      if (code === 78) this.fault = 'ordinary-host-required';
+      else if (this.child) this.fault = 'native-disconnected';
       this.invalidate();
     };
     this.child = this.ws = this.pending = this.fault = null;
