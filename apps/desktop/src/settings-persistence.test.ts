@@ -44,6 +44,39 @@ describe("SettingsPersistence", () => {
 });
 
 describe("SettingsApplyController", () => {
+  it("does not schedule apply or feedback after disposal during a pending commit", async () => {
+    vi.useFakeTimers();
+    const durable = deferred();
+    const apply = vi.fn(() => true);
+    const onApplied = vi.fn();
+    const controller = new SettingsApplyController<number>(() => durable.promise, apply, 260);
+    try {
+      const pending = controller.schedule(7, onApplied);
+      controller.dispose();
+      durable.resolve();
+      await expect(pending).resolves.toMatchObject({ ok: true, latest: false });
+      await vi.advanceTimersByTimeAsync(260);
+      expect(apply).not.toHaveBeenCalled();
+      expect(onApplied).not.toHaveBeenCalled();
+    } finally {
+      controller.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not apply immediately after disposal during a pending commit", async () => {
+    const durable = deferred();
+    const apply = vi.fn(() => true);
+    const controller = new SettingsApplyController<number>(() => durable.promise, apply, 260);
+    const pending = controller.applyNow(7);
+    controller.dispose();
+    durable.resolve();
+    const result = await pending;
+    expect(result).toMatchObject({ ok: true, latest: false });
+    expect(result.sent).toBeUndefined();
+    expect(apply).not.toHaveBeenCalled();
+  });
+
   it("applies only the newest durably saved snapshot after the debounce", async () => {
     vi.useFakeTimers();
     const first = deferred();

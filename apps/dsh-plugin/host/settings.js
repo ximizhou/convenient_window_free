@@ -42,21 +42,37 @@ export function validate(p) {
   return structuredClone(p);
 }
 export async function readPrefs(dir) {
+  let text;
   try {
-    const v = JSON.parse(await readFile(join(dir, 'settings.json'), 'utf8'));
-    if (v.format !== 1 || !Number.isSafeInteger(v.rev) || v.rev < 0)
-      throw Error();
-    return { rev: v.rev, prefs: validate(v.prefs) };
+    text = await readFile(join(dir, 'settings.json'), 'utf8');
   } catch (e) {
     if (e.code === 'ENOENT') return { rev: 0, prefs: initial() };
     throw Error('settings-unreadable');
   }
+  try {
+    const v = JSON.parse(text);
+    if (!v || v.format !== 1 || !Number.isSafeInteger(v.rev) || v.rev < 0)
+      throw Error();
+    return { rev: v.rev, prefs: validate(v.prefs) };
+  } catch {
+    const err = Error('settings-unreadable');
+    err.corrupt = true;
+    throw err;
+  }
 }
-export async function atomicJSON(dir, filename, value) {
+export async function atomicJSON(
+  dir,
+  filename,
+  value,
+  beforeCommit,
+  checkActive = () => {},
+) {
   await mkdir(dir, { recursive: true });
   const tmp = join(dir, `.${filename}-${randomUUID()}.tmp`);
   try {
     await writeFile(tmp, JSON.stringify(value), { flag: 'wx', mode: 0o600 });
+    if (beforeCommit) await beforeCommit();
+    checkActive();
     await rename(tmp, join(dir, filename));
   } finally {
     await rm(tmp, { force: true }).catch(() => {});

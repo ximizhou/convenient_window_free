@@ -24,6 +24,7 @@ export class SettingsPersistence<T> {
 export class SettingsApplyController<T> {
   private readonly persistence: SettingsPersistence<T>;
   private applyTimer: ReturnType<typeof setTimeout> | null = null;
+  private disposed = false;
 
   constructor(
     write: (value: T) => Promise<void>,
@@ -41,10 +42,13 @@ export class SettingsApplyController<T> {
   async schedule(value: T, onApplied: (sent: boolean) => void): Promise<SettingsCommitResult> {
     this.cancelScheduledApply();
     const result = await this.persistence.commit(value);
+    if (this.disposed) return { ...result, latest: false };
     if (!result.ok || !result.latest) return result;
     this.applyTimer = setTimeout(() => {
       this.applyTimer = null;
-      onApplied(this.apply(value));
+      if (this.disposed) return;
+      const sent = this.apply(value);
+      if (!this.disposed) onApplied(sent);
     }, this.applyDelayMs);
     return result;
   }
@@ -52,11 +56,13 @@ export class SettingsApplyController<T> {
   async applyNow(value: T): Promise<SettingsCommitResult & { sent?: boolean }> {
     this.cancelScheduledApply();
     const result = await this.persistence.commit(value);
+    if (this.disposed) return { ...result, latest: false };
     if (!result.ok || !result.latest) return result;
     return { ...result, sent: this.apply(value) };
   }
 
   dispose(): void {
+    this.disposed = true;
     this.cancelScheduledApply();
   }
 

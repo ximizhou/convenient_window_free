@@ -22,6 +22,7 @@
   import { addModifierVariant, MAX_MODIFIER_VARIANTS } from "./modifier-variants";
   import { prepareSettingsUpdate } from "./settings-sync";
   import { numberSetting } from "./number-setting";
+  import { commandSetting } from "./command-setting";
   import { SettingsApplyController } from "./settings-persistence";
   import { getHostBridge, type AdminStartupState } from "./host-bridge";
   import { defaultSettings, loadSettings, MAX_GESTURE_TEMPLATES, normalizeSettings, saveSettings } from "./settings-store";
@@ -888,8 +889,8 @@
     persist();
   }
 
-  function setActionValue(event: Event): void {
-    ensureHotzoneActionTarget().action.value = (event.currentTarget as HTMLInputElement).value;
+  function setActionValue(value: string): void {
+    ensureHotzoneActionTarget().action.value = value;
     persist();
   }
 
@@ -1039,6 +1040,7 @@
     gestureModifierDraft = null;
     gestureModifierError = "";
     settings = { ...settings };
+    syncGestureActionDraft();
     persist("gestureVariantAdded");
   }
 
@@ -1051,6 +1053,7 @@
     const gesture = currentGesture();
     gesture.modifierActions = (gesture.modifierActions ?? []).filter((item) => !sameModifiers(item.modifiers, modifiers));
     selectedGestureModifiers = [];
+    syncGestureActionDraft();
     persist("gestureVariantDeleted");
   }
 
@@ -1080,7 +1083,7 @@
     selectedGestureModifiers = [];
     cancelGestureVariant();
     gestureConflict = findGestureConflict(currentGesture());
-    // 切换手势时同步动作编辑区的 draft（此处是唯一需要读 action 的时机）
+    // 切换手势时同步对应动作的编辑区草稿。
     syncGestureActionDraft();
   }
 
@@ -1161,8 +1164,9 @@
     persist();
   }
 
-  function setGestureActionValue(event: Event): void {
-    ensureGestureActionTarget().value = (event.currentTarget as HTMLInputElement).value;
+  function setGestureActionValue(value: string): void {
+    ensureGestureActionTarget().value = value;
+    gestureActionDraft = { ...gestureActionDraft, value };
     persist();
   }
 
@@ -1552,7 +1556,7 @@
                   <label><span>{ui("action")}</span><ActionPicker options={actionOptions()} value={presetIndex(currentAction())} onSelect={setActionPreset} /></label>
                   {#if currentAction().kind === "toggle-window-topmost"}{@render topmostPinOption()}{/if}
                   {#if currentAction().kind === "open-command" || (currentAction().kind === "shortcut" && !actionPresets.some((item) => item.kind === "shortcut" && item.value !== undefined && item.value === currentAction().value))}
-                    <label><span>{currentAction().kind === "shortcut" ? ui("shortcut") : ui("command")}</span>{#if currentAction().kind === "shortcut"}<ShortcutRecorder {helper} english={english} label={ui("recordShortcut")} value={shortcutDraft} onChange={setActionShortcut} />{#if shortcutError}<p class="modifier-error" role="alert">{shortcutError}</p>{/if}{:else}<input value={currentAction().value ?? ""} on:input={setActionValue} placeholder={ui("enterValue")} />{/if}</label>
+                    <label><span>{currentAction().kind === "shortcut" ? ui("shortcut") : ui("command")}</span>{#if currentAction().kind === "shortcut"}<ShortcutRecorder {helper} english={english} label={ui("recordShortcut")} value={shortcutDraft} onChange={setActionShortcut} />{#if shortcutError}<p class="modifier-error" role="alert">{shortcutError}</p>{/if}{:else}<input use:commandSetting={{ key: `${displayReady}:${selectedDisplayId}:${selectedZone}:${activeTrigger}:${modifierId(selectedHotzoneModifiers)}`, value: currentAction().value ?? "", onChange: setActionValue }} placeholder={ui("enterValue")} />{/if}</label>
                   {/if}
                   <div class="action-state"><i class:enabled={currentAction().kind !== "none"}></i><div><strong>{triggerLabel(activeTrigger)}</strong><p>{currentAction().kind === "none" ? ui("noAction") : actionLabel(currentAction())}</p></div></div>
                 </div>
@@ -1689,9 +1693,9 @@
                   {#if activeGesture.mode === "action"}
                     <div class="action-editor gesture-action">
                       <div class="variant-tabs gesture-variants">
-                        <button class:active={!selectedGestureModifiers.length && gestureModifierDraft === null} on:click={() => { selectedGestureModifiers = []; cancelGestureVariant(); }} type="button">{ui("direct")}</button>
+                        <button class:active={!selectedGestureModifiers.length && gestureModifierDraft === null} on:click={() => { selectedGestureModifiers = []; cancelGestureVariant(); syncGestureActionDraft(); }} type="button">{ui("direct")}</button>
                         {#each activeGesture.modifierActions ?? [] as variant}
-                          <button class:active={gestureModifierDraft === null && sameModifiers(selectedGestureModifiers, variant.modifiers)} on:click={() => { selectedGestureModifiers = [...variant.modifiers]; cancelGestureVariant(); }} type="button">{modifierLabel(variant.modifiers)}</button>
+                          <button class:active={gestureModifierDraft === null && sameModifiers(selectedGestureModifiers, variant.modifiers)} on:click={() => { selectedGestureModifiers = [...variant.modifiers]; cancelGestureVariant(); syncGestureActionDraft(); }} type="button">{modifierLabel(variant.modifiers)}</button>
                         {/each}
                         <span class="variant-spacer"></span>
                         <button aria-label={ui("addGestureVariant")} class="variant-add" disabled={(activeGesture.modifierActions ?? []).length >= MAX_MODIFIER_VARIANTS} on:click={beginGestureVariant} title={ui("newVariant")} type="button">＋</button>
@@ -1705,7 +1709,7 @@
                         <label><span>{ui("recognizeThen")}</span><ActionPicker options={actionOptions()} value={presetIndex(gestureActionDraft)} onSelect={setGestureActionPreset} /></label>
                         {#if gestureActionDraft.kind === "toggle-window-topmost"}{@render topmostPinOption()}{/if}
                         {#if gestureActionDraft.kind === "open-command" || (gestureActionDraft.kind === "shortcut" && !actionPresets.some((item) => item.kind === "shortcut" && item.value !== undefined && item.value === gestureActionDraft.value))}
-                          <label><span>{gestureActionDraft.kind === "shortcut" ? ui("shortcut") : ui("command")}</span>{#if gestureActionDraft.kind === "shortcut"}<ShortcutRecorder {helper} english={english} label={ui("recordShortcut")} value={gestureShortcutDraft} onChange={setGestureActionShortcut} />{#if gestureShortcutError}<p class="modifier-error" role="alert">{gestureShortcutError}</p>{/if}{:else}<input value={gestureActionDraft.value ?? ""} on:input={setGestureActionValue} placeholder={ui("enterValue")} />{/if}</label>
+                          <label><span>{gestureActionDraft.kind === "shortcut" ? ui("shortcut") : ui("command")}</span>{#if gestureActionDraft.kind === "shortcut"}<ShortcutRecorder {helper} english={english} label={ui("recordShortcut")} value={gestureShortcutDraft} onChange={setGestureActionShortcut} />{#if gestureShortcutError}<p class="modifier-error" role="alert">{gestureShortcutError}</p>{/if}{:else}<input use:commandSetting={{ key: `${selectedGestureId}:${modifierId(selectedGestureModifiers)}`, value: gestureActionDraft.value ?? "", onChange: setGestureActionValue }} placeholder={ui("enterValue")} />{/if}</label>
                         {/if}
                       {/if}
                     </div>

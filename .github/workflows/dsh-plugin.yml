@@ -1,12 +1,35 @@
 name: DSH adapter checks
 on:
   workflow_dispatch:
+    inputs:
+      package_version:
+        description: "Optional package semver, e.g. 0.2.1-adapt.1; empty keeps the source version"
+        required: false
+        default: ""
+        type: string
+  push:
+    branches: [main, codex/dsh-0.2.1]
+    paths:
+      - "apps/dsh-plugin/**"
+      - "apps/desktop/src/**"
+      - "apps/desktop/src-tauri/**"
+      - "apps/desktop/package*.json"
+      - "helper/**"
+      - "shared/**"
+      - "scripts/generate-third-party-notices.mjs"
+      - "package.json"
+      - ".github/workflows/dsh-plugin.yml"
   pull_request:
     paths:
-      - 'apps/dsh-plugin/**'
-      - 'apps/desktop/src/**'
-      - 'helper/src/**'
-      - '.github/workflows/dsh-plugin.yml'
+      - "apps/dsh-plugin/**"
+      - "apps/desktop/src/**"
+      - "apps/desktop/src-tauri/**"
+      - "apps/desktop/package*.json"
+      - "helper/**"
+      - "shared/**"
+      - "scripts/generate-third-party-notices.mjs"
+      - "package.json"
+      - ".github/workflows/dsh-plugin.yml"
 permissions:
   contents: read
 jobs:
@@ -23,5 +46,81 @@ jobs:
           cache: npm
           cache-dependency-path: apps/dsh-plugin/package-lock.json
       - run: npm ci
+      # Simulated process/file boundaries keep lifecycle tests independent of a native build.
       - run: npm test
-      # No helper fetch, installation, or publishing is performed in CI.
+      - run: node --test scripts/ci-package.test.mjs
+
+  windows-package:
+    if: github.event_name != 'pull_request'
+    needs: adapter
+    runs-on: windows-2022
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/dsh-plugin
+        shell: pwsh
+    env:
+      PACKAGE_VERSION: ${{ github.event.inputs.package_version || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.14.0
+          cache: npm
+          cache-dependency-path: |
+            apps/dsh-plugin/package-lock.json
+            apps/desktop/package-lock.json
+      - name: Prepare disposable package version
+        run: node scripts/ci-package.mjs version
+      - run: npm ci
+      - name: Install pinned native Rust toolchain
+        run: rustup toolchain install 1.96.0-x86_64-pc-windows-msvc --profile minimal
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/dsh-plugin/native
+      - name: Generate notices from the locked dependency graphs
+        env:
+          NOTICE_CARGO_TOOLCHAIN: 1.96.0-x86_64-pc-windows-msvc
+          NOTICE_CARGO_TARGET: x86_64-pc-windows-msvc
+        run: |
+          npm ci --prefix ../desktop --ignore-scripts
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node ../../scripts/generate-third-party-notices.mjs ../../target/THIRD-PARTY-NOTICES.txt
+      - name: Stage pinned official helper assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $assets = Get-Content runtime-assets.json -Raw | ConvertFrom-Json
+          $dir = Join-Path $env:RUNNER_TEMP 'cw-helper-assets'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          foreach ($file in $assets.files) {
+            gh release download "v$($assets.version)" --repo ximizhou/convenient-window-helper-releases --pattern $file.name --dir $dir
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          npm run stage:helper -- $dir
+      - name: Build native host and enforce source and lock gates
+        run: npm run build:native
+      - name: Check complete source package
+        run: node scripts/check-package.mjs
+      - name: Pack, install without hooks, verify, and record checksums
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'cw-package-artifacts'
+          $install = Join-Path $env:RUNNER_TEMP 'cw-package-install'
+          New-Item -ItemType Directory -Force $out | Out-Null
+          $packed = npm pack --ignore-scripts --json --pack-destination $out
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $info = @($packed | ConvertFrom-Json)
+          if ($info.Count -ne 1) { throw 'Expected exactly one package tarball.' }
+          $tgz = Join-Path $out $info[0].filename
+          npm install --prefix $install --ignore-scripts --omit=dev --no-audit --no-fund --package-lock=false $tgz
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $package = Join-Path (Join-Path $install 'node_modules') $info[0].name
+          node scripts/ci-package.mjs verify $tgz $package $out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dsh-windows-package-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/cw-package-artifacts/*.tgz
+            ${{ runner.temp }}/cw-package-artifacts/SHA256SUMS
+            ${{ runner.temp }}/cw-package-artifacts/release-manifest.json
+          if-no-files-found: error

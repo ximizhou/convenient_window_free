@@ -41,6 +41,8 @@ const allowedEvents = new Set([
   'window.layout.restored',
   'adjustment.updated',
 ]);
+// Controllers in this host share one queue for each profile's persisted state.
+const profileQueues = new Map();
 const plain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const idOk = (v) => typeof v === 'string' && /^[a-zA-Z0-9._:-]{1,128}$/.test(v);
 async function boundedJSON(path, limit) {
@@ -156,6 +158,10 @@ export async function readPanel(dir) {
     const cfg = await runtimeConfig(legacy.prefs);
     return { rev: 0, settings: { ...cfg, enabled: false } };
   } catch (e) {
+    if (e.corrupt) {
+      e.file = 'settings.json';
+      throw e;
+    }
     if (e.code !== 'ENOENT') throw Error('settings-unreadable');
   }
   return {
@@ -234,7 +240,20 @@ export class PanelController {
       if (!e?.corrupt) throw e;
       // Only quarantine definite JSON/format corruption; transient I/O locks surface
       // settings-unreadable without moving a healthy user file aside.
-      await this.quarantine('panel-settings.json');
+      try {
+        await this.quarantine(e.file ?? 'panel-settings.json');
+      } catch (quarantineError) {
+        this.helper.fault = quarantineError.message;
+        throw quarantineError;
+      } finally {
+        if (this.helper.running) {
+          try {
+            await this.helper.stop();
+          } catch (stopError) {
+            this.helper.fault = stopError.message;
+          }
+        }
+      }
       return {
         rev: 0,
         settings: { ...structuredClone(defaultSettings), enabled: false },
@@ -264,9 +283,20 @@ export class PanelController {
     });
   }
   serial(fn) {
-    const p = this.queue.then(fn);
-    this.queue = p.catch(() => {});
+    const path = resolve(this.dir);
+    const key = process.platform === 'win32' ? path.toLowerCase() : path;
+    const p = (profileQueues.get(key) ?? Promise.resolve()).then(fn);
+    const tail = p.catch(() => {});
+    this.queue = tail;
+    profileQueues.set(key, tail);
+    void tail.then(() => {
+      if (profileQueues.get(key) === tail) profileQueues.delete(key);
+    });
     return p;
+  }
+  checkActive(signal) {
+    if (signal?.aborted) throw Error('cancelled');
+    if (this.disposed) throw Error('unloaded');
   }
   snapshot() {
     return {
@@ -431,10 +461,9 @@ export class PanelController {
     if (signal?.aborted) return Promise.reject(Error('cancelled'));
     if (b?.action === 'observe') return this.observe(b, signal);
     return this.serial(async () => {
-      if (signal?.aborted) throw Error('cancelled');
-      if (this.disposed) throw Error('unloaded');
+      this.checkActive(signal);
       await this.load();
-      if (signal?.aborted) throw Error('cancelled');
+      this.checkActive(signal);
       if (b === null) return this.snapshot();
       if (!plain(b) || b.session !== this.session) throw Error('stale');
       if (b.action === 'stop') {
@@ -453,12 +482,20 @@ export class PanelController {
           !(await this.helper.native.call('confirm-commands', added))
         )
           throw Error('cancelled');
-        if (signal?.aborted) throw Error('cancelled');
+        this.checkActive(signal);
         const next = { rev: this.v.rev + 1, settings };
-        await atomicJSON(this.dir, 'panel-settings.json', {
-          format: 2,
-          ...next,
-        });
+        await atomicJSON(
+          this.dir,
+          'panel-settings.json',
+          { format: 2, ...next },
+          async () => {
+            this.checkActive(signal);
+            const current = await this.readState();
+            this.checkActive(signal);
+            if (current.rev !== b.rev) throw Error('stale');
+          },
+          () => this.checkActive(signal),
+        );
         this.v = next;
         return { rev: next.rev };
       }
@@ -473,7 +510,13 @@ export class PanelController {
         const v = { ...this.view, [b.key]: b.value };
         if (Buffer.byteLength(JSON.stringify(v)) > 2 * 1024 * 1024)
           throw Error('invalid-settings');
-        await atomicJSON(this.dir, 'panel-view.json', v);
+        await atomicJSON(
+          this.dir,
+          'panel-view.json',
+          v,
+          undefined,
+          () => this.checkActive(signal),
+        );
         this.view = v;
         if (b.key === 'convenient-window-layouts' && this.helper.running)
           this.syncHotkeys();

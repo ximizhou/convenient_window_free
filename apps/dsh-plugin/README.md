@@ -114,7 +114,7 @@ dsh plugin --profile desktop remove dsh-convenient-window
 | 导入/导出、诊断、布局和界面偏好 | JSON 通过本机文件选择/保存；诊断来自本插件助手，设置与布局按 DSH profile 保存 |
 | Windows 启动项管理 | 同一套列表、筛选、查看命令、启停和添加程序。添加时使用 Windows 文件选择器，修改前显示相应程序的确认框 |
 | 登录自启与管理员模式 | 电源页管理 `Convenient Window (DSH)` 登录项。可以为本次会话或登录时的助手请求 Windows 授权，DSH 本身保持普通权限 |
-| 自定义「运行命令」 | 新命令保存前列出内容供确认。触发已配置的动作时由桌面版的普通权限代理执行 |
+| 自定义「运行命令」 | 编辑完成后按 Enter、移开焦点或确认修改，再列出完整的新命令供确认；输入法组词期间保留草稿。触发已配置的动作时由桌面版的普通权限代理执行 |
 
 插件的设置窗口、最小化和托盘入口由 DSH 提供。日常操作都在左侧 `dsh-convenient-window` 页签内完成。安装和升级时从托盘退出整个 DSH。
 
@@ -130,9 +130,13 @@ DSH 侧栏 → 独立文档内的桌面 App.svelte + styles.css（同一份源�
 ```
 
 - `src/client.js` 只注册 DSH 插槽；隔离文档避免桌面样式、事件和主题污染 DSH。`src/panel.ts` 接宿主功能；`src/globals.js` 仅对本次构建注入传输和偏好适配，不替换 DSH 的全局对象。构建检查桌面组件确实进入成品，拒绝打入 Tauri 渲染 API。
-- `host/panel-controller.js` 复用构建自桌面源码的模型，对写入核对 session/revision，确认回执才显示已应用；不向页面发助手 token，不开放计算任意命令或访问任意文件的接口。旧设置仅用于首次迁移。两个版本使用同一个 Rust helper 源码；本包同步已发布的 0.6.12 引擎，桌面版与 uTools 无需随此版重发。
+- `host/panel-controller.js` 复用构建自桌面源码的模型，对写入核对 session/revision，确认回执才显示已应用。同一 Node 进程中、规范化路径相同的 profile 共用写入队列；命令确认后重新读取磁盘 revision，卸载后的异步续体在提交前终止。这不是跨进程锁，外部不协作写入者在最终检查与 rename 之间仍有竞争窗口；已经发起的系统 rename 也没有取消语义。明确损坏的现行或旧配置会尝试隔离，并停止正在运行的助手；停止失败时保留真实运行态与故障信息。旧设置仅用于首次迁移。不向页面发助手 token，不开放计算任意命令或访问任意文件的接口。两个版本使用同一个 Rust helper 源码；本包同步已发布的 0.6.12 引擎，桌面版与 uTools 无需随此版重发。
 - 产品/助手 **0.6.12**，DSH 适配包 **0.2.1**；声明兼容 Windows DSH **`0.2.2-rc.1 || 0.2.2-rc.5`**。仅 DSH 变化，先改宿主适配并升级适配包号。不要改已发布的产品版本或 stable 资产。
 - 在 `apps/dsh-plugin` 运行 `npm ci`、`npm test`。按 `runtime-assets.json` 准备正式资产后执行 `npm run stage:helper -- <解压目录>`。使用 native 工具链执行 `npm run build:native -- <与桌面 Cargo.lock 对应的 THIRD-PARTY-NOTICES.txt>`，再执行 `npm run test:native`；测试不抢占其他助手。`npm pack` 生成单包。`npm run test:desktop -- "<DSH.exe>" "<新版.tgz>" ["<已验收的旧版.tgz>"]` 在隔离配置验最终包（可验证升级）；同时保留日常有其他插件时不加 `--offline` 的安装回归。测试不替用户修改登录设置、操作真实窗口布局或自动发布。
+
+Windows 包门禁位于 `.github/workflows/dsh-plugin.yml`：PR 运行不依赖原生二进制的 JS 生命周期测试；相关分支推送及手动运行另外构建原生宿主、验证固定助手资产、生成许可证说明，再打包并以禁用安装脚本的方式试装。手动输入 `package_version` 仅修改 CI 临时工作树，空值保留源码版本；工作流上传 TGZ、校验和与来源清单，不自动发布 Release 或 npm。
+
+CI 原生探针明确区分 `status-smoke` 和 `elevated-token-guard`：提升令牌环境只有在真实进程以 78 退出、没有强杀且会话清理完成时记录后者。管理员守卫通过不等于普通权限运行通过；安装验收仍需在普通权限的目标宿主执行状态和生命周期测试。
 
 ## 发布与市场收录
 
