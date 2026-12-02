@@ -202,6 +202,10 @@ npm run desktop:build
 
 ---
 
+## Contributors
+
+Thanks to [@zeki520](https://github.com/zeki520) for DSH rc.1 compatibility, native bridge and settings lifecycle fixes, command draft and IME handling, and Windows package verification ([#34](https://github.com/ximizhou/convenient_window_free/pull/34), [#35](https://github.com/ximizhou/convenient_window_free/pull/35), [#36](https://github.com/ximizhou/convenient_window_free/pull/36)).
+
 ## License
 
 Source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE) for personal and noncommercial use. Earlier versions published under MIT retain their original license.

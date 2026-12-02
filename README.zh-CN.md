@@ -200,6 +200,10 @@ npm run desktop:build
 
 ---
 
+## 贡献者
+
+感谢 [@zeki520](https://github.com/zeki520) 贡献 DSH rc.1 兼容修复、原生桥与设置生命周期加固、命令草稿和输入法处理，以及 Windows 打包验证（[#34](https://github.com/ximizhou/convenient_window_free/pull/34)、[#35](https://github.com/ximizhou/convenient_window_free/pull/35)、[#36](https://github.com/ximizhou/convenient_window_free/pull/36)）。
+
 ## 许可证
 
 源码遵循 [PolyForm Noncommercial License 1.0.0](LICENSE) 提供，允许个人与非商业用途查看、修改和使用；商业用途需另行获得书面授权。此前按 MIT 发布的旧版本继续保留原许可证。

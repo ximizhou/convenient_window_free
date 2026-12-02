@@ -1,5 +1,13 @@
 # Testing
 
+## DSH 0.2.1 accepted package
+
+On December 2, 2026, the user accepted the Windows x64 candidate built from `00a2d80bb217f8dd5444cd0f9dc91c0f78b9ea94`, including the fixes contributed by @zeki520 in PR #36. Its 27-file archive is 6,369,098 bytes, SHA-256 `85c2ac77f51c1378edd94f793442ec9244a9a6f42891e4fc2f911233cd891b23`. This supersedes the earlier 0.2.1 candidate built from `56f194d`; the two archives must not share acceptance evidence.
+
+The normal native build, `prepack` and `npm pack` gates passed without bypassing validation. DSH and package-helper tests passed 81 cases with no skips; desktop tests passed 387 cases across 39 files; Svelte reported zero errors and warnings. Native lifecycle, offline package installation, source-input and bundled-helper verification passed. The installed native status probe ran with an ordinary token and exited gracefully with code 0.
+
+Actual DSH isolated 0.2.0 upgrade acceptance passed installed-file equality, settings and locale persistence, navigation, minimized background operation, restart and removal. The first run hit `Failed to fetch` when requesting state after switching to the Plugins page; an unchanged second run passed the complete scenario. The transient failure's cause remains undetermined and is retained as a limitation. Real UAC/login, multi-monitor/DPI and long-running behavior are not certified by these automated checks. Public GitHub and npm publication remain separately verifiable states.
+
 ## DSH 0.2.0 candidate
 
 The [DSH 0.2.0 pre-release](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.2.0) bundles product/native/helper 0.6.12, built from clean commit `e3c783dbdbfd637f6ded8d2ede024b142d83a95b`. The 26-file archive is 6,364,890 bytes with SHA-256 `d1825fbad7c7b927489606d01701283015ba15bb9f4b424d62877f5760e3fb62`. On November 30, 2026, adapter tests (14), native lifecycle checks, fresh installation and direct same-name upgrade from the accepted beta.3 archive passed on Windows 11 x64 / DSH 0.2.2-rc.5. Installed bytes matched the archive; settings and exclusion preferences survived the upgrade. GitHub attachments, npm publication, market availability and user acceptance are separate states.

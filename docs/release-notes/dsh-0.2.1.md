@@ -7,8 +7,13 @@
 - 新增 **DSH 0.2.2-rc.1** 安装兼容声明（`0.2.2-rc.1 || 0.2.2-rc.5`），不再在安装阶段拦截 `0.2.2-rc.1` 宿主。
 - 首次启动默认跟随**系统语言**，不再自动覆盖或写入未选语言；用户显式切换的中英文偏好继续优先保留，修复首次切语言可能触发冲突的问题。
 - 增强 DSH 宿主适配层与设置持久化健壮性：补齐原生桥与前端请求超时、取消提交保护、损坏配置文件自动隔离备份、视图与设置写入队列分离及重连退避。
+- 修复卸载期间的异步保存、同一配置的并发覆盖和命令确认后的旧版本写入；损坏配置恢复时停止所属助手。
+- 「运行命令」使用本地草稿，按 Enter 或移开焦点后提交完整内容；支持中文输入法组合，修复手势修饰键切换时的草稿同步。
+- 补齐无需原生二进制的生命周期回归测试，以及 Windows 原生构建、包完整性、离线安装与进程退出校验。
 
-感谢社区贡献者 [@zeki520](https://github.com/zeki520) 在 PR #34 / #35 中提供的兼容性验证与适配层健壮性改进思路。
+## 贡献者
+
+感谢 [@zeki520](https://github.com/zeki520) 在 [#34](https://github.com/ximizhou/convenient_window_free/pull/34)、[#35](https://github.com/ximizhou/convenient_window_free/pull/35)、[#36](https://github.com/ximizhou/convenient_window_free/pull/36) 中贡献的 DSH rc.1 兼容修复、原生桥和设置生命周期加固、完整命令草稿与输入法处理、Windows 打包门禁及验证记录。#34 / #35 的核心改动经择取整合并保留联合作者署名；#36 保留原始作者提交。
 
 ## 安装与升级
 
@@ -22,6 +27,8 @@ dsh plugin --profile desktop add "file:$pkg" --ignore-scripts
 ```
 
 使用原来的 `desktop` profile，直接覆盖安装同名插件（从 `0.2.0` 或 `0.2.0-beta.3` 升级均保留已有设置）。重开 DSH 后检查设置与功能总开关。日常安装保持联网，其他插件的依赖可能需要核对，不添加 `--offline`。
+
+若安装过此前的 **0.2.1 预发布候选**，先执行 `dsh plugin --profile desktop remove dsh-convenient-window`，再安装本页正式附件，避免同版本缓存沿用旧包；移除插件保留 profile 设置。本次正式包为 **6,369,098 字节**，SHA-256 为 `85c2ac77f51c1378edd94f793442ec9244a9a6f42891e4fc2f911233cd891b23`，构建源码为 `00a2d80bb217f8dd5444cd0f9dc91c0f78b9ea94`。
 
 npm 提供本版后，也可固定安装：
 
