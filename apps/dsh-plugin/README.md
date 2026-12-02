@@ -30,7 +30,7 @@
 
 ## 安装
 
-### 从 npm 安装（本版在 npm 上线后）
+### 从 npm 安装
 
 1. 先打开一次 DSH，让它创建 `desktop` 配置，然后从系统托盘**退出 DSH**。
 2. 打开 PowerShell，粘贴下面的命令并回车。安装时保持联网。
@@ -42,7 +42,7 @@
 3. 安装成功后重新打开 DSH，点击左侧 **dsh-convenient-window**。
 4. 按需开启右上角的功能总开关，再打开需要的功能。首次安装默认关闭总开关。
 
-上面的命令固定本版，只有 npm 已提供 `0.2.1` 后才可用。GitHub 发布、npm 发布和市场索引是独立状态；如果 npm 尚未提供本版，先按下方 GitHub 下载包方式安装。不要把 `latest` 或 `beta` 默认当成本版，具体状态以对应发布页为准。
+`0.2.1` 已于 2026-12-02 发布到 npm，发布时 `latest` 指向本版；上面的命令固定版本，不受后续标签变化影响。npm 与 GitHub 提供的正式包已核验为相同字节。社区市场索引更新独立于发布，暂未显示本版时仍可使用此命令安装。发布身份与验收记录见[发布流程](../../docs/release.md#dsh-plugin-releases)。
 
 <details>
 <summary><strong>PowerShell 提示找不到 dsh，怎么办？</strong></summary>

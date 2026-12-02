@@ -8,7 +8,9 @@ The DSH plugin bundles a hash-verified released helper, persists its own setting
 
 ## Settings normalization and application
 
-Settings continue to persist on every edit. Gesture-sample normalization uses a weak cache keyed by the sample array, with a full coordinate comparison before reuse; in-place edits, changed lengths and replaced samples cannot reuse stale output. Returned points are copied so neither the editor nor a consumer can mutate the cached result. Invalid imports still take the validation path. The host's storage size limit and coordinate rounding remain unchanged, and helper application uses the successfully saved snapshot after the existing debounce.
+Settings persist on committed edits. Command text remains a local draft during typing and IME composition; Enter or blur commits the complete command for confirmation. Switching gesture modifier variants resets the editor to the selected variant's saved command rather than carrying over the previous draft. The DSH adapter rejects stale or unloaded submissions, serializes writes to the same profile within one process, and rechecks the disk revision after command confirmation. This is not a cross-process lock; the remaining concurrency boundary is documented in the [DSH maintenance guide](../apps/dsh-plugin/README.md#维护者).
+
+Gesture-sample normalization uses a weak cache keyed by the sample array, with a full coordinate comparison before reuse; in-place edits, changed lengths and replaced samples cannot reuse stale output. Returned points are copied so neither the editor nor a consumer can mutate the cached result. Invalid imports still take the validation path. The host's storage size limit and coordinate rounding remain unchanged, and helper application uses the successfully saved snapshot after the existing debounce.
 
 ## Startup applications and local maintenance (0.6.9 development)
 
