@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import fs from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import * as native from '../host/native-service.js';
 import { root } from '../host/assets.js';
@@ -9,14 +10,35 @@ import { syncBuiltinESMExports } from 'node:module';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 
-// The native host binary is a build artifact (*.exe is gitignored), so a clean
-// checkout has no bytes to verify. Cases that call open() skip when absent;
-// npm run build:native + npm test exercises every case locally.
-const payloadSkip = existsSync(join(root, 'lib', 'cw-dsh-native.exe'))
-  ? false
-  : 'native host binary is not built in this checkout';
+// These are JavaScript lifecycle tests with a simulated child process, not native E2E.
 
 async function fixture(t) {
+  // Only the external file/process boundaries are simulated. NativeService still
+  // hashes these bytes and runs its real request, timeout, and cleanup code.
+  const executable = join(root, 'lib', 'cw-dsh-native.exe');
+  const identityFile = join(root, 'lib', 'native-identity.json');
+  const bytes = Buffer.from(
+    'JavaScript lifecycle fixture; not a PE executable.',
+  );
+  const identity = JSON.stringify({
+    name: 'cw-dsh-native.exe',
+    bytes: bytes.length,
+    sha256: createHash('sha256').update(bytes).digest('hex'),
+  });
+  const unexpected = (path) => {
+    throw Object.assign(Error(`Unexpected lifecycle fixture path: ${path}`), {
+      code: 'ENOENT',
+    });
+  };
+  const stat = t.mock.method(fs, 'lstat', async (path) => {
+    if (path !== executable) return unexpected(path);
+    return { isFile: () => true, size: bytes.length, mtimeMs: 0 };
+  });
+  const read = t.mock.method(fs, 'readFile', async (path) => {
+    if (path === executable) return Buffer.from(bytes);
+    if (path === identityFile) return identity;
+    return unexpected(path);
+  });
   const children = [];
   const spawn = t.mock.method(
     childProcess,
@@ -54,6 +76,8 @@ async function fixture(t) {
       child.stdout.destroy();
     }
     spawn.mock.restore();
+    stat.mock.restore();
+    read.mock.restore();
     syncBuiltinESMExports();
   });
   return { service, session: await service.open(), children };
@@ -78,7 +102,6 @@ test('native deadlines bound ordinary operations and allow time for interactive 
 
 test(
   'call and send apply default deadlines to pending requests',
-  { skip: payloadSkip },
   async (t) => {
     const { service, session } = await fixture(t);
     const scheduled = [];
@@ -107,7 +130,6 @@ test(
 
 test(
   'a timed out request terminates its native session and rejects every pending operation',
-  { skip: payloadSkip },
   async (t) => {
     const { service, session } = await fixture(t);
     const cleared = t.mock.method(globalThis, 'clearTimeout');
@@ -149,7 +171,6 @@ test(
 
 test(
   'native exit clears pending timers and its reader exactly once',
-  { skip: payloadSkip },
   async (t) => {
     const { service, session } = await fixture(t);
     const cleared = t.mock.method(globalThis, 'clearTimeout');
@@ -182,7 +203,6 @@ test(
 
 test(
   'a timeout avoids killing a process that has already exited',
-  { skip: payloadSkip },
   async (t) => {
     const { service, session } = await fixture(t);
     session.child.exitCode = 0;
@@ -198,7 +218,6 @@ test(
 
 test(
   'graceful close does not kill an already exited child while its streams close',
-  { skip: payloadSkip },
   async (t) => {
     const { service, session } = await fixture(t);
     const original = globalThis.setTimeout;

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { once } from 'node:events';
@@ -32,11 +32,13 @@ async function fixture(t) {
   const calls = [];
   const helper = {
     running: false,
+    stops: 0,
     start() {
       this.running = true;
       this.onFrame({ type: 'helper.ready', data: {} });
     },
     stop() {
+      this.stops++;
       this.running = false;
     },
     apply(c, r, l) {
@@ -555,6 +557,196 @@ test('same-controller concurrent saves compare revisions at their serialized com
   assert.equal(saved.rev, 1);
   assert.equal(saved.settings.enabled, true);
 });
+test('dispose invalidates an in-flight save before it commits', async (t) => {
+  const { dir, c, helper } = await fixture(t);
+  const before = await c.request(null);
+  const settings = { ...before.settings, enabled: true };
+  let entered;
+  const enteredPromise = new Promise((resolve) => {
+    entered = resolve;
+  });
+  let release;
+  const releasePromise = new Promise((resolve) => {
+    release = resolve;
+  });
+  const readState = c.readState.bind(c);
+  c.readState = async () => {
+    const state = await readState();
+    entered();
+    await releasePromise;
+    return state;
+  };
+  const saving = c.request({
+    session: before.session,
+    rev: before.rev,
+    action: 'save',
+    settings,
+  });
+  await enteredPromise;
+  const disposing = c.dispose();
+  release();
+  await assert.rejects(saving, /unloaded/);
+  await disposing;
+  assert.equal(helper.running, false);
+  await assert.rejects(readFile(join(dir, 'panel-settings.json')), {
+    code: 'ENOENT',
+  });
+});
+
+test('controllers sharing a profile serialize saves and reject the losing revision', async (t) => {
+  const { dir, c } = await fixture(t);
+  const second = new PanelController(dir, {
+    running: false,
+    start() {},
+    stop() {},
+    apply() {},
+    ws: { send() {} },
+  });
+  const first = await c.request(null);
+  const other = await second.request(null);
+  const a = { ...first.settings, enabled: true };
+  const b = { ...other.settings, enabled: false };
+  const results = await Promise.allSettled([
+    c.request({
+      session: first.session,
+      rev: first.rev,
+      action: 'save',
+      settings: a,
+    }),
+    second.request({
+      session: other.session,
+      rev: other.rev,
+      action: 'save',
+      settings: b,
+    }),
+  ]);
+  assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
+  assert.equal(results.filter((r) => r.status === 'rejected').length, 1);
+  assert.match(
+    results.find((r) => r.status === 'rejected').reason.message,
+    /stale/,
+  );
+  const stored = JSON.parse(
+    await readFile(join(dir, 'panel-settings.json'), 'utf8'),
+  );
+  assert.equal(stored.rev, 1);
+});
+
+test('a profile save rechecks the disk revision after command confirmation', async (t) => {
+  const { dir, c, helper } = await fixture(t);
+  const before = await c.request(null);
+  const settings = structuredClone(before.settings);
+  settings.mouseGestures.gestures[0].action = {
+    kind: 'open-command',
+    value: 'not run',
+  };
+  let entered;
+  const enteredPromise = new Promise((resolve) => {
+    entered = resolve;
+  });
+  let release;
+  const releasePromise = new Promise((resolve) => {
+    release = resolve;
+  });
+  helper.native = {
+    call: async (op, commands) => {
+      assert.equal(op, 'confirm-commands');
+      assert.deepEqual(commands, ['not run']);
+      entered();
+      await releasePromise;
+      return true;
+    },
+  };
+  const saving = c.request({
+    session: before.session,
+    rev: before.rev,
+    action: 'save',
+    settings,
+  });
+  await enteredPromise;
+  const external = { ...before.settings, hoverDelayMs: 999 };
+  await writeFile(
+    join(dir, 'panel-settings.json'),
+    JSON.stringify({ format: 2, rev: 8, settings: external }),
+  );
+  release();
+  await assert.rejects(saving, /stale/);
+  const stored = JSON.parse(
+    await readFile(join(dir, 'panel-settings.json'), 'utf8'),
+  );
+  assert.equal(stored.rev, 8);
+  assert.equal(stored.settings.hoverDelayMs, 999);
+});
+
+test('corrupt recovery stops a running helper and exposes stop failures', async (t) => {
+  const { dir, c, cmd, helper } = await fixture(t);
+  await cmd('save', {
+    settings: { ...(await c.request(null)).settings, enabled: true },
+  });
+  await cmd('start');
+  helper.stop = async () => {
+    helper.stops++;
+    throw Error('stop-failed');
+  };
+  await writeFile(join(dir, 'panel-settings.json'), 'not json');
+  const snapshot = await c.request(null);
+  assert.equal(snapshot.settings.enabled, false);
+  const diagnostics = await c.request({
+    session: snapshot.session,
+    action: 'diagnostics',
+  });
+  assert.equal(diagnostics.lastError, 'stop-failed');
+  assert.equal(helper.stops, 1);
+});
+
+test('corrupt recovery stops a running helper even when quarantine fails', async (t) => {
+  for (const [code, stopFails] of [['EPERM', false], ['EACCES', true]]) {
+    await t.test(code, async (t) => {
+      const { dir, c, cmd, helper } = await fixture(t);
+      await cmd('save', {
+        settings: { ...(await c.request(null)).settings, enabled: true },
+      });
+      await cmd('start');
+      const quarantineError = Object.assign(Error('settings-unreadable'), { code });
+      t.mock.method(c, 'quarantine', async (file) => {
+        assert.equal(file, 'panel-settings.json');
+        throw quarantineError;
+      });
+      if (stopFails) {
+        helper.stop = async () => {
+          helper.stops++;
+          throw Error('stop-failed');
+        };
+      }
+      await writeFile(join(dir, 'panel-settings.json'), 'not json');
+      await assert.rejects(c.request(null), (error) => error === quarantineError);
+      assert.equal(helper.stops, 1);
+      assert.equal(helper.running, stopFails);
+      assert.equal(helper.fault, stopFails ? 'stop-failed' : 'settings-unreadable');
+      assert.equal(await readFile(join(dir, 'panel-settings.json'), 'utf8'), 'not json');
+      assert.equal((await readdir(dir)).some((file) => file.includes('.corrupt-')), false);
+    });
+  }
+});
+
+test('corrupt legacy JSON is quarantined while ordinary I/O errors remain visible', async (t) => {
+  const { dir, c } = await fixture(t);
+  await writeFile(join(dir, 'settings.json'), 'not json');
+  const snapshot = await c.request(null);
+  assert.equal(snapshot.settings.enabled, false);
+  const files = await readdir(dir);
+  const backups = files.filter((f) => f.startsWith('settings.json.corrupt-'));
+  assert.equal(backups.length, 1);
+  assert.equal(await readFile(join(dir, backups[0]), 'utf8'), 'not json');
+
+  await mkdir(join(dir, 'settings.json'));
+  await assert.rejects(c.request(null), /unreadable/);
+  assert.equal(
+    (await readdir(dir)).filter((f) => f.startsWith('settings.json.corrupt-')).length,
+    1,
+  );
+});
+
 test('native requests are validated before they reach the native host', () => {
   assert(validNativePayload('startup', { action: 'list' }));
   assert(
