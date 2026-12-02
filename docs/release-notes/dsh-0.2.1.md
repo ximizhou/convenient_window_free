@@ -30,7 +30,7 @@ dsh plugin --profile desktop add "file:$pkg" --ignore-scripts
 
 若安装过此前的 **0.2.1 预发布候选**，先执行 `dsh plugin --profile desktop remove dsh-convenient-window`，再安装本页正式附件，避免同版本缓存沿用旧包；移除插件保留 profile 设置。本次正式包为 **6,369,098 字节**，SHA-256 为 `85c2ac77f51c1378edd94f793442ec9244a9a6f42891e4fc2f911233cd891b23`，构建源码为 `00a2d80bb217f8dd5444cd0f9dc91c0f78b9ea94`。
 
-npm 提供本版后，也可固定安装：
+npm 已提供本版，`latest` 指向 `0.2.1`。也可固定安装：
 
 ```powershell
 dsh plugin --profile desktop add dsh-convenient-window@0.2.1 --ignore-scripts --registry=https://registry.npmjs.org/
