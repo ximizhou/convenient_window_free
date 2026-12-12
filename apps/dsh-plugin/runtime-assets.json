@@ -1,14 +1,14 @@
 {
-  "version": "0.6.12",
+  "version": "0.6.13",
   "sourceRepository": "https://github.com/ximizhou/convenient_window_free",
-  "sourceCommit": "3f8e4f7a2106e05b8438ade12ef392aecfc4e315",
-  "release": "https://github.com/ximizhou/convenient-window-helper-releases/releases/tag/v0.6.12",
+  "sourceCommit": "3a0aba00e7c84ee28a64e28a67cabec7f40a9dec",
+  "release": "https://github.com/ximizhou/convenient-window-helper-releases/releases/tag/v0.6.13",
   "platform": "win32-x64",
   "files": [
     {
       "name": "magic-corners-helper.exe",
-      "bytes": 3907584,
-      "sha256": "b09ebf9329f4553c7be3880e9af566cb222b5d10efa7ab70bd377422ab257f20"
+      "bytes": 6021120,
+      "sha256": "6632811db46c7330eb6c8284c9a345ca3cdb81af000cfee6651241f23c74df5b"
     },
     {
       "name": "libunwind.dll",

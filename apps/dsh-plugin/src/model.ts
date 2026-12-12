@@ -11,3 +11,4 @@ export {
   filterLayoutWindows,
   normalizeLayoutExclusions,
 } from '../../desktop/src/window-layout-exclusions';
+export { project, mergePortable, validatePreferences, normalizeSyncSettings, canonical } from '../../../shared/config-sync';

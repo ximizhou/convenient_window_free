@@ -15,6 +15,7 @@ export async function nativeInputs() {
     'native/tauri.conf.json',
     'native/capabilities/adjustment-hud.json',
     '../../shared/windows_process.rs',
+    '../../shared/config_sync_bridge.rs',
     ...[
       'supervisor',
       'windows_elevation',

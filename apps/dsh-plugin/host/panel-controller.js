@@ -16,6 +16,8 @@ import {
   toHostAccelerator,
   filterLayoutWindows,
   normalizeLayoutExclusions,
+  validatePreferences,
+  normalizeSyncSettings,
 } from '../lib/model.mjs';
 const keys = new Set([
   'convenient-window-theme',
@@ -39,6 +41,7 @@ const allowedEvents = new Set([
   'shortcut.hotkeys.synced',
   'window.layout.captured',
   'window.layout.restored',
+  'floating.restored',
   'adjustment.updated',
 ]);
 // Controllers in this host share one queue for each profile's persisted state.
@@ -78,7 +81,7 @@ export function cleanConfig(s) {
     Buffer.byteLength(JSON.stringify(s)) > MAX_SETTINGS_STORAGE_BYTES
   )
     throw Error('invalid-settings');
-  const cfg = normalizeSettings(s);
+  const cfg = normalizeSyncSettings(s);
   return cfg;
 }
 export function configuredCommands(cfg) {
@@ -126,6 +129,7 @@ export function validNativePayload(op, data) {
   if (op === 'set-login' || op === 'set-login-admin')
     return typeof data === 'boolean';
   if (op === 'language') return data === 'en-US' || data === 'zh-CN';
+  if (op === 'config-sync') return plain(data) && ['status','save','test','clear','exchange','confirm'].includes(data.action) && Buffer.byteLength(JSON.stringify(data)) <= 1024*1024+16*1024;
   return false;
 }
 function corruptError() {
@@ -298,6 +302,11 @@ export class PanelController {
     if (signal?.aborted) throw Error('cancelled');
     if (this.disposed) throw Error('unloaded');
   }
+  async syncSnapshot() {
+    let settings=this.v.settings;
+    try{const raw=await boundedJSON(join(this.dir,'panel-settings.json'),MAX_SETTINGS_STORAGE_BYTES+1024);if(raw.rev!==this.v.rev)throw Error('localChanged');settings=normalizeSyncSettings(raw.settings);}catch(e){if(e.code!=='ENOENT')throw e;}
+    return {settings,revision:String(this.v.rev),preferences:Object.fromEntries(['convenient-window-theme','convenient-window-language'].map(k=>[k,this.view[k]??null]))};
+  }
   snapshot() {
     return {
       ...this.v,
@@ -443,7 +452,7 @@ export class PanelController {
           const login = await this.helper.native.call('login');
           if (login.enabled && login.admin) await this.helper.elevation(true);
         }
-        const cfg = settingsForHelper(this.v.settings);
+        const cfg = settingsForHelper(this.v.settings, this.ready?.data?.platform?.capabilities?.floatingStash === true);
         const lang = this.helper.native.lang;
         await this.helper.apply(
           cfg,
@@ -460,19 +469,47 @@ export class PanelController {
   request(b, signal) {
     if (signal?.aborted) return Promise.reject(Error('cancelled'));
     if (b?.action === 'observe') return this.observe(b, signal);
+    // Network latency must not hold the profile's settings write queue.
+    if (b?.action === 'sync-request') return (async()=>{
+      this.checkActive(signal);
+      if(b.session!==this.session || !validNativePayload('config-sync',b.request))throw Error('invalid-command');
+      if(!(await this.verify()))throw Error('payload-invalid');
+      this.checkActive(signal);
+      return this.helper.native.call('config-sync',b.request,60000);
+    })();
     return this.serial(async () => {
       this.checkActive(signal);
       await this.load();
       this.checkActive(signal);
       if (b === null) return this.snapshot();
       if (!plain(b) || b.session !== this.session) throw Error('stale');
+      if (b.action === 'sync-read') return this.syncSnapshot();
+      if (b.action === 'sync-restore') {
+        if(String(this.v.rev)!==b.expected)throw Error('localChanged');
+        const old=await boundedJSON(join(this.dir,'sync-import-backup.json'),3*1024*1024);
+        cleanConfig(old.settings);
+        const restored=normalizeSyncSettings(old.settings);
+        restored.enabled=this.v.settings.enabled;
+        restored.monitorProfiles=this.v.settings.monitorProfiles;
+        restored.edgeHide.monitorProfiles=this.v.settings.edgeHide.monitorProfiles;
+        await atomicJSON(this.dir,'panel-settings.json',{format:2,rev:this.v.rev+1,settings:restored},undefined,()=>this.checkActive(signal));
+        await atomicJSON(this.dir,'panel-view.json',old.view,undefined,()=>this.checkActive(signal));
+        await this.load();return this.syncSnapshot();
+      }
       if (b.action === 'stop') {
         await this.helper.stop();
         return { ok: true };
       }
-      if (b.action === 'save') {
+      if (b.action === 'save' || b.action === 'sync-commit') {
+        const syncing=b.action==='sync-commit';
+        if(syncing){
+          if(String(this.v.rev)!==b.expected || JSON.stringify((await this.syncSnapshot()).preferences)!==JSON.stringify(b.previousPreferences))throw Error('localChanged');
+          validatePreferences(b.preferences);
+          b={...b,rev:this.v.rev};
+        }
         if (b.rev !== this.v.rev) throw Error('stale');
-        const settings = cleanConfig(b.settings);
+        let settings = cleanConfig(b.settings);
+        if(syncing)settings=normalizeSyncSettings(b.settings);
         const previous = new Set(configuredCommands(this.v.settings));
         const added = configuredCommands(settings).filter(
           (x) => !previous.has(x),
@@ -483,6 +520,7 @@ export class PanelController {
         )
           throw Error('cancelled');
         this.checkActive(signal);
+        if(syncing)await atomicJSON(this.dir,'sync-import-backup.json',{settings:this.v.settings,view:this.view},undefined,()=>this.checkActive(signal));
         const next = { rev: this.v.rev + 1, settings };
         await atomicJSON(
           this.dir,
@@ -497,6 +535,17 @@ export class PanelController {
           () => this.checkActive(signal),
         );
         this.v = next;
+        if(syncing){
+          const view={...this.view};
+          for(const key of ['convenient-window-theme','convenient-window-language']){if(b.preferences[key]==null)delete view[key];else view[key]=b.preferences[key];}
+          try{await atomicJSON(this.dir,'panel-view.json',view,undefined,()=>this.checkActive(signal));this.view=view;}
+          catch(error){
+            const old=await boundedJSON(join(this.dir,'sync-import-backup.json'),3*1024*1024);
+            await atomicJSON(this.dir,'panel-settings.json',{format:2,rev:next.rev+1,settings:old.settings});
+            await this.load();throw error;
+          }
+          return this.syncSnapshot();
+        }
         return { rev: next.rev };
       }
       if (b.action === 'view') {
@@ -587,7 +636,7 @@ export class PanelController {
             d.revision < 0
           )
             throw Error('stale');
-          const cfg = settingsForHelper(this.v.settings);
+          const cfg = settingsForHelper(this.v.settings, this.ready?.data?.platform?.capabilities?.floatingStash === true);
           const lang = resolvePanelLanguage(this.view);
           try {
             await this.helper.apply(
@@ -606,6 +655,7 @@ export class PanelController {
           break;
         case 'helper.ping':
         case 'usage.get':
+        case 'floating.restoreAll':
         case 'window.layout.capture':
           this.send(b.type, {}, b.id);
           break;

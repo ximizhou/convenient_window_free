@@ -16,6 +16,7 @@ import {
   elevate,
   showMessage,
   INTERACTION_TIMEOUT_MS,
+  configSyncHost,
 } from './globals.js';
 async function importFile() {
   return new Promise<unknown | null>((ok, no) => {
@@ -107,6 +108,7 @@ async function boot() {
   };
   const host: HostBridge = {
     kind: 'desktop',
+    configSyncHost,
     async setLanguage(lang) {
       document.title = lang === 'zh-CN' ? '便捷窗口' : 'Convenient Window';
       await native('language', lang);

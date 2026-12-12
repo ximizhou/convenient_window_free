@@ -95,6 +95,7 @@ export async function runtimeConfig(prefs) {
   for (const key of [
     'windowDrag',
     'topmostPin',
+    'floatingStash',
     'mouseGestures',
     'taskbarAppearance',
   ])

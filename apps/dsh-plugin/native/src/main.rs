@@ -3,6 +3,8 @@
 mod adjustment_hud;
 #[path = "../../../desktop/src-tauri/src/command_broker.rs"]
 mod command_broker;
+#[path = "../../../../shared/config_sync_bridge.rs"]
+mod config_sync_bridge;
 #[path = "../../../desktop/src-tauri/src/startup_manager.rs"]
 mod startup_manager;
 #[path = "../../../desktop/src-tauri/src/windows_elevation.rs"]
@@ -124,6 +126,10 @@ fn run_request(app: &AppHandle, op: &str, v: &Value) -> Result<Value, String> {
     let payload = &s.paths.payload;
     let dir = &s.paths.helper_data_dir;
     match op {
+        "config-sync" => {
+            let exe = supervisor::validate_payload(payload)?;
+            config_sync_bridge::request(exe, data()?.join("webdav"), v.clone())
+        }
         "start" | "elevation" => {
             let mut helper = s.helper.lock().map_err(|_| "busy")?;
             let r = if op == "start" {

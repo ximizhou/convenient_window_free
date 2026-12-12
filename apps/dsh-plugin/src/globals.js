@@ -150,6 +150,21 @@ export const start = () =>
   serial(() => call({ action: 'start', rev: state.rev }));
 export const elevate = (enabled) =>
   serial(() => call({ action: 'elevation', enabled, rev: state.rev }));
+const syncPreferenceKeys=['convenient-window-theme','convenient-window-language'];
+function acceptSync(saved){
+  state.rev=Number(saved.revision);state.settings=saved.settings;
+  for(const k of syncPreferenceKeys){if(saved.preferences[k]==null){delete prefs[k];delete committedView[k];}else{prefs[k]=saved.preferences[k];committedView[k]=saved.preferences[k];}}
+  return saved;
+}
+export const configSyncHost={
+  request:request=>call({action:'sync-request',request},undefined,65000),
+  async read(){await Promise.all([queues.save,queues.view]);return call({action:'sync-read'});},
+  async commit(value,expected){
+    await queues.view;
+    return serial(async()=>acceptSync(await call({action:'sync-commit',settings:value.settings,preferences:value.preferences,previousPreferences:expected.preferences,expected:expected.revision},undefined,INTERACTION_TIMEOUT_MS)));
+  },
+  async restore(){await queues.view;return serial(async()=>{const before=await call({action:'sync-read'});return acceptSync(await call({action:'sync-restore',expected:before.revision}));});}
+};
 // The host view protocol stores key/value pairs and has no delete operation, so the
 // removal members of the Storage interface only affect this session.
 export const localStorage = {

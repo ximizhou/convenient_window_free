@@ -240,6 +240,20 @@ test('view data persists within its profile, concurrent edits conflict; command 
     /invalid-command/,
   );
 });
+test('floating restore keeps the panel request id and reports the engine result', async (t) => {
+  const { c, cmd, calls } = await fixture(t);
+  await cmd('save', { settings: { ...(await c.request(null)).settings, enabled: true } });
+  await cmd('start');
+  c.record({ type: 'helper.ready', data: { platform: { capabilities: { floatingStash: true } } } });
+  const { epoch, cursor } = await cmd('observe', { cursor: null });
+  await cmd('engine', { type: 'floating.restoreAll', id: 'restore-1', epoch, data: { ignored: true } });
+  assert.equal(calls.at(-1).type, 'floating.restoreAll');
+  assert.equal(calls.at(-1).id, 'restore-1');
+  assert.deepEqual(calls.at(-1).data, {});
+  const reply = { type: 'floating.restored', data: { requestId: 'restore-1', restored: 3, skipped: 1 } };
+  c.record(reply);
+  assert.deepEqual((await cmd('observe', { epoch, cursor })).frames, [reply]);
+});
 test('bounded event history rejects obsolete epoch and cursor; owner-side hotkeys persist without the tab', async (t) => {
   const { c, calls, cmd } = await fixture(t);
   await cmd('view', {
@@ -804,7 +818,7 @@ test('package and native asset versions agree without install hooks', () => {
   for (const k of ['preinstall', 'install', 'postinstall', 'prepare'])
     assert.equal(metadata.scripts[k], undefined);
   assert.equal(metadata.name, 'dsh-convenient-window');
-  assert.equal(metadata.version, '0.2.1');
+  assert.equal(metadata.version, '0.3.0-beta.1');
 });
 test('declares exactly the two supported DSH prereleases', () => {
   const range = metadata.engines.dsh;
