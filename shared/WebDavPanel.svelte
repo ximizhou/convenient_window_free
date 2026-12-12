@@ -4,7 +4,8 @@
   export let client: ConfigSync;
   export let english = false;
   const defaults: SyncConnection = {provider:'jianguo',url:'https://dav.jianguoyun.com/dav/',username:'',directory:'convenient-window',name:'default',automatic:false};
-  let form={...defaults}, password='', busy=false, message='', confirm:'upload'|'download'|null=null;
+  let form={...defaults}, password='', busy=false, confirm:'upload'|'download'|null=null;
+  let message: [string, string] | string = '';
   let status:SyncResponse=client.status;
   $: text=(zh:string,en:string)=>english?en:zh;
   $: changedAccount=!status.connection || form.provider!==status.connection.provider || form.url!==status.connection.url || form.username!==status.connection.username;
@@ -14,7 +15,7 @@
   function loadSaved(){if(client.status.connection)form={...client.status.connection};}
   onMount(()=>{
     const stop=client.subscribe(()=>{busy=client.busy;status={...client.status};});
-    void client.opened().catch(e=>{message=syncError(e.message);}).finally(loadSaved);
+    void client.opened().catch(e=>{message=e instanceof Error?e.message:'unavailable';}).finally(loadSaved);
     return stop;
   });
   async function connection(action:'save'|'test'|'clear'){
@@ -22,22 +23,22 @@
     try{
       const draft={...form,automatic:!changedTarget && form.automatic};
       const r=await client.connection(action,action==='clear'?undefined:draft,password||undefined);
-      if(action==='clear'){form={...defaults};password='';message=text('连接配置已清除，本机配置与云端文件已保留。','Connection removed. Local settings and cloud files are retained.');}
-      if(action==='save'){password='';loadSaved();message=status.conditional?text('连接已保存。','Connection saved.'):text('连接已保存。请测试连接后按需开启自动同步。','Connection saved. Test it before enabling automatic sync.');}
+      if(action==='clear'){form={...defaults};password='';message=['连接配置已清除，本机配置与云端文件已保留。','Connection removed. Local settings and cloud files are retained.'];}
+      if(action==='save'){password='';loadSaved();message=status.conditional?['连接已保存。','Connection saved.']:['连接已保存。请测试连接后按需开启自动同步。','Connection saved. Test it before enabling automatic sync.'];}
       if(action==='test'){
         if(!changedTarget && !status.conditional)form.automatic=false;
-        message=r.conditional?text('连接和条件写入验证通过。','Connection and conditional writes verified.'):syncError('manualOnly');
+        message=r.conditional?['连接和条件写入验证通过。','Connection and conditional writes verified.']:'manualOnly';
       }
-    }catch(e){message=syncError(e instanceof Error?e.message:'unavailable');}
+    }catch(e){message=e instanceof Error?e.message:'unavailable';}
   }
   async function transfer(direction:'sync'|'upload'|'download'){
     message='';confirm=null;
     try{
       const r=await client.synchronize(direction);
-      message=r.state==='initial'?text('首次同步，请选择上传本机配置或下载云端配置。','Choose Upload or Download for the first sync.'):text('同步完成。','Sync completed.');
-    }catch(e){message=syncError(e instanceof Error?e.message:'unavailable');}
+      message=r.state==='initial'?['首次同步，请选择上传本机配置或下载云端配置。','Choose Upload or Download for the first sync.']:['同步完成。','Sync completed.'];
+    }catch(e){message=e instanceof Error?e.message:'unavailable';}
   }
-  async function restore(){message='';try{await client.restore();message=text('已恢复上次下载前的本机配置。','Restored the local configuration saved before the last download.');}catch(e){message=syncError(e instanceof Error?e.message:'storageFailed');}}
+  async function restore(){message='';try{await client.restore();message=['已恢复上次下载前的本机配置。','Restored the local configuration saved before the last download.'];}catch(e){message=e instanceof Error?e.message:'storageFailed';}}
   function provider(){password='';form={...form,url:form.provider==='jianguo'?defaults.url:'',automatic:false};}
 </script>
 
@@ -62,10 +63,10 @@
     <button type="button" disabled={busy} on:click={()=>connection('clear')}>{text('清除连接','Clear connection')}</button>
   </div>
   <div class="sync-state" aria-live="polite" data-state={status.error?.code??status.state}>
-    <strong>{busy?text('正在处理…','Working…'):status.error?syncError(status.error.code):!status.connection?text('尚未配置','Not configured'):!status.conditional?text('手动备份模式','Manual backup mode'):text('连接已配置','Connection configured')}</strong>
+    <strong>{busy?text('正在处理…','Working…'):status.error?syncError(status.error.code,english):!status.connection?text('尚未配置','Not configured'):!status.conditional?text('手动备份模式','Manual backup mode'):text('连接已配置','Connection configured')}</strong>
     {#if status.lastSync}<small>{text('上次完成：','Last completed: ')}{new Date(status.lastSync).toLocaleString()}</small>{/if}
     {#if status.connection && unsaved}<small>{text('连接已修改，保存后才能传输。','Save the edited connection before transferring.')}</small>{/if}
-    {#if message}<p role={status.ok?'status':'alert'}>{message}</p>{/if}
+    {#if message && message !== status.error?.code}<p role={status.ok?'status':'alert'}>{typeof message==='string'?syncError(message,english):text(...message)}</p>{/if}
   </div>
   {#if confirm}
     <div class="sync-confirm"><p>{confirm==='upload'?text('使用本机配置更新云端？覆盖前会保留云端副本。','Replace the cloud configuration with this device? A copy is saved first.'):text('使用云端配置更新本机？覆盖前会备份本机配置。','Apply the cloud configuration here? Local settings are backed up first.')}</p>

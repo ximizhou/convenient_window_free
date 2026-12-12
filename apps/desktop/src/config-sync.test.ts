@@ -1,9 +1,16 @@
 import { describe,it,expect,vi } from 'vitest';
 import { defaultSettings,normalizeSettings } from './settings-store';
-import { project,mergePortable,validatePortable,canonical,ConfigSync,SYNC_PROTOCOL,type SavedConfig,type SyncHost,type SyncResponse } from '../../../shared/config-sync';
+import { project,mergePortable,validatePortable,canonical,ConfigSync,SYNC_PROTOCOL,syncError,type SavedConfig,type SyncHost,type SyncResponse } from '../../../shared/config-sync';
 const local=():SavedConfig=>({settings:normalizeSettings(structuredClone(defaultSettings)),preferences:{'convenient-window-theme':'dark','convenient-window-language':'zh-CN'},revision:'1'});
 const ok=(extra:Partial<SyncResponse>={}):SyncResponse=>({ok:true,version:1,capability:SYNC_PROTOCOL,...extra});
 describe('portable configuration contract',()=>{
+  it('localizes sync errors and never displays unknown helper codes',()=>{
+    expect(syncError('invalidResponse')).toContain('同步助手返回异常');
+    expect(syncError('invalidResponse',true)).toContain('invalid response');
+    for(const code of ['unauthorized','manualOnly','private-message','constructor']) {
+      expect(syncError(code,true)).not.toMatch(/[\u4e00-\u9fff]|private-message|constructor/);
+    }
+  });
   it('roundtrips normalized schema 9 without device controls or credentials',()=>{
     const saved=local();saved.settings.enabled=false;
     saved.settings.monitorProfiles=[{monitorId:'private-display',hotzones:[]}];

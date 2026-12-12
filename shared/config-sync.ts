@@ -84,28 +84,32 @@ export function mergePortable(payload: unknown, local: SavedConfig): { settings:
   settings.edgeHide.monitorProfiles=structuredClone(local.settings.edgeHide.monitorProfiles);
   return {settings, preferences:remote.preferences};
 }
-export const syncError = (code: string): string => ({
-  needsHelper:'助手缺失、版本不支持或校验失败，请使用同批候选助手。',
-  notConfigured:'请先保存 WebDAV 连接配置。',
-  invalidConnection:'请检查 HTTPS 地址、账号、目录和配置名。',
-  ordinaryUserRequired:'请以普通用户权限打开应用。',
-  unavailable:'连接失败，请检查网络、服务器和证书；待同步修改已保留。',
-  unauthorized:'账号或应用密码不正确，或没有目录权限。',
-  passwordRequired:'请为当前服务器和账户填写应用密码。',
-  remoteMissing:'云端还没有这份配置，请先上传。',
-  conflict:'本机和云端都有修改，请选择保留哪一份。',
-  preconditionFailed:'云端刚被其他设备修改，已停止覆盖，请重新检查。',
-  localChanged:'下载期间本机配置发生变化，已停止覆盖，请重试。',
-  invalidSnapshot:'云端配置损坏或不符合当前格式，未覆盖本机。',
-  futureSchema:'云端格式较新或不受支持，请使用匹配版本。',
-  tooLarge:'配置超过 900 KiB 主体或 1 MiB 封装上限。',
-  storageFailed:'本机保存或备份失败，未确认同步成功。',
-  manualOnly:'服务器未通过条件写入验证，仅支持手动备份。',
-  writeUncertain:'上传结果不确定，请立即同步重新核对；不会盲目重传。',
-  busy:'此配置正在同步，请稍后重试。',
-  noBackup:'还没有可恢复的本机备份。',
-  invalidResponse:'同步助手返回异常，未应用配置。'
-} as Record<string,string>)[code] ?? '同步未完成，原配置和待办已保留。';
+const syncErrors: Record<string, [string, string]> = {
+  needsHelper: ['助手缺失、版本不支持或校验失败，请使用同批候选助手。', 'Install the matching helper. It is missing, unsupported, or failed verification.'],
+  notConfigured: ['请先保存 WebDAV 连接配置。', 'Save the WebDAV connection first.'],
+  invalidConnection: ['请检查 HTTPS 地址、账号、目录和配置名。', 'Check the HTTPS address, account, directory, and configuration name.'],
+  ordinaryUserRequired: ['请以普通用户权限打开应用。', 'Open the app without administrator privileges.'],
+  unavailable: ['连接失败，请检查网络、服务器和证书；待同步修改已保留。', 'Check the network, server, and certificate. Pending changes are retained.'],
+  unauthorized: ['账号或应用密码不正确，或没有目录权限。', 'Check the account, app password, and directory permissions.'],
+  passwordRequired: ['请为当前服务器和账户填写应用密码。', 'Enter the app password for this server and account.'],
+  remoteMissing: ['云端还没有这份配置，请先上传。', 'No cloud copy exists yet. Upload this configuration first.'],
+  conflict: ['本机和云端都有修改，请选择保留哪一份。', 'Local and cloud settings both changed. Choose which copy to keep.'],
+  preconditionFailed: ['云端刚被其他设备修改，已停止覆盖，请重新检查。', 'Another device changed the cloud copy. Review it before trying again.'],
+  localChanged: ['下载期间本机配置发生变化，已停止覆盖，请重试。', 'Local settings changed during download. Nothing was overwritten. Try again.'],
+  invalidSnapshot: ['云端配置损坏或不符合当前格式，未覆盖本机。', 'The cloud copy is invalid. Local settings were not overwritten.'],
+  futureSchema: ['云端格式较新或不受支持，请使用匹配版本。', 'The cloud format is newer or unsupported. Use a matching version.'],
+  tooLarge: ['配置超过 900 KiB 主体或 1 MiB 封装上限。', 'The configuration exceeds 900 KiB of data or 1 MiB in total.'],
+  storageFailed: ['本机保存或备份失败，未确认同步成功。', 'Local save or backup failed. Sync was not confirmed.'],
+  manualOnly: ['服务器未通过条件写入验证，仅支持手动备份。', 'Conditional writes could not be verified. Only manual backups are available.'],
+  writeUncertain: ['上传结果不确定，请立即同步重新核对；不会盲目重传。', 'Upload could not be confirmed. Sync now to check before uploading again.'],
+  busy: ['此配置正在同步，请稍后重试。', 'Sync is already in progress. Try again later.'],
+  noBackup: ['还没有可恢复的本机备份。', 'No local backup is available yet.'],
+  invalidResponse: ['同步助手返回异常，未应用配置。', 'The sync helper returned an invalid response. Settings were not applied.']
+};
+export function syncError(code: string, english = false): string {
+  if (Object.hasOwn(syncErrors, code)) return syncErrors[code][english ? 1 : 0];
+  return english ? 'Sync did not finish. Settings and pending changes are retained.' : '同步未完成，原配置和待办已保留。';
+}
 
 export class ConfigSync {
   status: SyncResponse = {ok:true,version:1,capability:SYNC_PROTOCOL,state:'unconfigured'};
