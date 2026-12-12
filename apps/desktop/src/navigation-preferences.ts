@@ -8,12 +8,13 @@ export const NAVIGATION_FEATURES = [
   "edge-hide",
   "gestures",
   "beautification",
+  "floating-stash",
   "window-layouts",
   "startup"
 ] as const;
 
-/** 第一行（底部页签）最多显示 4 个功能入口；“运行中心”固定可见，不占用这 4 个名额。 */
-export const MAX_ACTIVE_NAVIGATION = 4;
+/** 第一行（底部页签）最多显示 5 个功能入口，另保留固定的运行中心。 */
+export const MAX_ACTIVE_NAVIGATION = 5;
 
 export type NavigationFeatureId = typeof NAVIGATION_FEATURES[number];
 
@@ -28,7 +29,8 @@ const DEFAULT_VISIBLE: NavigationFeatureId[] = [
   "hotzones",
   "edge-hide",
   "gestures",
-  "beautification"
+  "beautification",
+  "floating-stash"
 ];
 
 export function defaultNavigationPreferences(): NavigationPreferences {
@@ -39,7 +41,10 @@ export function normalizeNavigationPreferences(value: unknown): NavigationPrefer
   const source = value && typeof value === "object" ? value as Record<string, unknown> : {};
   const order = normalizeList(source.order, DEFAULT_ORDER, true);
   const rawVisible = normalizeList(source.visible, DEFAULT_VISIBLE, false);
-  // 旧版本允许显示 5 个功能入口；这里按新规则收敛到 4 个，多出的入口留在备用行。
+  // 只在旧版入口首次迁移时使用新增的空位。用户随后隐藏收纳时，order 仍会保留它。
+  if (Array.isArray(source.order) && !source.order.includes("floating-stash") && !rawVisible.includes("floating-stash")) {
+    rawVisible.push("floating-stash");
+  }
   const visible: NavigationFeatureId[] = ["power"];
   for (const id of rawVisible) {
     if (id === "power") continue;

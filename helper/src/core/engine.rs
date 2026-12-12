@@ -4,6 +4,7 @@ use crate::core::actions::ActionDispatcher;
 use crate::core::edge_hide::{
     EdgeHideCommand, EdgeHideController, EdgeHideInput, EdgeHideLiveState,
 };
+use crate::core::floating_stash;
 use crate::core::gesture::{path_length_pixels, recognize};
 use crate::core::hotzone::{configured_hotzone_rect, detect_configured_hotzone};
 use crate::core::trigger::HotzoneTriggerController;
@@ -138,6 +139,10 @@ impl Engine {
         let mut foreground_tracker = ForegroundTracker::default();
         let mut hotzone_triggers = HotzoneTriggerController::new(Instant::now());
         let mut edge_hide = EdgeHideController::new();
+        #[cfg(target_os = "windows")]
+        let mut floating = platform::windows::floating_stash::Controller::default();
+        #[cfg(target_os = "windows")]
+        let mut floating_replies = Vec::new();
         let mut window_drag = WindowDragController::default();
         let mut native_drag = NativeDragPreviewTracker::default();
         let mut native_move_active = false;
@@ -151,6 +156,7 @@ impl Engine {
         let injected_failure_at = injected_engine_failure_deadline();
 
         window_layout::start_session();
+        floating_stash::start_session();
         loop {
             if self.shutdown_rx.try_recv().is_ok() {
                 break;
@@ -169,11 +175,27 @@ impl Engine {
                 break;
             }
             let now = Instant::now();
-            let layout_restored =
-                window_layout::process_pending(&mut edge_hide, &config, now, |command| {
+            for reply in floating_stash::take_restore_requests() {
+                #[cfg(target_os = "windows")]
+                floating_replies.push((
+                    reply,
+                    floating.restore_all(now),
+                    now + Duration::from_secs(3),
+                ));
+                #[cfg(not(target_os = "windows"))]
+                let _ = reply.send(floating_stash::RestoreSummary::default());
+            }
+            let layout_restored = window_layout::process_pending(
+                &mut edge_hide,
+                #[cfg(target_os = "windows")]
+                Some(&mut floating),
+                &config,
+                now,
+                |command| {
                     execute_edge_hide_command(command, false, EDGE_HIDE_ANIMATION_DURATION)?;
                     Ok(edge_hide_live_state(edge_hide_command_handle(command)))
-                });
+                },
+            );
             let recording = platform::shortcut_recording::active();
             capture_settings.configure_pins(config.enabled && config.topmost_pin.enabled);
             capture_settings.configure_drag(&config, recording);
@@ -265,10 +287,12 @@ impl Engine {
                             config.mouse_gestures.enabled && !gestures_paused && !dragging,
                             config.mouse_gestures.trigger_button,
                         );
-                        let gesture_points = platform::active_gesture_points();
+                        let (gesture_points, gesture_modifiers) = platform::active_gesture_trail();
                         if config.mouse_gestures.show_trail && !gesture_points.is_empty() {
                             let label = recognize(&gesture_points, &config.mouse_gestures)
-                                .and_then(|result| config.gesture_label(result.gesture));
+                                .and_then(|result| {
+                                    config.routed_gesture_label(result.gesture, gesture_modifiers)
+                                });
                             platform::update_gesture_overlay(&gesture_points, label);
                         } else {
                             platform::hide_gesture_overlay();
@@ -300,10 +324,53 @@ impl Engine {
                             config.mouse_gestures.enabled && !gestures_paused && !dragging,
                         );
 
+                        #[cfg(target_os = "windows")]
+                        {
+                            for action in dispatcher.take_floating() {
+                                if !config.floating_stash.enabled {
+                                    continue;
+                                }
+                                let result = (|| {
+                                    if let Some(cleanup) =
+                                        edge_hide.prepare_layout_restore(action.target)
+                                    {
+                                        let result = execute_edge_hide_command(
+                                            cleanup,
+                                            false,
+                                            Duration::ZERO,
+                                        );
+                                        if result.is_ok() {
+                                            edge_hide.command_succeeded(
+                                                cleanup,
+                                                edge_hide_live_state(action.target),
+                                                now,
+                                            );
+                                        } else {
+                                            edge_hide.command_failed(cleanup, now);
+                                        }
+                                        result?;
+                                    }
+                                    floating.toggle(action.target, &config.floating_stash, now)
+                                })();
+                                match result {
+                                    Ok(()) => dispatcher.report_floating(&action.source),
+                                    Err(error) => {
+                                        self.report_runtime_error(ErrorCode::ActionFailed, error)
+                                    }
+                                }
+                            }
+                        }
+                        #[cfg(target_os = "windows")]
+                        let is_floating =
+                            |window: &&platform::WindowInfo| floating.owns(window.handle);
+                        #[cfg(not(target_os = "windows"))]
+                        let is_floating = |_: &&platform::WindowInfo| false;
+                        let edge_foreground =
+                            foreground.as_ref().filter(|window| !is_floating(window));
                         native_move_active = !dragging
                             && config.edge_hide.enabled
                             && (input.left_down || native_move_active || native_drag.active)
-                            && foreground.as_ref().is_some_and(|window| {
+                            && edge_foreground.is_some_and(|window| {
                                 platform::native_window_move_size_active(window.handle)
                             });
                         let preview_cancelled = input.escape_down || drag_activity.cancelled;
@@ -314,21 +381,24 @@ impl Engine {
                             native_drag.reset();
                             false
                         } else {
-                            native_drag.observe(input.left_down, foreground.as_ref())
+                            native_drag.observe(input.left_down, edge_foreground)
                         };
                         let moving_window = window_drag.moving_window();
-                        let preview_window = moving_window.as_ref().or_else(|| {
-                            native_preview_active
-                                .then_some(foreground.as_ref())
-                                .flatten()
-                        });
+                        let preview_window = moving_window
+                            .as_ref()
+                            .filter(|window| !is_floating(window))
+                            .or_else(|| native_preview_active.then_some(edge_foreground).flatten());
                         let edge_hide_preview = if preview_cancelled {
                             edge_hide.cancel_drag_preview();
                             None
                         } else {
                             // Validate the final pointer sample before freezing release intent.
                             // A release may contain a new position that the periodic loop missed.
-                            if let Some(window) = drag_activity.released_window.as_ref() {
+                            if let Some(window) = drag_activity
+                                .released_window
+                                .as_ref()
+                                .filter(|window| !is_floating(window))
+                            {
                                 edge_hide.update_drag_preview(
                                     now,
                                     &config.edge_hide,
@@ -354,7 +424,7 @@ impl Engine {
                                 now,
                                 cursor,
                                 monitors,
-                                foreground.as_ref(),
+                                edge_foreground,
                                 EdgeHideInput {
                                     left_button_down: input.left_down || native_move_active,
                                     right_button_pressed: input.right_clicked_since(previous_input),
@@ -436,6 +506,37 @@ impl Engine {
                     );
                 }
             }
+            #[cfg(not(target_os = "windows"))]
+            let floating_active = false;
+            #[cfg(target_os = "windows")]
+            let floating_active = {
+                let cursor = floating
+                    .active()
+                    .then(|| platform::cursor_position().ok())
+                    .flatten();
+                for error in floating.tick(
+                    input,
+                    cursor,
+                    &cached_monitors,
+                    &config.floating_stash,
+                    config.enabled && config.floating_stash.enabled,
+                    now,
+                ) {
+                    self.report_runtime_error(ErrorCode::WindowOperationFailed, error);
+                }
+                let mut pending = Vec::new();
+                for (reply, requested, deadline) in floating_replies.drain(..) {
+                    let (summary, finished) =
+                        platform::windows::floating_stash::Controller::restore_status(&requested);
+                    if finished || now >= deadline {
+                        let _ = reply.send(summary);
+                    } else {
+                        pending.push((reply, requested, deadline));
+                    }
+                }
+                floating_replies = pending;
+                floating.active()
+            };
             self.handle_ocr_completions();
             if let Some(feedback) = platform::take_adjustment_feedback() {
                 // 调整失败必须同时走运行错误通道：桌面提示条之外（uTools 宿主、状态栏）
@@ -456,11 +557,17 @@ impl Engine {
             } else {
                 engine_poll_interval(config.poll_interval_ms, false)
             };
+            let interval = if floating_active {
+                interval.min(Duration::from_millis(25))
+            } else {
+                interval
+            };
             let wait = poll_wait(interval, now.elapsed());
 
             tokio::select! {
                 _ = tokio::time::sleep(wait) => {}
                 _ = platform::window_drag_started_notification().notified() => {}
+                _ = floating_stash::wake().notified() => {}
                 changed = config_rx.changed() => {
                     if changed.is_ok() {
                         config = config_rx.borrow_and_update().clone();
@@ -469,6 +576,24 @@ impl Engine {
                 }
                 _ = self.shutdown_rx.recv() => break,
             }
+        }
+        floating_stash::stop_session();
+        #[cfg(target_os = "windows")]
+        {
+            let shutdown_deadline = Instant::now() + Duration::from_millis(700);
+            floating.restore_all(Instant::now());
+            while floating.active() && Instant::now() < shutdown_deadline {
+                let _ = floating.tick(
+                    InputState::default(),
+                    None,
+                    &cached_monitors,
+                    &config.floating_stash,
+                    false,
+                    Instant::now(),
+                );
+                tokio::time::sleep(Duration::from_millis(16)).await;
+            }
+            drop(floating);
         }
         window_layout::stop_session();
         taskbar.configure(false, &config.taskbar_appearance);
@@ -648,12 +773,13 @@ impl Engine {
                 continue;
             };
             let source = format!("gesture/{}", result.gesture.id);
+            let action = result.gesture.action_for_modifier_mask(capture.modifiers);
             let dispatch_result = if let Some(region) = result.region {
                 platform::hide_gesture_overlay_before_capture();
                 platform::capture_and_pin(region, capture.points.last().copied(), &config.ocr)
             } else {
                 dispatcher.dispatch_at_with_modifiers(
-                    result.gesture.action_for_modifier_mask(capture.modifiers),
+                    action,
                     &source,
                     capture.points.first().copied(),
                     capture.modifiers,
@@ -666,7 +792,10 @@ impl Engine {
                         "gesture.recognized",
                         json!({
                             "id": result.gesture.id,
-                            "name": if result.gesture.name.is_empty() { None } else { Some(&result.gesture.name) },
+                            "name": if action.kind == ActionKind::ToggleFloatingStash {
+                                config.routed_gesture_label(result.gesture, capture.modifiers)
+                            } else if result.gesture.name.is_empty() { None } else { Some(result.gesture.name.as_str()) },
+                            "actionKind": action.kind,
                             "score": result.score,
                             "region": result.region.map(|rect| json!({
                                 "left": rect.left, "top": rect.top, "right": rect.right, "bottom": rect.bottom
@@ -761,7 +890,7 @@ impl Engine {
                     action,
                     &format!("{:?}/{:?}", hotzone_id, trigger_action.trigger),
                     scale,
-                    Some(cursor),
+                    (action.kind != ActionKind::ToggleFloatingStash).then_some(cursor),
                     modifiers,
                 ) {
                     self.report_runtime_error(ErrorCode::ActionFailed, error);

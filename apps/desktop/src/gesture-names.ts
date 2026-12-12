@@ -31,5 +31,9 @@ export function gestureDisplayName(gesture: Pick<GestureTemplate, "id" | "name">
 }
 
 export function gestureLabels(gestures: GestureTemplate[], ui: (key: UiKey) => string): Record<string, string> {
-  return Object.fromEntries(gestures.map(gesture => [gesture.id, gestureDisplayName(gesture, ui)]));
+  const labels = Object.fromEntries(gestures.map(gesture => [gesture.id, gestureDisplayName(gesture, ui)]));
+  if (gestures.some(g => g.action.kind === "toggle-floating-stash" || g.modifierActions?.some(v => v.action.kind === "toggle-floating-stash"))) {
+    labels["toggle-floating-stash"] = ui("floatingStash");
+  }
+  return labels;
 }

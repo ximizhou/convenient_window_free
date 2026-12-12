@@ -76,8 +76,9 @@ describe("HelperClient", () => {
       expect(newSocket.sent).toHaveLength(0);
       newSocket.receive("helper.ready", { protocolVersion: 7, schemaVersion: 9 });
       expect(newSocket.sent).toHaveLength(1);
+      const { floatingStash: _unsupported, ...legacy } = before;
       expect(JSON.parse(newSocket.sent[0])).toMatchObject({ type: "config.update", data: {
-        protocolVersion: 7, revision: 2, config: before
+        protocolVersion: 7, revision: 2, config: legacy
       } });
       expect(settings).toEqual(before);
     }
@@ -334,6 +335,30 @@ describe("HelperClient", () => {
       type: "usage.get",
       data: {}
     });
+  });
+
+  it("only accepts a matching floating restore acknowledgement from a capable helper", async () => {
+    const client = new HelperClient();
+    client.connect();
+    const socket = MockWebSocket.instances[0];
+    socket.receive("helper.ready", { protocolVersion: 7, schemaVersion: 9 });
+    await expect(client.restoreFloatingStash()).rejects.toThrow("unavailable");
+    expect(socket.sent).toHaveLength(0);
+    socket.receive("helper.ready", { protocolVersion: 7, schemaVersion: 9, platform: {
+      system: "windows", architecture: "x86_64", capabilities: {
+        globalInput: true, windowControl: true, windowTopmost: true, screenCapture: true,
+        ocr: true, audio: true, systemActions: true, edgeHide: true, floatingStash: true
+      }
+    } });
+    const pending = client.restoreFloatingStash();
+    const { type, id } = JSON.parse(socket.sent.at(-1)!);
+    expect(type).toBe("floating.restoreAll");
+    socket.receive("floating.restored", { requestId: "other", restored: 42, skipped: 0 });
+    socket.receive("floating.restored", { requestId: id, restored: 2, skipped: 1 });
+    await expect(pending).resolves.toEqual({ restored: 2, skipped: 1 });
+    const failed = client.restoreFloatingStash();
+    socket.receive("runtime.error", { requestId: JSON.parse(socket.sent.at(-1)!).id, details: "engine stopped" });
+    await expect(failed).rejects.toThrow("engine stopped");
   });
 
   it("syncs layout hotkeys and reports the rejected layout ids", async () => {

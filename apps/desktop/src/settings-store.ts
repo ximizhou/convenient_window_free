@@ -1,3 +1,4 @@
+import { floatingDefaults, normalizeFloatingStash } from "../../../shared/floating-stash";
 import { migrateGestureName } from "./gesture-names";
 import { normalizeHotzoneGeometry } from "./hotzone-geometry";
 import type {
@@ -7,6 +8,7 @@ import type {
 } from "./types";
 import { getOptionalHostBridge } from "./host-bridge";
 import { normalizeGestureSample } from "./gesture-sample";
+import { retainSavedGestureSamples } from '../../../shared/saved-gesture-samples';
 
 export const SETTINGS_SCHEMA_VERSION = 9;
 export const MAX_GESTURE_TEMPLATES = 64;
@@ -70,6 +72,7 @@ export const defaultSettings: AppSettings = {
     }))
   })),
   monitorProfiles: [],
+  floatingStash: { ...floatingDefaults },
   edgeHide: {
     enabled: false,
     animationEnabled: true,
@@ -131,7 +134,7 @@ export const defaultSettings: AppSettings = {
 
 export function loadSettings(): AppSettings {
   const stored = loadStoredSettings();
-  const settings = normalizeSettings(stored);
+  const settings = retainSavedGestureSamples(normalizeSettings(stored),stored);
   // Old 0.6.x profiles did not expose this control. Restore the new default once,
   // then persist the marker with the next normal settings write.
   if (stored?.topmostPin?.defaultsVersion !== TOPMOST_PIN_DEFAULTS_VERSION) {
@@ -172,6 +175,7 @@ export function normalizeSettings(stored: Partial<AppSettings> | null | undefine
     pollIntervalMs: integerInRange(stored.pollIntervalMs, defaultSettings.pollIntervalMs, 10, 250),
     actionCooldownMs,
     pausedApps: stringList(stored.pausedApps),
+    floatingStash: normalizeFloatingStash(stored.floatingStash),
     edgeHide: {
       enabled: booleanValue(edgeHide?.enabled, defaultSettings.edgeHide.enabled),
       animationEnabled: booleanValue(edgeHide?.animationEnabled, defaultSettings.edgeHide.animationEnabled),
@@ -578,6 +582,7 @@ function cloneSettings(settings: AppSettings): AppSettings {
       resizeModifiers: [...settings.windowDrag.resizeModifiers],
       pausedApps: [...settings.windowDrag.pausedApps]
     },
+    floatingStash: { ...settings.floatingStash },
     topmostPin: { ...settings.topmostPin },
     ocr: { ...settings.ocr },
     mouseGestures: {

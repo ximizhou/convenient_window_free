@@ -229,6 +229,25 @@ async fn handle_connection(
                     text.len()
                 ));
                 match incoming.kind.as_str() {
+                    "floating.restoreAll" => {
+                        let response = match crate::core::floating_stash::restore_all().await {
+                            Ok(summary) => HelperMessage::new(
+                                "floating.restored",
+                                serde_json::json!({
+                                    "requestId": incoming.id,
+                                    "restored": summary.restored,
+                                    "skipped": summary.skipped,
+                                }),
+                            ),
+                            Err(error) => HelperMessage::new(
+                                "runtime.error",
+                                RuntimeError::new(ErrorCode::WindowOperationFailed, format!("{error:#}"))
+                                    .for_request(&incoming.id)
+                                    .data(),
+                            ),
+                        };
+                        writer.send(Message::Text(serde_json::to_string(&response)?.into())).await?;
+                    }
                     "window.layout.capture" => {
                         match window_layout::capture().await {
                             Ok(windows) => {
@@ -503,8 +522,14 @@ fn parse_config_update(data: Value) -> Result<(AppConfig, Option<u64>, bool), Ru
     crate::platform::apply_capability_limits(&mut config);
     let adjusted = serde_json::to_value(&config).map_err(invalid)? != before;
     if let Some(labels) = data.get("gestureLabels").and_then(Value::as_object) {
-        for gesture in &config.mouse_gestures.gestures {
-            if let Some(label) = labels.get(&gesture.id).and_then(Value::as_str) {
+        let ids = config
+            .mouse_gestures
+            .gestures
+            .iter()
+            .map(|gesture| gesture.id.as_str())
+            .chain(std::iter::once("toggle-floating-stash"));
+        for id in ids {
+            if let Some(label) = labels.get(id).and_then(Value::as_str) {
                 let label: String = label
                     .trim()
                     .chars()
@@ -512,7 +537,7 @@ fn parse_config_update(data: Value) -> Result<(AppConfig, Option<u64>, bool), Ru
                     .take(80)
                     .collect();
                 if !label.is_empty() {
-                    config.gesture_labels.insert(gesture.id.clone(), label);
+                    config.gesture_labels.insert(id.to_owned(), label);
                 }
             }
         }

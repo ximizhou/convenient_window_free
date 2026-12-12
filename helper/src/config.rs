@@ -36,6 +36,8 @@ pub struct AppConfig {
     #[serde(default)]
     pub edge_hide: EdgeHideConfig,
     #[serde(default)]
+    pub floating_stash: FloatingStashConfig,
+    #[serde(default)]
     pub mouse_gestures: MouseGestureConfig,
     #[serde(default)]
     pub window_drag: WindowDragConfig,
@@ -63,6 +65,7 @@ impl Default for AppConfig {
             hotzones: default_hotzones(),
             monitor_profiles: Vec::new(),
             edge_hide: EdgeHideConfig::default(),
+            floating_stash: FloatingStashConfig::default(),
             mouse_gestures: MouseGestureConfig::default(),
             window_drag: WindowDragConfig::default(),
             topmost_pin: TopmostPinConfig::default(),
@@ -110,6 +113,22 @@ impl Default for TaskbarAppearanceConfig {
 }
 
 impl AppConfig {
+    pub fn routed_gesture_label<'a>(
+        &'a self,
+        gesture: &'a GestureTemplate,
+        modifiers: u8,
+    ) -> Option<&'a str> {
+        if gesture.action_for_modifier_mask(modifiers).kind == ActionKind::ToggleFloatingStash {
+            return Some(
+                self.gesture_labels
+                    .get("toggle-floating-stash")
+                    .map(String::as_str)
+                    .unwrap_or("悬浮收纳"),
+            );
+        }
+        self.gesture_label(gesture)
+    }
+
     pub fn gesture_label<'a>(&'a self, gesture: &'a GestureTemplate) -> Option<&'a str> {
         if !gesture.name.is_empty() {
             Some(&gesture.name)
@@ -171,6 +190,13 @@ impl AppConfig {
         if source_schema_version < 5 {
             migrate_circle_topmost_action(&mut self.mouse_gestures.gestures);
         }
+
+        self.floating_stash.hover_delay_ms = self.floating_stash.hover_delay_ms.clamp(0, 1000);
+        self.floating_stash.icon_opacity = self.floating_stash.icon_opacity.clamp(10, 100);
+        self.floating_stash.docked_opacity = self.floating_stash.docked_opacity.clamp(10, 100);
+        self.floating_stash.window_opacity = self.floating_stash.window_opacity.clamp(10, 100);
+        self.floating_stash.leave_delay_ms = self.floating_stash.leave_delay_ms.clamp(0, 2000);
+        self.floating_stash.icon_size = self.floating_stash.icon_size.clamp(40, 48);
 
         self.edge_hide.edges = normalized_edges(self.edge_hide.edges);
         self.edge_hide.monitor_profiles = self
@@ -472,6 +498,7 @@ pub enum ActionKind {
     Shortcut,
     ShowDesktop,
     ToggleWindowTopmost,
+    ToggleFloatingStash,
     LockScreen,
     VolumeAdjust,
     BrightnessAdjust,
@@ -710,6 +737,36 @@ impl Default for OcrConfig {
             language: OcrLanguage::default(),
             screenshot_result: ScreenshotResultMode::default(),
             pin_offset: true,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct FloatingStashConfig {
+    pub enabled: bool,
+    pub hover_to_open: bool,
+    pub center_only: bool,
+    pub icon_opacity: u8,
+    pub docked_opacity: u8,
+    pub window_opacity: u8,
+    pub hover_delay_ms: u64,
+    pub leave_delay_ms: u64,
+    pub icon_size: i32,
+}
+
+impl Default for FloatingStashConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            hover_to_open: false,
+            center_only: true,
+            icon_opacity: 100,
+            docked_opacity: 50,
+            window_opacity: 100,
+            hover_delay_ms: 300,
+            leave_delay_ms: 0,
+            icon_size: 44,
         }
     }
 }

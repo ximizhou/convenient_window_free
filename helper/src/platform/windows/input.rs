@@ -282,13 +282,13 @@ pub fn take_gesture_capture() -> Option<GestureCapture> {
     gesture_state().lock().ok()?.completed.pop_front()
 }
 
-pub fn active_gesture_points() -> Vec<Point> {
+pub fn active_gesture_trail() -> (Vec<Point>, u8) {
     if !GESTURE_CAPTURE_ACTIVE.load(Ordering::Acquire) {
-        return Vec::new();
+        return (Vec::new(), 0);
     }
     gesture_state()
         .lock()
-        .map(|state| state.points.clone())
+        .map(|state| (state.points.clone(), state.active_modifiers))
         .unwrap_or_default()
 }
 
@@ -363,6 +363,19 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) 
                 crate::platform::shortcut_recording::cancel_all();
             }
             // The click is still delivered normally; it must not also launch a configured action.
+            return CallNextHookEx(HHOOK::default(), code, wparam, lparam);
+        }
+        // Native floating icons handle clicks directly, even when a hotzone or
+        // the configured gesture button shares their position.
+        if matches!(
+            message,
+            WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN | WM_XBUTTONDOWN
+        ) && !GESTURE_CAPTURE_ACTIVE.load(Ordering::Acquire)
+            && super::floating_stash::pointer_down_over_icon(Point {
+                x: hook.pt.x,
+                y: hook.pt.y,
+            })
+        {
             return CallNextHookEx(HHOOK::default(), code, wparam, lparam);
         }
         if handle_window_drag_message(message, hook) {

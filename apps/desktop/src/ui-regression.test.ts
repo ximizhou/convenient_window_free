@@ -615,6 +615,12 @@ it("preserves feature controls and exercises aligned runtime cards and settings 
       receive({ type: 'runtime.status', data: { displays: [{ id: 'display:0:0:1920:1080', primary: true, bounds: { left: 0, top: 0, right: 1920, bottom: 1080 }, workArea: { left: 0, top: 0, right: 1920, bottom: 1040 } }] } }); flushSync();
       assert.equal(displayStatus.querySelector('.display-status').textContent, '1 display', 'live display count remains visible');
       assert.ok(displayStatus.querySelector('i').classList.contains('ready'), 'only live display data marks the status ready');
+      const sceneHint = document.querySelector('.scene-tools p').textContent;
+      document.querySelector('.mode-nav [data-feature-id="floating-stash"]').click(); flushSync();
+      assert.ok(document.querySelector('.scene .peek-demo'));
+      assert.equal(document.querySelector('.scene-tools .display-picker'), displayStatus);
+      assert.equal(document.querySelector('.scene-tools p').textContent, sceneHint);
+      open(0);
       const connectionTest = document.querySelector('.runtime-actions > .connection-test');
       assert.equal(connectionTest.disabled, false);
       connectionTest.click(); flushSync();
@@ -756,19 +762,19 @@ it("preserves feature controls and exercises aligned runtime cards and settings 
       dispatchPointer('pointermove', window, { clientX: 105, clientY: 27 });
       dispatchPointer('pointerup', window, { clientX: 105, clientY: 27 });
       assert.equal(changes.length, 2, 'hidden-to-active pointer drop must commit exactly once');
-      assert.equal(changes[1].visible.length, 5, 'hidden-to-active drop may fill the last configurable slot');
+      assert.equal(changes[1].visible.length, 5, 'hidden-to-active drop must add one configurable slot');
       assert.equal(changes[1].order.includes('window-layouts'), true, 'hidden-to-active drop must keep the moved feature in the order');
       await unmount(composer); flushSync();
 
-      composer = await mountComposer(changes[1]);
+      composer = await mountComposer({ ...changes[1], visible: [...changes[1].visible, 'floating-stash'] });
       const rejectedHiddenTransform = bubble('beautification').style.transform;
       dispatchPointer('pointerdown', button('beautification'), { clientX: 137, clientY: 120 });
       dispatchPointer('pointermove', window, { clientX: 160, clientY: 27 });
-      assert.ok(composerHost.querySelector('.composer-tray-active.rejected'), 'a fifth entry over a full top row must flag the row');
+      assert.ok(composerHost.querySelector('.composer-tray-active.rejected'), 'a sixth entry over a full top row must flag the row');
       assert.equal(bubble('beautification').classList.contains('rejected'), true, 'the dragged bubble must expose the rejection state');
       assert.equal(composerHost.querySelector('.composer-placeholder'), null, 'a rejected preview must not open an insertion slot');
       dispatchPointer('pointerup', window, { clientX: 160, clientY: 27 });
-      assert.equal(changes.length, 2, 'a rejected drop must not persist a fifth entry');
+      assert.equal(changes.length, 2, 'a rejected drop must not persist a sixth entry');
       assert.equal(bubble('beautification').style.transform, rejectedHiddenTransform, 'a rejected drop must return the bubble to its spare slot');
       await unmount(composer); flushSync();
 

@@ -214,7 +214,7 @@ fn capture_normal_placement(minimized: bool, arranged: bool) -> bool {
     !(arranged && !minimized)
 }
 
-fn is_layout_candidate(window: &WindowInfo) -> bool {
+pub(crate) fn is_layout_candidate(window: &WindowInfo) -> bool {
     !window.transient
         && !matches!(
             window.class_name.as_str(),
@@ -392,7 +392,7 @@ pub fn window_drag_target_allowed_at(point: Point, paused_apps: &[String]) -> Re
     Ok(is_drag_candidate(hwnd, &window) && !is_paused_window(paused_apps, &window))
 }
 
-fn window_at_point_for_drag(point: Point) -> Result<Option<(HWND, WindowInfo)>> {
+pub(crate) fn window_at_point_for_drag(point: Point) -> Result<Option<(HWND, WindowInfo)>> {
     let hwnd = unsafe {
         GetAncestor(
             WindowFromPoint(POINT {
@@ -597,7 +597,7 @@ pub fn set_window_rect_topmost(handle: WindowHandle, rect: AppRect, topmost: boo
     Ok(())
 }
 
-fn window_rect(hwnd: HWND) -> Result<AppRect> {
+pub(crate) fn window_rect(hwnd: HWND) -> Result<AppRect> {
     let mut rect = RECT::default();
     unsafe {
         GetWindowRect(hwnd, &mut rect)?;

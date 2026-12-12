@@ -1,6 +1,7 @@
 pub mod actions;
 pub mod edge_hide;
 pub mod engine;
+pub(crate) mod floating_stash;
 pub mod gesture;
 pub mod hotzone;
 pub mod trigger;

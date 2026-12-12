@@ -22,7 +22,6 @@
   const ROW_HEIGHT = 54;
   const ROW_CAPTION = 16;
   const ROW_GROUP_GAP = 8;
-  const SIZING_SLOTS = 5;
   const DRAG_THRESHOLD = 4;
   const REJECT_HOLD_MS = 720;
 
@@ -46,9 +45,11 @@
   let hiddenItems = $derived(optionalOrder.filter((id) => !preferences.visible.includes(id)));
   let settledRows = $derived<RowSet>({ active: activeItems, hidden: hiddenItems });
   let renderedRows = $derived(dragging ? previewRows : settledRows);
+  // If all optional entries are hidden, the spare row still needs to fit.
+  let sizingSlots = $derived(Math.max(5, hiddenItems.length + (dragging && pointerSource && activeItems.includes(pointerSource) ? 1 : 0)));
   let layoutWidth = $derived(Math.max(clientWidth, 220));
-  let bubbleSize = $derived(Math.min(46, Math.max(36, (layoutWidth - 32) / SIZING_SLOTS)));
-  let slotGap = $derived(Math.min(10, Math.max(5, (layoutWidth - bubbleSize * SIZING_SLOTS - 22) / (SIZING_SLOTS - 1))));
+  let bubbleSize = $derived(Math.min(46, Math.max(23, (layoutWidth - 5 * (sizingSlots - 1) - 10) / sizingSlots)));
+  let slotGap = $derived(Math.min(10, Math.max(5, (layoutWidth - bubbleSize * sizingSlots - 10) / (sizingSlots - 1))));
   let stageHeight = $derived(ROW_CAPTION * 2 + ROW_HEIGHT * 2 + ROW_GROUP_GAP);
   let activeFull = $derived(activeItems.length >= MAX_ACTIVE);
   let rejected = $derived(rejectRow === "active");

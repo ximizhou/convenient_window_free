@@ -9,11 +9,23 @@ use tokio::sync::broadcast;
 
 pub struct ActionDispatcher {
     event_tx: broadcast::Sender<HelperMessage>,
+    #[cfg(target_os = "windows")]
+    queued_floating: std::sync::Mutex<Vec<FloatingAction>>,
+}
+
+#[cfg(target_os = "windows")]
+pub(crate) struct FloatingAction {
+    pub source: String,
+    pub target: platform::WindowHandle,
 }
 
 impl ActionDispatcher {
     pub fn new(event_tx: broadcast::Sender<HelperMessage>) -> Self {
-        Self { event_tx }
+        Self {
+            event_tx,
+            #[cfg(target_os = "windows")]
+            queued_floating: std::sync::Mutex::default(),
+        }
     }
 
     pub fn dispatch_at_with_modifiers(
@@ -42,7 +54,50 @@ impl ActionDispatcher {
                 }
             }
         }
+        #[cfg(target_os = "windows")]
+        if action.kind == ActionKind::ToggleFloatingStash {
+            return self.queue_floating(source, None, target);
+        }
         self.dispatch_at_with_modifiers(action, source, point, modifiers)
+    }
+
+    #[cfg(target_os = "windows")]
+    fn queue_floating(
+        &self,
+        source: &str,
+        point: Option<Point>,
+        target: Option<platform::WindowHandle>,
+    ) -> Result<()> {
+        let target = platform::windows::floating_stash::action_target(point, target)?;
+        self.queued_floating
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(FloatingAction {
+                source: source.to_owned(),
+                target,
+            });
+        Ok(())
+    }
+
+    #[cfg(target_os = "windows")]
+    pub(crate) fn take_floating(&self) -> Vec<FloatingAction> {
+        std::mem::take(
+            &mut *self
+                .queued_floating
+                .lock()
+                .unwrap_or_else(|e| e.into_inner()),
+        )
+    }
+
+    #[cfg(target_os = "windows")]
+    pub(crate) fn report_floating(&self, source: &str) {
+        self.report_trigger(
+            &HotzoneAction {
+                kind: ActionKind::ToggleFloatingStash,
+                value: None,
+            },
+            source,
+        );
     }
 
     fn report_trigger(&self, action: &HotzoneAction, source: &str) {
@@ -80,6 +135,12 @@ impl ActionDispatcher {
                     json!({ "code": "window_topmost_changed", "params": { "title": title, "topmost": topmost } }),
                 ));
                 Ok(())
+            }
+            ActionKind::ToggleFloatingStash => {
+                #[cfg(target_os = "windows")]
+                return self.queue_floating(source, target_point, None);
+                #[cfg(not(target_os = "windows"))]
+                bail!("floating stash is unavailable on this platform");
             }
             ActionKind::LockScreen => platform::lock_screen(),
             ActionKind::VolumeAdjust => platform::adjust_at(

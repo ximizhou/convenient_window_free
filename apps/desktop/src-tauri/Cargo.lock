@@ -497,10 +497,11 @@ dependencies = [
 
 [[package]]
 name = "convenient-window"
-version = "0.6.12"
+version = "0.6.13"
 dependencies = [
  "serde",
  "serde_json",
+ "sha2",
  "tauri",
  "tauri-build",
  "tauri-plugin-autostart",

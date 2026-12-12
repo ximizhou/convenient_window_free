@@ -4,6 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { AdminStartupState, DesktopDiagnostics, HostBridge } from "./host-bridge";
+import { createDesktopSyncHost } from './config-sync-host';
 
 interface DesktopStatus {
   dataDir: string;
@@ -66,6 +67,7 @@ export async function createDesktopHostBridge(): Promise<HostBridge> {
 
   return {
     kind: "desktop",
+    configSyncHost: createDesktopSyncHost(() => saveQueue),
     startupItems: request => invoke("startup_items", { request }),
     async pickStartupExecutable() {
       const selected = await open({

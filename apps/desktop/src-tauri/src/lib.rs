@@ -1,5 +1,9 @@
 mod adjustment_hud;
 mod command_broker;
+#[path = "../../../../shared/config_sync_bridge.rs"]
+mod config_sync_bridge;
+#[path = "../../../../shared/config_sync_store.rs"]
+mod config_sync_store;
 mod startup_manager;
 mod storage;
 mod supervisor;
@@ -31,6 +35,13 @@ const REPOSITORY_URL: &str = "https://github.com/ximizhou/convenient_window_free
 const SMOKE_EXIT_ENV: &str = "CONVENIENT_WINDOW_SMOKE_EXIT_MS";
 const DATA_DIR_ENV: &str = "CONVENIENT_WINDOW_DATA_DIR";
 
+fn isolated_candidate(app: &AppHandle) -> bool {
+    matches!(
+        app.config().identifier.as_str(),
+        "com.ximizhou.convenientwindow.webdavqa" | "com.ximizhou.convenientwindow.floatingqa"
+    )
+}
+
 #[derive(Clone)]
 struct DesktopPaths {
     app_data_dir: PathBuf,
@@ -49,7 +60,14 @@ impl DesktopPaths {
                 .map_err(|error| format!("无法定位应用数据目录：{error}"))?,
         };
         let helper_payload_dir = resolve_helper_payload_dir(app)?;
-        Self::from_roots(app_data_dir, helper_payload_dir)
+        let paths = Self::from_roots(app_data_dir, helper_payload_dir)?;
+        if isolated_candidate(app) && !paths.settings_path.exists() {
+            storage::write_json_with_backup(
+                &paths.settings_path,
+                &serde_json::json!({"schemaVersion":9,"enabled":false}),
+            )?;
+        }
+        Ok(paths)
     }
 
     fn from_roots(app_data_dir: PathBuf, helper_payload_dir: PathBuf) -> Result<Self, String> {
@@ -167,8 +185,12 @@ async fn start_helper(state: State<'_, DesktopState>) -> Result<StartResult, Str
 #[cfg(windows)]
 #[tauri::command]
 async fn admin_startup_status(
+    app: AppHandle,
     state: State<'_, DesktopState>,
 ) -> Result<windows_autostart::AdminStartupState, String> {
+    if isolated_candidate(&app) {
+        return Ok(windows_autostart::AdminStartupState { enabled: false });
+    }
     let startup_lock = Arc::clone(&state.startup_lock);
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = startup_lock
@@ -187,6 +209,9 @@ async fn set_admin_startup(
     app: AppHandle,
     state: State<'_, DesktopState>,
 ) -> Result<windows_autostart::AdminStartupState, String> {
+    if isolated_candidate(&app) {
+        return Err("转测候选不修改日常启动项".into());
+    }
     let startup_lock = Arc::clone(&state.startup_lock);
     let result = tauri::async_runtime::spawn_blocking(move || {
         let _guard = startup_lock
@@ -216,6 +241,9 @@ async fn startup_status(app: AppHandle) -> Result<bool, String> {
 }
 
 fn startup_enabled(app: &AppHandle) -> Result<bool, String> {
+    if isolated_candidate(app) {
+        return Ok(false);
+    }
     #[cfg(windows)]
     {
         let _ = app;
@@ -243,6 +271,9 @@ fn refresh_startup_controls(app: &AppHandle, error: Option<&str>) {
 
 #[tauri::command]
 async fn set_startup(enabled: bool, app: AppHandle) -> Result<bool, String> {
+    if isolated_candidate(&app) {
+        return Err("转测候选不修改日常启动项".into());
+    }
     let startup_lock = Arc::clone(&app.state::<DesktopState>().startup_lock);
     let worker_app = app.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
@@ -333,6 +364,52 @@ fn save_config(settings: Value, state: State<'_, DesktopState>) -> Result<(), St
         .lock()
         .map_err(|_| "配置写入锁已损坏".to_string())?;
     storage::write_json_with_backup(&state.paths.settings_path, &settings)
+}
+
+#[tauri::command]
+async fn config_sync(request: Value, state: State<'_, DesktopState>) -> Result<Value, String> {
+    let payload = state.paths.helper_payload_dir.clone();
+    let profile = state.paths.app_data_dir.join("webdav");
+    let lock = state.startup_lock.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = lock.lock().map_err(|_| "busy")?;
+        let helper = supervisor::validate_payload(&payload).map_err(|_| "needsHelper")?;
+        config_sync_bridge::request(helper, profile, request)
+    })
+    .await
+    .map_err(|_| "unavailable")?
+}
+#[tauri::command]
+fn sync_read(state: State<'_, DesktopState>) -> Result<Value, String> {
+    let _guard = state.settings_write_lock.lock().map_err(|_| "busy")?;
+    config_sync_store::read(&state.paths.settings_path)
+}
+#[tauri::command]
+fn sync_commit(
+    settings: Value,
+    expected: String,
+    preferences: Value,
+    fallback: Value,
+    state: State<'_, DesktopState>,
+) -> Result<Value, String> {
+    let _guard = state.settings_write_lock.lock().map_err(|_| "busy")?;
+    config_sync_store::commit(
+        &state.paths.settings_path,
+        &state.paths.app_data_dir.join("webdav-import-backup.json"),
+        settings,
+        &expected,
+        preferences,
+        fallback,
+    )
+}
+#[tauri::command]
+fn sync_restore(expected: String, state: State<'_, DesktopState>) -> Result<Value, String> {
+    let _guard = state.settings_write_lock.lock().map_err(|_| "busy")?;
+    config_sync_store::restore(
+        &state.paths.settings_path,
+        &state.paths.app_data_dir.join("webdav-import-backup.json"),
+        &expected,
+    )
 }
 
 #[tauri::command]
@@ -479,7 +556,7 @@ fn create_tray(app: &AppHandle) -> tauri::Result<()> {
         app,
         "autostart",
         "Start at login",
-        true,
+        !isolated_candidate(app),
         autostart_enabled,
         None::<&str>,
     )?;
@@ -612,15 +689,17 @@ pub fn run() {
             });
             adjustment_hud::start(app.handle())?;
             #[cfg(windows)]
-            if explicit_data_dir.is_none() {
+            if explicit_data_dir.is_none() && !isolated_candidate(app.handle()) {
                 if let Err(error) = windows_autostart::migrate_current_user() {
                     eprintln!("Startup registration migration failed: {error}");
                 }
             }
             create_tray(app.handle())?;
             #[cfg(windows)]
-            windows_lifecycle::listen_for_uninstall(app.handle().clone())
-                .map_err(std::io::Error::other)?;
+            if !isolated_candidate(app.handle()) {
+                windows_lifecycle::listen_for_uninstall(app.handle().clone())
+                    .map_err(std::io::Error::other)?;
+            }
             // The frontend can invoke commands as soon as the WebView starts.
             // Register desktop and menu state before creating the main window.
             let mut main_window =
@@ -653,6 +732,10 @@ pub fn run() {
             set_helper_elevation,
             startup_status,
             startup_items,
+            config_sync,
+            sync_read,
+            sync_commit,
+            sync_restore,
             set_startup,
             #[cfg(windows)]
             admin_startup_status,

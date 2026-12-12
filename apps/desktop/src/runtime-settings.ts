@@ -1,3 +1,4 @@
+import { compatibleStashSettings, STASH_ACTION } from "../../../shared/floating-stash";
 import type { AppSettings, HotzoneAction } from "./types";
 
 const helperActionKinds = new Set([
@@ -5,13 +6,14 @@ const helperActionKinds = new Set([
   "shortcut",
   "show-desktop",
   "toggle-window-topmost",
+  STASH_ACTION,
   "lock-screen",
   "volume-adjust",
   "brightness-adjust",
   "open-command"
 ]);
 
-export function settingsForHelper(settings: AppSettings): AppSettings {
+export function settingsForHelper(settings: AppSettings, supportsStash = true): AppSettings {
   const runtime = structuredClone(settings);
   if (!Array.isArray(runtime.hotzones) || !Array.isArray(runtime.monitorProfiles) || !runtime.mouseGestures) {
     return runtime;
@@ -25,7 +27,7 @@ export function settingsForHelper(settings: AppSettings): AppSettings {
       action: runtimeAction(variant.action)
     }));
   });
-  return runtime;
+  return compatibleStashSettings(runtime, supportsStash);
 }
 
 function sanitizeHotzoneActions(zone: AppSettings["hotzones"][number]): void {

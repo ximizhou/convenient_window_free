@@ -29,6 +29,7 @@ fn capabilities_for_x11(x11: bool) -> super::super::PlatformCapabilities {
         audio: true,
         system_actions: false,
         edge_hide: false,
+        floating_stash: false,
     }
 }
 

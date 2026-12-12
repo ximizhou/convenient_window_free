@@ -38,6 +38,8 @@
 
 ## Why Convenient Window?
 
+The [0.6.13 preview](docs/release-notes/0.6.13.md) adds floating window icons and WebDAV settings sync on Windows. Click an icon to expand its window, or turn on hover previews.
+
 Windows multitasking shouldn't feel like hunting for tiny title bars and minimizing ten windows by hand. Convenient Window adds smooth, native-feeling controls directly to your screen edges and mouse—everything stays local on your PC.
 
 <table>

@@ -1,5 +1,7 @@
 pub mod audio;
 pub mod brightness;
+mod floating_icon;
+pub(crate) mod floating_stash;
 pub mod hints;
 pub mod input;
 pub mod keyboard;

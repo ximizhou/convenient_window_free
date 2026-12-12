@@ -29,6 +29,17 @@ extern "system" {
     fn CloseDesktop(desktop: *mut c_void) -> i32;
 }
 
+/// A new Windows GUI thread defaults to the process desktop. Explicitly
+/// attach test UI threads to the private desktop of the test that spawned them.
+pub(crate) fn current_desktop() -> isize {
+    unsafe { GetThreadDesktop(GetCurrentThreadId()) as isize }
+}
+
+pub(crate) fn attach_desktop(desktop: isize) {
+    assert_ne!(desktop, 0);
+    assert_ne!(unsafe { SetThreadDesktop(desktop as *mut c_void) }, 0);
+}
+
 /// Create this guard first, then the test windows, on a fresh test thread. All
 /// windows must be destroyed before the guard restores the original desktop.
 /// No call to SwitchDesktop is made; the private desktop is never displayed.

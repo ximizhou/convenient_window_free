@@ -177,11 +177,16 @@ pub fn take_gesture_capture() -> Option<GestureCapture> {
     store().lock().ok()?.completed_gestures.pop_front()
 }
 
-pub fn active_gesture_points() -> Vec<Point> {
+pub fn active_gesture_trail() -> (Vec<Point>, u8) {
     store()
         .lock()
         .ok()
-        .and_then(|state| state.gesture.as_ref().map(|gesture| gesture.points.clone()))
+        .and_then(|state| {
+            state
+                .gesture
+                .as_ref()
+                .map(|gesture| (gesture.points.clone(), gesture.modifiers))
+        })
         .unwrap_or_default()
 }
 

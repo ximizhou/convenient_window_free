@@ -1,5 +1,9 @@
 # Testing
 
+## 0.6.13 Windows x64 candidate
+
+Check first hover and exit without clicking, drag and re-stash, restore with the close bubble, and verify that the white border does not expand the icon by default. Test screen-edge docking and separate icon and window opacity settings across displays. Use isolated profiles for WebDAV upload, conflict handling, download and restore. Check that display mappings and the local master switch survive download. Test the downloaded installer and portable archive separately.
+
 ## DSH 0.2.1 accepted package
 
 On December 2, 2026, the user accepted the Windows x64 candidate built from `00a2d80bb217f8dd5444cd0f9dc91c0f78b9ea94`, including the fixes contributed by @zeki520 in PR #36. Its 27-file archive is 6,369,098 bytes, SHA-256 `85c2ac77f51c1378edd94f793442ec9244a9a6f42891e4fc2f911233cd891b23`. This supersedes the earlier 0.2.1 candidate built from `56f194d`; the two archives must not share acceptance evidence.

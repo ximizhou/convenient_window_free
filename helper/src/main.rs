@@ -2,6 +2,8 @@
 
 mod auth;
 mod config;
+#[cfg(target_os = "windows")]
+mod config_sync;
 mod core;
 mod desktop_owner;
 mod ipc;
@@ -140,6 +142,16 @@ async fn wait_for_task(name: &str, task: &mut JoinHandle<Result<()>>) -> Result<
 #[tokio::main(flavor = "multi_thread", worker_threads = 2)]
 async fn main() -> Result<()> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
+    if args.iter().any(|arg| arg == "--config-sync") {
+        anyhow::ensure!(
+            args.len() == 1,
+            "--config-sync cannot be combined with runtime arguments"
+        );
+        #[cfg(target_os = "windows")]
+        return config_sync::run_cli().await;
+        #[cfg(not(target_os = "windows"))]
+        anyhow::bail!("Config sync requires Windows in this candidate");
+    }
     if args.iter().any(|arg| arg == "--startup-manager") {
         anyhow::ensure!(
             args.len() == 1,

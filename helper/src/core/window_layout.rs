@@ -109,6 +109,9 @@ pub(crate) async fn restore(layouts: Vec<WindowLayout>) -> Result<WindowLayoutRe
 /// Returning true suppresses passive activation restoration after layout moves.
 pub(crate) fn process_pending(
     controller: &mut EdgeHideController,
+    #[cfg(target_os = "windows")] mut floating: Option<
+        &mut platform::windows::floating_stash::Controller,
+    >,
     config: &AppConfig,
     now: Instant,
     mut execute: impl FnMut(EdgeHideCommand) -> Result<EdgeHideLiveState>,
@@ -144,17 +147,39 @@ pub(crate) fn process_pending(
         }
         match request {
             Request::Capture(reply) if !reply.is_closed() => {
-                let _ = reply.send(capture_current(controller));
+                let _ = reply.send(capture_current_with_floating(controller, |target| {
+                    #[cfg(target_os = "windows")]
+                    if let Some(snapshot) = floating
+                        .as_ref()
+                        .and_then(|floating| floating.captured_window(target.handle))
+                    {
+                        target.rect = snapshot.0;
+                        target.placement_rect = snapshot.1;
+                        target.minimized = false;
+                        target.maximized = snapshot.2;
+                    }
+                    #[cfg(not(target_os = "windows"))]
+                    let _ = target;
+                }));
             }
             Request::Restore(layouts, reply) if !reply.is_closed() => {
                 restored = true;
-                let _ = reply.send(restore_current(
+                let _ = reply.send(restore_current_with_floating(
                     &layouts,
                     controller,
                     config,
                     &monitors,
                     now,
                     &mut execute,
+                    |handle, result| {
+                        #[cfg(target_os = "windows")]
+                        if let Some(floating) = &mut floating {
+                            floating.manage_layout_target(handle, result)?;
+                        }
+                        #[cfg(not(target_os = "windows"))]
+                        let _ = (handle, result);
+                        Ok(())
+                    },
                 ));
             }
             _ => {}
@@ -171,9 +196,18 @@ fn collapsed_by_handle(controller: &EdgeHideController) -> HashMap<isize, Collap
         .collect()
 }
 
+#[cfg(test)]
 fn capture_current(controller: &EdgeHideController) -> Result<Vec<WindowLayout>> {
+    capture_current_with_floating(controller, |_| {})
+}
+
+fn capture_current_with_floating(
+    controller: &EdgeHideController,
+    mut include_floating: impl FnMut(&mut platform::WindowLayoutTarget),
+) -> Result<Vec<WindowLayout>> {
     let mut windows = platform::list_window_layouts()?;
     for window in &mut windows {
+        include_floating(window);
         // All owned states, including pending cleanup, retain the user's intent.
         // An untracked window keeps its real native style, including genuine pins.
         if let Some(topmost) = controller.original_topmost(window.handle) {
@@ -186,6 +220,7 @@ fn capture_current(controller: &EdgeHideController) -> Result<Vec<WindowLayout>>
     ))
 }
 
+#[cfg(test)]
 fn restore_current(
     layouts: &[WindowLayout],
     controller: &mut EdgeHideController,
@@ -193,6 +228,26 @@ fn restore_current(
     monitors: &[Monitor],
     now: Instant,
     execute: &mut impl FnMut(EdgeHideCommand) -> Result<EdgeHideLiveState>,
+) -> Result<WindowLayoutRestoreSummary> {
+    restore_current_with_floating(
+        layouts,
+        controller,
+        config,
+        monitors,
+        now,
+        execute,
+        |_, _| Ok(()),
+    )
+}
+
+fn restore_current_with_floating(
+    layouts: &[WindowLayout],
+    controller: &mut EdgeHideController,
+    config: &AppConfig,
+    monitors: &[Monitor],
+    now: Instant,
+    execute: &mut impl FnMut(EdgeHideCommand) -> Result<EdgeHideLiveState>,
+    mut manage_floating: impl FnMut(WindowHandle, bool) -> Result<()>,
 ) -> Result<WindowLayoutRestoreSummary> {
     anyhow::ensure!(
         !monitors.is_empty()
@@ -227,15 +282,18 @@ fn restore_current(
             continue;
         };
         used_handles.insert(window.handle);
-        let result = restore_target(
-            window.handle,
-            layout,
-            controller,
-            config,
-            monitors,
-            now,
-            execute,
-        );
+        let result = manage_floating(window.handle, false).and_then(|()| {
+            restore_target(
+                window.handle,
+                layout,
+                controller,
+                config,
+                monitors,
+                now,
+                execute,
+            )?;
+            manage_floating(window.handle, true)
+        });
         match result {
             Ok(()) => summary.restored += 1,
             Err(error) => summary.errors.push(WindowLayoutRestoreError {
@@ -541,6 +599,8 @@ mod tests {
         ));
         assert!(!process_pending(
             &mut EdgeHideController::new(),
+            #[cfg(target_os = "windows")]
+            None,
             &config(),
             Instant::now(),
             |_| panic!("cancelled and expired requests must not execute")

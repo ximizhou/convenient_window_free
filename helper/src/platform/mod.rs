@@ -53,6 +53,7 @@ pub struct PlatformCapabilities {
     pub audio: bool,
     pub system_actions: bool,
     pub edge_hide: bool,
+    pub floating_stash: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Eq, PartialEq)]
@@ -121,6 +122,7 @@ fn platform_capabilities() -> PlatformCapabilities {
         audio: true,
         system_actions: true,
         edge_hide: true,
+        floating_stash: true,
     }
 }
 
@@ -139,13 +141,19 @@ fn apply_capability_limits_for(
 ) -> bool {
     let before_edge_hide = config.edge_hide.enabled;
     let before_topmost_pin = config.topmost_pin.enabled;
+    let before_floating_stash = config.floating_stash.enabled;
     if !capabilities.edge_hide {
         config.edge_hide.enabled = false;
     }
     if !capabilities.window_topmost {
         config.topmost_pin.enabled = false;
     }
-    before_edge_hide != config.edge_hide.enabled || before_topmost_pin != config.topmost_pin.enabled
+    if !capabilities.floating_stash {
+        config.floating_stash.enabled = false;
+    }
+    before_edge_hide != config.edge_hide.enabled
+        || before_topmost_pin != config.topmost_pin.enabled
+        || before_floating_stash != config.floating_stash.enabled
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -604,6 +612,7 @@ mod tests {
         assert!(value["capabilities"]["audio"].is_boolean());
         assert!(value["capabilities"]["systemActions"].is_boolean());
         assert!(value["capabilities"]["edgeHide"].is_boolean());
+        assert!(value["capabilities"]["floatingStash"].is_boolean());
     }
 
     #[test]
@@ -621,6 +630,7 @@ mod tests {
             audio: false,
             system_actions: false,
             edge_hide: false,
+            floating_stash: false,
         };
 
         assert!(apply_capability_limits_for(&mut config, &capabilities));

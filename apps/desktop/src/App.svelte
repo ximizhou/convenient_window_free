@@ -1,5 +1,10 @@
 <script lang="ts">
   import TaskbarAppearance from "./TaskbarAppearance.svelte";
+  import FloatingStashPanel from "../../../shared/FloatingStashPanel.svelte";
+  import FloatingStashPreview from "../../../shared/FloatingStashPreview.svelte";
+  import { enableStashGesture, stashEditorTarget, STASH_ACTION } from "../../../shared/floating-stash";
+  import WebDavPanel from '../../../shared/WebDavPanel.svelte';
+  import { ConfigSync, normalizeSyncSettings } from '../../../shared/config-sync';
   import { gestureDisplayName } from "./gesture-names";
   import { runtimeErrorKey } from "./runtime-error";
   import { onMount, tick } from "svelte";
@@ -47,7 +52,7 @@
     OcrLanguage, TaskbarAppearanceSettings, TaskbarAppearanceStatus, TriggerAction, TriggerKind
   } from "./types";
 
-  type Mode = "power" | "hotzones" | "edge-hide" | "gestures" | "more" | "beautification" | "window-layouts" | "startup";
+  type Mode = NavigationFeatureId | "more";
   let reducedMotion = false;
   onMount(() => {
     const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -127,6 +132,7 @@
     { label: "不执行", labelEn: "None", group: "基础", groupEn: "Basic", kind: "none" },
     { label: "显示桌面", labelEn: "Show desktop", group: "桌面与窗口", groupEn: "Desktop & windows", kind: "show-desktop" },
     { label: "切换窗口置顶", labelEn: "Toggle always on top", group: "桌面与窗口", groupEn: "Desktop & windows", kind: "toggle-window-topmost" },
+    { label: "切换悬浮收纳", labelEn: "Toggle floating stash", group: "桌面与窗口", groupEn: "Desktop & windows", kind: STASH_ACTION },
     { label: "任务视图", labelEn: "Task view", group: "桌面与窗口", groupEn: "Desktop & windows", kind: "shortcut", value: "Win+Tab" },
     { label: "文件资源管理器", labelEn: "File Explorer", group: "桌面与窗口", groupEn: "Desktop & windows", kind: "shortcut", value: "Win+E" },
     { label: "Windows 搜索", labelEn: "Windows Search", group: "桌面与窗口", groupEn: "Desktop & windows", kind: "shortcut", value: "Win+S" },
@@ -162,6 +168,7 @@
     ocr: ["文字识别", "OCR"],
     audio: ["音量控制", "audio"],
     systemActions: ["系统动作", "system actions"],
+    floatingStash: ["悬浮收纳", "floating stash"],
     edgeHide: ["贴边隐藏", "edge hide"]
   };
 
@@ -178,6 +185,11 @@
   };
 
   let settings: AppSettings = loadSettings();
+  const configSync = host.configSyncHost ? new ConfigSync(host.configSyncHost, saved => {
+    settings = normalizeSyncSettings(saved.settings);
+    initTheme(); initLanguage(); helper.sendConfig(settings);
+  }) : null;
+  onMount(() => { void configSync?.initialize().catch(() => {}); return () => configSync?.dispose(); });
   let navigation: NavigationPreferences = loadNavigationPreferences();
   $: visibleNavigation = navigation.order.filter((id) => navigation.visible.includes(id));
   let mode: Mode | null = null;
@@ -338,7 +350,7 @@
   function applyTheme(value: Theme, persistChoice = true): void {
     theme = value;
     document.documentElement.dataset.theme = value;
-    if (persistChoice) { try { localStorage.setItem(THEME_KEY, value); } catch { /* 忽略隐私模式写入失败 */ } }
+    if (persistChoice) { try { localStorage.setItem(THEME_KEY, value); configSync?.saved(); } catch { /* 忽略隐私模式写入失败 */ } }
   }
   function initTheme(): void {
     let stored: string | null = null;
@@ -365,6 +377,7 @@
   function setLanguage(event: Event): void {
     language = normalizeLanguage((event.currentTarget as HTMLSelectElement).value);
     try { localStorage.setItem(LANGUAGE_KEY, language); } catch { /* Ignore unavailable storage. */ }
+    configSync?.saved();
     helper.sendConfig(settings);
   }
 
@@ -508,11 +521,11 @@
         }
       } else if (message.type === "action.triggered") {
         const data = message.data as { source?: string; kind?: string };
-        lastAction = [data.source, data.kind].filter(Boolean).join(" · ") || "actionTriggered";
+        lastAction = data.kind === STASH_ACTION ? ui("floatingStash") : [data.source, data.kind].filter(Boolean).join(" · ") || "actionTriggered";
       } else if (message.type === "gesture.recognized") {
-        const data = message.data as { id?: string; name?: string; capturePath?: unknown };
+        const data = message.data as { id?: string; name?: string; actionKind?: string; capturePath?: unknown };
         const recognized = settings.mouseGestures.gestures.find(gesture => gesture.id === data.id);
-        const name = gestureName(recognized ?? { id: data.id ?? "", name: data.name } as GestureTemplate);
+        const name = data.actionKind === STASH_ACTION ? ui("floatingStash") : gestureName(recognized ?? { id: data.id ?? "", name: data.name } as GestureTemplate);
         lastAction = typeof data.capturePath === "string" && data.capturePath.length
           ? `${name} · ${data.capturePath}`
           : name;
@@ -613,6 +626,7 @@
         : format(ui("statusConfigSaveFailed"), { error: String(result.error) });
       return false;
     }
+    configSync?.saved();
     return true;
   }
 
@@ -839,18 +853,33 @@
     void focusDrawer();
   }
 
+  function bindStashGesture(): void {
+    settings.mouseGestures = enableStashGesture(settings.mouseGestures);
+    settings.floatingStash.enabled = true;
+    syncGestureActionDraft();
+    persist();
+  }
+
+  function editStashGesture(): void {
+    const { id, modifiers } = stashEditorTarget(settings.mouseGestures);
+    toggleMode("gestures");
+    selectGesture(id);
+    selectedGestureModifiers = modifiers;
+    syncGestureActionDraft();
+  }
+
   function openNavigationFeature(id: NavigationFeatureId): void {
     toggleMode(id as Mode);
   }
   // 模板里调用读取 `ui`/`english` 的普通函数时，Svelte 旧模式会把它整体 untrack，
   // 语言切换后标签不会重算（0.6.6/0.6.7 两次中英混排的根因）。这里把函数本身做成
   // 响应式变量：语言变化 → 函数引用变化 → 模板表达式与子组件 prop 都重新求值。
-  const navigationLabelKeys: Record<NavigationFeatureId, UiKey> = { power: "power", hotzones: "hotzones", "edge-hide": "edgeHide", gestures: "gestures", beautification: "beautification", "window-layouts": "windowLayouts", startup: "startupTitle" };
-  const navigationDescriptionKeys: Record<NavigationFeatureId, UiKey> = { power: "navigationTipPower", hotzones: "navigationTipHotzones", "edge-hide": "navigationTipEdgeHide", gestures: "navigationTipGestures", beautification: "navigationTipBeautification", "window-layouts": "navigationTipWindowLayouts", startup: "startupDescription" };
+  const navigationLabelKeys: Record<NavigationFeatureId, UiKey> = { power: "power", hotzones: "hotzones", "edge-hide": "edgeHide", "floating-stash": "floatingStash", gestures: "gestures", beautification: "beautification", "window-layouts": "windowLayouts", startup: "startupTitle" };
+  const navigationDescriptionKeys: Record<NavigationFeatureId, UiKey> = { power: "navigationTipPower", hotzones: "navigationTipHotzones", "edge-hide": "navigationTipEdgeHide", "floating-stash": "navigationTipFloating", gestures: "navigationTipGestures", beautification: "navigationTipBeautification", "window-layouts": "navigationTipWindowLayouts", startup: "startupDescription" };
   $: navigationLabel = (id: NavigationFeatureId): string => ui(navigationLabelKeys[id]);
   $: navigationDescription = (id: NavigationFeatureId): string => ui(navigationDescriptionKeys[id]);
   // 底部页签用一词短标签，保证抽屉挤窄场景也不溢出；完整名称保留在 aria-label/title 和功能入口气泡里。
-  const navigationTabLabelKeys: Record<NavigationFeatureId, UiKey> = { power: "navTabPower", hotzones: "navTabHotzones", "edge-hide": "navTabEdgeHide", gestures: "navTabGestures", beautification: "navTabBeautification", "window-layouts": "navTabWindowLayouts", startup: "startupTab" };
+  const navigationTabLabelKeys: Record<NavigationFeatureId, UiKey> = { power: "navTabPower", hotzones: "navTabHotzones", "edge-hide": "navTabEdgeHide", "floating-stash": "navTabFloating", gestures: "navTabGestures", beautification: "navTabBeautification", "window-layouts": "navTabWindowLayouts", startup: "startupTab" };
   $: navigationTabLabel = (id: NavigationFeatureId): string => ui(navigationTabLabelKeys[id]);
   function applyNavigationPreferences(value: NavigationPreferences): void {
     navigation = normalizeNavigationPreferences(value);
@@ -1467,6 +1496,9 @@
         {#if mode === "hotzones"}<p>{ui("chooseArea")}</p>{:else if mode === "edge-hide"}<p>{ui("chooseEdge")}</p>{:else if mode === "gestures"}<p>{ui("drawGesture")}</p>{:else}<p>{ui("chooseFeature")}</p>{/if}
       </div>
 
+      {#if mode === "floating-stash"}
+        <FloatingStashPreview {english} config={settings.floatingStash} />
+      {:else}
       <MonitorStage
         {english}
         {displays}
@@ -1484,6 +1516,8 @@
         onToggleEdge={toggleEdge}
       />
 
+      {/if}
+
       <nav class="mode-nav" aria-label={ui("featureNavigation")}>
         {#each visibleNavigation as item (item)}
           <button aria-current={mode === item ? "page" : undefined} aria-label={navigationLabel(item)} title={navigationLabel(item)} data-feature-id={item} class:active={mode === item} on:click={() => openNavigationFeature(item)} type="button">
@@ -1499,11 +1533,13 @@
     {#if mode !== null}
       <aside aria-label={mode === "more" ? ui("settingsLabel") : navigationLabel(mode)} bind:this={drawerElement} class:gesture-drawer={mode === "gestures"} class="drawer" in:fly={{ x: 28, duration: reducedMotion ? 0 : 220 }}>
         <header class="drawer-head">
-          <div class="drawer-heading"><h2 class="drawer-title">{mode === "power" ? ui("power") : mode === "hotzones" ? ui("hotzoneTitle") : mode === "edge-hide" ? ui("edgeHide") : mode === "gestures" ? ui("gestureHeading") : mode === "beautification" ? ui("beautification") : mode === "window-layouts" ? ui("windowLayouts") : mode === "startup" ? ui("startupTitle") : ui("settingsLabel")}</h2>{#if mode !== "edge-hide"}<p>{mode === "hotzones" ? `${zoneLabel(selectedZone)} · S${Math.max(0, displays.findIndex((item) => item.id === selectedDisplayId)) + 1}` : mode === "gestures" ? ui("gestureSubtitle") : mode === "more" ? ui("moreSubtitle") : mode === "beautification" ? ui("beautificationSubtitle") : mode === "window-layouts" ? ui("windowLayoutsSubtitle") : mode === "startup" ? ui("startupDescription") : ui("powerSubtitle")}</p>{/if}</div>
+          <div class="drawer-heading"><h2 class="drawer-title">{mode === "power" ? ui("power") : mode === "hotzones" ? ui("hotzoneTitle") : mode === "edge-hide" ? ui("edgeHide") : mode === "floating-stash" ? ui("floatingStash") : mode === "gestures" ? ui("gestureHeading") : mode === "beautification" ? ui("beautification") : mode === "window-layouts" ? ui("windowLayouts") : mode === "startup" ? ui("startupTitle") : ui("settingsLabel")}</h2>{#if mode !== "edge-hide" && mode !== "floating-stash"}<p>{mode === "hotzones" ? `${zoneLabel(selectedZone)} · S${Math.max(0, displays.findIndex((item) => item.id === selectedDisplayId)) + 1}` : mode === "gestures" ? ui("gestureSubtitle") : mode === "more" ? ui("moreSubtitle") : mode === "beautification" ? ui("beautificationSubtitle") : mode === "window-layouts" ? ui("windowLayoutsSubtitle") : mode === "startup" ? ui("startupDescription") : ui("powerSubtitle")}</p>{/if}</div>
           <div class="drawer-head-actions">
             {#if mode !== "power" && saveFeedbackKey}<span class:error={saveFeedback === "error"} class="save-feedback" role="status">{ui(saveFeedbackKey)}</span>{/if}
             {#if mode === "hotzones"}
               <label class="mini-switch feature-header-toggle"><input aria-label={ui("enableHotzones")} bind:checked={settings.hotzonesEnabled} on:change={() => persist()} type="checkbox" /><span></span></label>
+            {:else if mode === "floating-stash"}
+              <label class="mini-switch feature-header-toggle"><input aria-label={ui("enableFloating")} bind:checked={settings.floatingStash.enabled} on:change={() => persist()} type="checkbox" /><span></span></label>
             {:else if mode === "gestures"}
               <label class="mini-switch feature-header-toggle gesture-master-toggle"><input aria-label={ui("enableGesture")} bind:checked={settings.mouseGestures.enabled} on:change={() => persist()} type="checkbox" /><span></span></label>
             {/if}
@@ -1579,6 +1615,12 @@
                 />
                 <div class="list-section"><div class="subhead"><div><h2>{ui("pausedApps")}</h2><p>{ui("foreground")}{foregroundApp || ui("noForeground")}</p></div><button class="quiet" on:click={() => addForeground("hotzones")} type="button">+ {ui("addCurrentApp")}</button></div><div class="app-list">{#each settings.pausedApps as app}<div><span>{app}</span><button aria-label={format(ui("removeApp"), { app })} on:click={() => removeApp("hotzones", app)} type="button">×</button></div>{:else}<p class="empty">{ui("noPausedApps")}</p>{/each}</div></div>
               </div>
+            {:else if mode === "floating-stash"}
+              <FloatingStashPanel {english} config={settings.floatingStash} mouse={settings.mouseGestures}
+                master={settings.enabled} supported={helperPlatform ? helperPlatform.capabilities.floatingStash === true : null}
+                connected={helperStatus === "connected"} onChange={(config) => { settings.floatingStash = config; persist(); }}
+                onBind={bindStashGesture} onEdit={editStashGesture} onHotzones={() => toggleMode("hotzones")}
+                onRestore={() => helper.restoreFloatingStash()} />
             {:else if mode === "edge-hide"}
               <div aria-label={ui("edgeHide")} class="window-tabs" on:keydown={handleTabKeydown} role="tablist" tabindex="-1">
                 <div class="window-tab-item" class:active={windowEnhancementTab === "edge"} role="presentation">
@@ -1804,6 +1846,7 @@
                 <details class="advanced-settings global-advanced"><summary><span>{ui("advancedSettings")}</span><small>{ui("advancedSettingsDescription")}</small></summary><div class="advanced-settings-body"><div class="timing single"><label><span>{ui("pollInterval")}</span><div><input use:numberSetting={{ value: settings.pollIntervalMs, onChange: (value) => { settings.pollIntervalMs = value; persist(); } }} min="10" max="250" type="number" /><em>ms</em></div></label></div></div></details>
                 <OfflineMonitorProfiles {settings} {displays} ready={helperStatus === "connected" && displayReady} {english} onRemove={saveOfflineProfileRemoval} />
               <div class="config-section"><h2>{ui("config")}</h2><div class="config-actions"><button class="quiet" on:click={exportSettings} type="button">{ui("export")}</button><button class="quiet" on:click={importSettings} type="button">{ui("import")}</button><button class="danger" on:click={resetSettings} type="button">{ui("reset")}</button></div></div>
+              {#if configSync}<WebDavPanel client={configSync} {english} />{/if}
               </div>
             {/if}
           </div>

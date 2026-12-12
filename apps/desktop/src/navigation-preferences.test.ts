@@ -10,31 +10,32 @@ describe("navigation preferences", () => {
 
   it("keeps the runtime center visible while accepting custom order and visibility", () => {
     const value = normalizeNavigationPreferences({ order: ["window-layouts", "power", "power", "unknown"], visible: ["window-layouts"] });
-    expect(value.order).toEqual(["window-layouts", "power", "hotzones", "edge-hide", "gestures", "beautification", "startup"]);
-    expect(value.visible).toEqual(["power", "window-layouts"]);
+    expect(value.order).toEqual(["window-layouts", "power", "hotzones", "edge-hide", "gestures", "beautification", "floating-stash", "startup"]);
+    expect(value.visible).toEqual(["power", "window-layouts", "floating-stash"]);
+    expect(normalizeNavigationPreferences({ ...value, visible: ["power", "window-layouts"] }).visible).toEqual(["power", "window-layouts"]);
   });
 
   it("trims migrated entries that exceed the active-row capacity", () => {
-    const value = normalizeNavigationPreferences({ visible: ["window-layouts", "beautification", "gestures", "edge-hide", "hotzones", "power"] });
-    expect(value.visible).toEqual(["power", "window-layouts", "beautification", "gestures", "edge-hide"]);
+    const value = normalizeNavigationPreferences({ visible: ["window-layouts", "beautification", "gestures", "edge-hide", "hotzones", "startup", "power"] });
+    expect(value.visible).toEqual(["power", "window-layouts", "beautification", "gestures", "edge-hide", "hotzones"]);
   });
 
-  it("uses the default five bottom entries for a missing preference", () => {
+  it("uses the default six bottom entries for a missing preference", () => {
     expect(normalizeNavigationPreferences(null)).toEqual(defaultNavigationPreferences());
   });
 
-  it("keeps four configurable entries active and window layouts in the secondary row by default", () => {
+  it("keeps five configurable entries active and window layouts in the secondary row by default", () => {
     const value = defaultNavigationPreferences();
-    expect(value.visible).toEqual(["power", "hotzones", "edge-hide", "gestures", "beautification"]);
+    expect(value.visible).toEqual(["power", "hotzones", "edge-hide", "gestures", "beautification", "floating-stash"]);
     expect(value.order.filter((id) => !value.visible.includes(id))).toEqual(["window-layouts", "startup"]);
   });
 
-  it("collapses a previously saved fifth entry into the spare row", () => {
+  it("preserves a previously saved fifth entry instead of displacing it", () => {
     const value = normalizeNavigationPreferences({
       order: ["power", "hotzones", "edge-hide", "gestures", "beautification", "window-layouts"],
       visible: ["power", "hotzones", "edge-hide", "gestures", "beautification", "window-layouts"]
     });
-    expect(value.visible).toEqual(["power", "hotzones", "edge-hide", "gestures", "beautification"]);
+    expect(value.visible).toEqual(["power", "hotzones", "edge-hide", "gestures", "beautification", "window-layouts"]);
     expect(value.visible.length - 1).toBe(MAX_ACTIVE_NAVIGATION);
     expect(value.order).toContain("window-layouts");
   });

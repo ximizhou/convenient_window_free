@@ -1,5 +1,11 @@
 # Architecture
 
+## Floating windows and settings sync
+
+The helper owns the stashed window, its icon and the restore operation. A hover opens a temporary preview. Interacting with it keeps the foreground window usable. Moving the window updates its icon position. The shared settings UI controls the hover delays, hit area and three opacity values.
+
+WebDAV runs in a short-lived helper process using the host's local profile, independently of the resident window engine. The host persists settings before applying changes. Only portable preferences are synchronized. Windows protects saved login secrets with DPAPI. Use a separate connection per profile and resolve conflicting remote revisions before uploading again.
+
 ## Desktop and DSH hosts
 
 `apps/desktop/` owns the shared Svelte settings UI and desktop native modules. `apps/dsh-plugin/` compiles those same sources into an isolated DSH settings document and a native host adapter. The single Rust window engine remains in `helper/`; there is no second engine implementation.

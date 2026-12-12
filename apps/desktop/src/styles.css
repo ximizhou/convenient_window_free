@@ -297,6 +297,12 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
   box-shadow: var(--ring-accent), 0 1px 0 rgba(255, 255, 255, .05) inset;
 }
 .mode-nav b { min-width: 0; overflow: hidden; font-size: var(--fs-md); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.mode-nav:has(> button:nth-child(6)) { width: min(680px, 97%); }
+@container (max-width: 665px) {
+  .mode-nav:has(> button:nth-child(6)) button { flex-direction: column; gap: 3px; padding: 2px 0; }
+  .mode-nav:has(> button:nth-child(6)) b { font-size: var(--fs-2xs); line-height: 1.2; }
+  .mode-nav:has(> button:nth-child(6)) .nav-beauty { width: 17px; height: 17px; }
+}
 /* 场景被抽屉挤窄时压缩间距与字号；再窄时只保留图标，名称仍由 aria-label、title 和焦点提示提供。 */
 @container (max-width: 620px) {
   .mode-nav { width: min(430px, 96%); height: 48px; padding: 3px; }

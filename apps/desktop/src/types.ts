@@ -22,6 +22,7 @@ export type KnownActionKind =
   | "shortcut"
   | "show-desktop"
   | "toggle-window-topmost"
+  | "toggle-floating-stash"
   | "lock-screen"
   | "volume-adjust"
   | "brightness-adjust"
@@ -90,6 +91,7 @@ export interface AppSettings {
   hotzones: HotzoneSetting[];
   monitorProfiles: MonitorProfile[];
   edgeHide: EdgeHideSettings;
+  floatingStash: import("../../../shared/floating-stash").FloatingStashSettings;
   mouseGestures: MouseGestureSettings;
   windowDrag: WindowDragSettings;
   topmostPin: TopmostPinSettings;
@@ -216,6 +218,7 @@ export interface PlatformCapabilities {
   audio: boolean;
   systemActions: boolean;
   edgeHide: boolean;
+  floatingStash?: boolean;
 }
 
 export interface HelperPlatformInfo {

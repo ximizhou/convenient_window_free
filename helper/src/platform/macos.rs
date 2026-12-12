@@ -34,6 +34,7 @@ pub fn capabilities() -> super::super::PlatformCapabilities {
         audio: true,
         system_actions: false,
         edge_hide: false,
+        floating_stash: false,
     }
 }
 

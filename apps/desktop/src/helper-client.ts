@@ -1,3 +1,4 @@
+import { compatibleStashSettings, type RestoreResult } from "../../../shared/floating-stash";
 import { gestureLabels } from "./gesture-names";
 import { translator } from "./i18n";
 import type { Language } from "./i18n";
@@ -164,6 +165,16 @@ export class HelperClient {
     this.send("usage.get", {});
   }
 
+  async restoreFloatingStash(): Promise<RestoreResult> {
+    if (!this.latestPlatform?.capabilities.floatingStash) throw new Error("Floating stash unavailable");
+    const response = await this.request("floating.restoreAll", {});
+    const data = response.data as RestoreResult;
+    if (response.type !== "floating.restored" || !Number.isSafeInteger(data?.restored) || !Number.isSafeInteger(data?.skipped) || data.restored < 0 || data.skipped < 0) {
+      throw new Error("Invalid restore response");
+    }
+    return { restored: data.restored, skipped: data.skipped };
+  }
+
   captureWindowLayout(): Promise<WindowLayoutCapture> {
     return this.request("window.layout.capture", {}).then((message) => {
       const data = message.data && typeof message.data === "object" ? message.data as Record<string, unknown> : {};
@@ -235,7 +246,7 @@ export class HelperClient {
   }
 
   private resolvePending(message: HelperMessage): void {
-    if (message.type !== "window.layout.captured" && message.type !== "window.layout.restored" && message.type !== "shortcut.hotkeys.synced" && message.type !== "runtime.error") return;
+    if (message.type !== "floating.restored" && message.type !== "window.layout.captured" && message.type !== "window.layout.restored" && message.type !== "shortcut.hotkeys.synced" && message.type !== "runtime.error") return;
     const data = message.data && typeof message.data === "object" ? message.data as Record<string, unknown> : {};
     const requestId = typeof data.requestId === "string" ? data.requestId : message.id;
     const pending = this.pendingRequests.get(requestId);
@@ -273,7 +284,7 @@ export class HelperClient {
         protocolVersion: SUPPORTED_HELPER_PROTOCOL,
         gestureLabels: gestureLabels(this.latestSettings.mouseGestures?.gestures ?? [], translator(this.languageProvider())),
         revision: this.latestConfigRevision,
-        config: this.latestSettings
+        config: compatibleStashSettings(this.latestSettings, this.latestPlatform?.capabilities.floatingStash === true)
       }
     });
   }
