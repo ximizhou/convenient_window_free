@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { once } from 'node:events';
 import { runInNewContext } from 'node:vm';
 import {
+  apply,
   dataDir,
   handler,
   name as hostName,
@@ -312,6 +313,24 @@ test('requires both DSH authentication and a direct loopback request', () => {
   const ok = { requestRejection: () => undefined };
   assert(permitted(req, ok));
   assert(!permitted(req, { requestRejection: () => 401 }));
+  assert(!permitted(req, {}));
+  const current = { admit() {}, ...ok };
+  const peer = {
+    principal: { kind: 'owner' },
+    signal: new AbortController().signal,
+  };
+  assert(permitted(req, current, peer));
+  assert(!permitted(req, current));
+  assert(!permitted(req, current, { principal: peer.principal }));
+  assert(!permitted(req, current, { ...peer, signal: AbortSignal.abort() }));
+  assert(!permitted(req, current, { ...peer, principal: { kind: 'guest' } }));
+  assert(
+    !permitted(
+      { ...req, socket: { ...req.socket, localAddress: '192.0.2.10' } },
+      current,
+      peer,
+    ),
+  );
   assert(
     !permitted(
       { ...req, socket: { ...req.socket, remoteAddress: '192.0.2.10' } },
@@ -323,8 +342,70 @@ test('requires both DSH authentication and a direct loopback request', () => {
     { 'sec-fetch-site': 'cross-site' },
     { 'x-forwarded-for': '' },
     { forwarded: 'for=localhost' },
-  ])
-    assert(!permitted({ ...req, headers: { ...req.headers, ...headers } }, ok));
+  ]) {
+    const bad = { ...req, headers: { ...req.headers, ...headers } };
+    assert(!permitted(bad, ok));
+    assert(!permitted(bad, current, peer));
+  }
+});
+test('DSH routes require a live owner for panel assets and control, without re-admission', async (t) => {
+  const routes = new Map();
+  const lifetime = new AbortController();
+  const owner = { principal: { kind: 'owner' }, signal: lifetime.signal };
+  const admit = t.mock.fn();
+  t.mock.method(PanelController.prototype, 'activate', async () => {});
+  const request = t.mock.method(
+    PanelController.prototype,
+    'request',
+    async (body, signal) => {
+      assert.equal(signal.aborted, false);
+      if (body) lifetime.abort();
+      return { aborted: signal.aborted };
+    },
+  );
+  apply({
+    profileContext: { dir: tmpdir() },
+    effect: (run) => run(),
+    connection: { admit },
+    webServer: { register: (route) => routes.set(route.path, route) },
+  });
+  assert.equal(routes.size, 5);
+  let peer;
+  const server = createServer((req, res) =>
+    routes.get(req.url).handler(req, res, peer),
+  );
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const url = `http://127.0.0.1:${server.address().port}`;
+  for (const route of routes.values()) {
+    assert.equal(route.auth, 'required');
+    for (peer of [
+      undefined,
+      { ...owner, principal: { kind: 'guest' } },
+      { ...owner, signal: AbortSignal.abort() },
+    ]) {
+      const response = await fetch(url + route.path, {
+        headers: { 'x-peer': 'owner' },
+      });
+      assert.equal(response.status, 403, route.path);
+    }
+    peer = owner;
+    const response = await fetch(url + route.path);
+    assert.equal(response.status, 200, route.path);
+    await response.arrayBuffer();
+  }
+  const response = await fetch(url + '/convenient-window/control', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-convenient-window': 'panel',
+    },
+    body: '{}',
+  });
+  assert.deepEqual(await response.json(), { aborted: true });
+  assert.equal(request.mock.callCount(), 2);
+  assert.equal(admit.mock.callCount(), 0);
 });
 test('loopback route rejects malformed requests, limits bodies and only exposes operator state', async (t) => {
   const { c } = await fixture(t);
@@ -818,13 +899,13 @@ test('package and native asset versions agree without install hooks', () => {
   for (const k of ['preinstall', 'install', 'postinstall', 'prepare'])
     assert.equal(metadata.scripts[k], undefined);
   assert.equal(metadata.name, 'dsh-convenient-window');
-  assert.equal(metadata.version, '0.3.0-beta.1');
+  assert.equal(metadata.version, '0.3.1');
 });
-test('declares exactly the two supported DSH prereleases', () => {
+test('declares exactly the three supported DSH prereleases', () => {
   const range = metadata.engines.dsh;
-  assert.equal(range, '0.2.2-rc.1 || 0.2.2-rc.5');
+  assert.equal(range, '0.2.2-rc.1 || 0.2.2-rc.5 || 0.3.0-rc.1');
   const exactVersions = new Set(range.split('||').map((v) => v.trim()));
-  for (const v of ['0.2.2-rc.1', '0.2.2-rc.5'])
+  for (const v of ['0.2.2-rc.1', '0.2.2-rc.5', '0.3.0-rc.1'])
     assert.equal(exactVersions.has(v), true, v);
   for (const v of [
     '0.2.1',
@@ -832,6 +913,8 @@ test('declares exactly the two supported DSH prereleases', () => {
     '0.2.2-rc.2',
     '0.2.2',
     '0.2.3-alpha.1',
+    '0.3.0-alpha.1',
+    '0.3.0-rc.2',
     '0.3.0',
   ])
     assert.equal(exactVersions.has(v), false, v);
@@ -841,6 +924,8 @@ test('publishes the same name in the lockfile, Cordis backend and compiled sideb
   const text = (path) => readFile(new URL(path, import.meta.url), 'utf8');
   const lock = JSON.parse(await text('../package-lock.json'));
   assert.equal(lock.name, metadata.name);
+  assert.equal(lock.version, metadata.version);
+  assert.deepEqual(lock.packages[''].engines, metadata.engines);
   assert.equal(lock.packages[''].name, metadata.name);
   assert.equal(lock.packages[''].version, metadata.version);
   assert.equal(hostName, metadata.name);

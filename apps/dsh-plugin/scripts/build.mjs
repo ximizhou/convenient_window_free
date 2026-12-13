@@ -5,12 +5,16 @@ import {
   mkdir,
   readdir,
 } from 'node:fs/promises';
-import { resolve, join, dirname } from 'node:path';
+import { resolve, join, dirname, relative, sep } from 'node:path';
 import { build } from 'esbuild';
 import { compile } from 'svelte/compiler';
 import { root, metadata, assets } from '../host/assets.js';
 const lib = join(root, 'lib'),
   desktop = resolve(root, '../desktop');
+// Svelte hashes the filename into scoped CSS. Keep the checkout path out of
+// both the panel and the HUD embedded in the native host.
+const componentName = (path) =>
+  relative(resolve(root, '../..'), path).split(sep).join('/');
 await mkdir(lib, { recursive: true });
 for (const [src, dst] of [
   [resolve(root, '../../LICENSE'), join(root, 'LICENSE')],
@@ -91,7 +95,7 @@ const panel = await build({
         );
         b.onLoad({ filter: /\.svelte$/ }, async ({ path }) => {
           const { js } = compile(await readFile(path, 'utf8'), {
-            filename: path,
+            filename: componentName(path),
             generate: 'client',
             css: 'injected',
             dev: false,
@@ -146,7 +150,7 @@ const hud = await build({
         );
         b.onLoad({ filter: /\.svelte$/ }, async ({ path }) => ({
           contents: compile(await readFile(path, 'utf8'), {
-            filename: path,
+            filename: componentName(path),
             generate: 'client',
             css: 'injected',
           }).js.code,

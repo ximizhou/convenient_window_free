@@ -2,7 +2,9 @@
 
 在 DeepSeek Harness 侧栏集中管理 Windows 窗口：把暂时不用的窗口藏到屏幕边缘，鼠标移近即可唤回；为屏幕边角设置快捷动作，用鼠标手势执行常用操作，并保存和恢复窗口布局。还支持窗口置顶、拖拽缩放、区域截图、截图贴图与文字识别。
 
-**0.3.0 两项新功能**：在「悬浮收纳」里绑定手势，把窗口收成可单击或悬停展开的图标；在「设置 → WebDAV 云同步」连接自己的服务器，同步通用设置。参见[本次更新](../../docs/release-notes/dsh-0.3.0.md#本次更新)。
+**0.3.1 兼容性更新**：适配 DSH `0.3.0-rc.1` 的路由认证，侧栏资源与控制请求只接受宿主已认证的本机所有者。保留旧版 DSH 的认证方式，沿用窗口引擎 0.6.13。
+
+**0.3.0 两项新功能**：在「悬浮收纳」里绑定手势，把窗口收成可单击或悬停展开的图标；在「设置 → WebDAV 云同步」连接自己的服务器，同步通用设置。参见[0.3.0 更新](../../docs/release-notes/dsh-0.3.0.md#本次更新)。
 
 ## 功能预览
 
@@ -26,6 +28,7 @@
 
 | 插件 | 内置窗口引擎 | Windows x64 上声明兼容的 DSH 版本 |
 | --- | --- | --- |
+| **0.3.1** | **0.6.13** | **0.3.0-rc.1**、**0.2.2-rc.5**、**0.2.2-rc.1** |
 | **0.3.0** | **0.6.13** | **0.2.2-rc.1**、**0.2.2-rc.5**；声明范围不等于两个版本均完成新版实装验收 |
 | [0.2.1（历史版）](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.2.1) | 0.6.12 | 0.2.2-rc.5（Windows 11 x64 已验收）、0.2.2-rc.1（社区适配验证） |
 
@@ -35,7 +38,16 @@
 
 首次安装先打开一次 DSH，让它创建 `desktop` 配置。安装或升级前，从系统托盘**退出 DSH**，在 PowerShell 中任选以下一种方式。
 
-### 从 npm 安装
+### 在 DSH 0.3.0-rc.1 上安装 0.3.1 本地包
+
+在收到的转测包所在目录执行以下命令。下面的 0.3.0 正式包仅适用于表中列出的旧宿主，不要用它替代 0.3.1。
+
+```powershell
+$pkg = (Resolve-Path -LiteralPath '.\dsh-convenient-window-0.3.1.tgz').Path
+dsh plugin --profile desktop add "file:$pkg" --ignore-scripts
+```
+
+### 从 npm 安装 0.3.0
 
 ```powershell
 dsh plugin --profile desktop add dsh-convenient-window@0.3.0 --ignore-scripts --registry=https://registry.npmjs.org/
@@ -43,7 +55,7 @@ dsh plugin --profile desktop add dsh-convenient-window@0.3.0 --ignore-scripts --
 
 命令固定安装 [0.3.0](https://www.npmjs.com/package/dsh-convenient-window/v/0.3.0)，不受 npm 标签或社区市场索引更新影响。
 
-### 从 GitHub 下载并安装
+### 从 GitHub 下载并安装 0.3.0
 
 从 [0.3.0 GitHub Release](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.0) 下载 `dsh-convenient-window-0.3.0.tgz`，在下载目录运行：
 
@@ -97,7 +109,7 @@ dsh plugin --profile desktop remove dsh-convenient-window
 
 - **安装成功但没有页签：** 确认安装到正在使用的 `desktop` profile，并从托盘完全退出后重开 DSH。
 - **助手被占用：** 桌面版、uTools 和 DSH 共用单实例窗口引擎。先在原宿主正常关闭助手，再启用这里的总开关。
-- **DSH 升级后不兼容：** 本版声明支持 `0.2.2-rc.1` 和 `0.2.2-rc.5`（其中 `0.2.2-rc.5` 经过完整桌面实装验收，`0.2.2-rc.1` 已完成安装与控制面适配验证）。遇到其他版本请记录两边版本并反馈，不要通过删除兼容限制强行启用。
+- **DSH 升级后不兼容：** 按上表核对宿主和插件的完整版本号，包括 `-rc.N` 后缀。遇到未列出的版本请记录两边版本并反馈，不要通过删除兼容限制强行启用。
 - **部分功能入口没显示：** 在右上角齿轮里的功能入口设置中调整。底部空间有限，并非功能被删除。
 - **切页后还能工作吗：** 开启后，切换页签和最小化不停止助手；退出 DSH 会停止本插件拥有的进程。
 - **能和桌面版互相同步吗：** 两边配置独立保存，不自动同步。
@@ -134,7 +146,7 @@ DSH 侧栏 → 独立文档内的桌面 App.svelte + styles.css（同一份源�
 
 - `src/client.js` 只注册 DSH 插槽；隔离文档避免桌面样式、事件和主题污染 DSH。`src/panel.ts` 接宿主功能；`src/globals.js` 仅对本次构建注入传输和偏好适配，不替换 DSH 的全局对象。构建检查桌面组件确实进入成品，拒绝打入 Tauri 渲染 API。
 - `host/panel-controller.js` 复用构建自桌面源码的模型，对写入核对 session/revision，确认回执才显示已应用。同一 Node 进程中、规范化路径相同的 profile 共用写入队列；命令确认后重新读取磁盘 revision，卸载后的异步续体在提交前终止。这不是跨进程锁，外部不协作写入者在最终检查与 rename 之间仍有竞争窗口；已经发起的系统 rename 也没有取消语义。明确损坏的现行或旧配置会尝试隔离，并停止正在运行的助手；停止失败时保留真实运行态与故障信息。旧设置仅用于首次迁移。不向页面发助手 token，不开放计算任意命令或访问任意文件的接口。DSH 与桌面版共用 Rust 窗口引擎；仅更新适配包无需重发桌面版或 uTools。
-- 当前 DSH 适配包 **0.3.0**，固定产品/助手 **0.6.13**；声明兼容 Windows x64 上的 DSH **`0.2.2-rc.1 || 0.2.2-rc.5`**。适配包独立版本化，不覆盖已发布的包、标签或资产。
+- 当前 DSH 适配包 **0.3.1**，固定产品/助手 **0.6.13**；声明兼容 Windows x64 上的 DSH **`0.2.2-rc.1 || 0.2.2-rc.5 || 0.3.0-rc.1`**。适配包独立版本化，不覆盖已发布的包、标签或资产。
 - 在 `apps/dsh-plugin` 按锁文件准备依赖并运行 `npm test`。按 `runtime-assets.json` 准备固定助手后执行 `npm run stage:helper -- <解压目录>`。需要重建原生宿主时，执行 `npm run build:native -- <与桌面 Cargo.lock 对应的 THIRD-PARTY-NOTICES.txt>`；复用已验收原生宿主时，仍须验证当前输入、二进制和 notices 的哈希。执行 `npm pack` 生成单包，不跳过 `prepack`。运行 `node --test scripts/ci-package.test.mjs`，将最终 TGZ 安装到隔离目录（禁用安装脚本），再用 `node scripts/ci-package.mjs verify <TGZ> <已安装包目录> <产物目录>` 生成校验与来源证据。
 - 先检查 `127.0.0.1:56873`。端口空闲时才执行 `npm run test:native` 和 `npm run test:desktop -- "<DSH.exe>" "<新版.tgz>" ["<已验收的旧版.tgz>"]`，用隔离 profile 验最终包；传入旧包可验证升级。端口占用时不停止用户进程。测试不替用户修改登录设置、操作真实窗口布局或自动发布。
 

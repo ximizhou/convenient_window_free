@@ -235,9 +235,10 @@ try {
     .map((entry) => entry.trim())
     .filter(Boolean);
   assert(
-    declaredVersions.some((entry) => version.includes(entry)),
-    'Use one of the DSH versions declared by this adapter.',
+    declaredVersions.includes(version),
+    `Unsupported DSH version: ${version}`,
   );
+  console.log(`Testing ${metadata.name}@${metadata.version} on DSH ${version}`);
   app = await boot();
   await lookup(() =>
     stat(join(profile, 'cordis.yml'))
@@ -501,6 +502,7 @@ try {
     'power',
     'hotzones',
     'edge-hide',
+    'floating-stash',
     'gestures',
     'beautification',
   ]) {
@@ -648,6 +650,14 @@ try {
       .update(await readFile(tgz))
       .digest('hex')}`,
   );
+} catch (error) {
+  for (const [index, page] of (app?.windows() ?? []).entries()) {
+    if (page.isClosed()) continue;
+    await page
+      .screenshot({ path: join(qa, `desktop-failure-${index}.png`), timeout: 5000 })
+      .catch(() => {});
+  }
+  throw error;
 } finally {
   if (app) await app.close();
   console.log(`Isolated QA data (do not publish): ${qa}`);

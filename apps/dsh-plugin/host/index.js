@@ -7,7 +7,7 @@ export const name = metadata.name;
 export const inject = ['webServer', 'connection', 'profileContext'];
 export const ROUTE = '/convenient-window/control';
 const loopIP = (a) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(a);
-export function permitted(req, connection) {
+export function permitted(req, connection, peer) {
   const socket = req?.socket;
   if (!socket || !loopIP(socket.remoteAddress) || !loopIP(socket.localAddress))
     return false;
@@ -25,7 +25,15 @@ export function permitted(req, connection) {
   if (headers['sec-fetch-site'] && headers['sec-fetch-site'] !== 'same-origin')
     return false;
   try {
-    return connection.requestRejection(req) === undefined;
+    // DSH 0.3 authenticates before dispatch. Never re-admit a request or
+    // fall back to the legacy check when the route lacks a live owner.
+    if (typeof connection.admit === 'function')
+      return (
+        peer?.principal?.kind === 'owner' &&
+        peer.signal instanceof AbortSignal &&
+        !peer.signal.aborted
+      );
+    return peer === undefined && connection.requestRejection(req) === undefined;
   } catch {
     // A host that cannot judge the request must not turn into a permissive answer.
     return false;
@@ -37,9 +45,7 @@ export function dataDir(profile) {
   return join(profile.dir, 'convenient-window'); // Never guess the default profile or another host's paths.
 }
 export function handler(ctl, connection) {
-  return async (req, res) => {
-    const abort = new AbortController();
-    res.once('close', () => abort.abort());
+  return async (req, res, peer) => {
     const send = (s, v) => {
       if (res.destroyed) return;
       // Serialize before the status line is written: a payload that cannot be encoded
@@ -59,9 +65,15 @@ export function handler(ctl, connection) {
       res.end(body);
     };
     try {
-      if (!permitted(req, connection))
+      if (!permitted(req, connection, peer))
         return send(403, { error: 'local-only' });
-      if (req.method === 'GET') return send(200, await ctl.request(null));
+      const abort = new AbortController();
+      res.once('close', () => abort.abort());
+      const signal = peer
+        ? AbortSignal.any([abort.signal, peer.signal])
+        : abort.signal;
+      if (req.method === 'GET')
+        return send(200, await ctl.request(null, signal));
       if (req.method !== 'POST') return send(405, { error: 'invalid-command' });
       if (
         req.headers['x-convenient-window'] !== 'panel' ||
@@ -83,7 +95,8 @@ export function handler(ctl, connection) {
       }
       if (!body || typeof body !== 'object' || Array.isArray(body))
         return send(400, { error: 'invalid-command' });
-      return send(200, await ctl.request(body, abort.signal));
+      if (signal.aborted) return send(403, { error: 'local-only' });
+      return send(200, await ctl.request(body, signal));
     } catch (e) {
       const code = isKnownCode(e?.message) ? e.message : 'host-failed';
       try {
@@ -119,6 +132,7 @@ export function apply(ctx) {
     ctx.webServer.register({
       kind: 'exact',
       path: ROUTE,
+      auth: 'required',
       handler: handler(ctl, ctx.connection),
     }),
   );
@@ -130,8 +144,9 @@ export function apply(ctx) {
       ctx.webServer.register({
         kind: 'exact',
         path: '/convenient-window/' + file,
-        handler: async (req, res) => {
-          if (!permitted(req, ctx.connection) || req.method !== 'GET') {
+        auth: 'required',
+        handler: async (req, res, peer) => {
+          if (!permitted(req, ctx.connection, peer) || req.method !== 'GET') {
             res.writeHead(403);
             res.end();
             return;
@@ -141,6 +156,11 @@ export function apply(ctx) {
             if (!bytes) {
               bytes = await readFile(join(root, 'lib', file));
               cache.set(file, bytes);
+            }
+            if (peer?.signal.aborted) {
+              res.writeHead(403);
+              res.end();
+              return;
             }
             res.writeHead(200, {
               'content-type': mime,
