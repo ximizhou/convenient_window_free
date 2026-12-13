@@ -2,9 +2,9 @@
 
 ## Floating windows and settings sync
 
-The helper owns the stashed window, its icon and the restore operation. A hover opens a temporary preview. Interacting with it keeps the foreground window usable. Moving the window updates its icon position. The shared settings UI controls the hover delays, hit area and three opacity values.
+The helper owns the stashed window, its icon and the restore operation. Clicking the icon opens the window. Hover previews are opt-in (300 ms to open, no delay to close). An inherited foreground state does not count as interaction. A press in the preview keeps the window open while active. Moving the window updates its icon position. The shared settings UI controls the hover delays, hit area and three opacity values.
 
-WebDAV runs in a short-lived helper process using the host's local profile, independently of the resident window engine. The host persists settings before applying changes. Only portable preferences are synchronized. Windows protects saved login secrets with DPAPI. Use a separate connection per profile and resolve conflicting remote revisions before uploading again.
+WebDAV runs in a short-lived helper process using the host's local profile, independently of the resident window engine. The host persists settings before applying changes. Only portable preferences are synchronized. A first sync requires an explicit direction. Automatic sync is off by default and requires verified conditional writes; conflicting changes pause it. Windows protects saved login secrets with DPAPI. Use a separate connection per profile and resolve conflicting remote revisions before uploading again.
 
 ## Desktop and DSH hosts
 

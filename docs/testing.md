@@ -1,8 +1,12 @@
 # Testing
 
-## 0.6.13 Windows x64 candidate
+## 0.6.13 Windows x64 release checks
+
+See the [desktop notes](release-notes/0.6.13.md) and [DSH 0.3.0 release verification](release.md#dsh-plugin-releases). The DSH desktop run used `0.2.2-rc.5`, not `rc.1`. The following checks are a regression checklist, not a claim that every hardware combination was tested.
 
 Check first hover and exit without clicking, drag and re-stash, restore with the close bubble, and verify that the white border does not expand the icon by default. Test screen-edge docking and separate icon and window opacity settings across displays. Use isolated profiles for WebDAV upload, conflict handling, download and restore. Check that display mappings and the local master switch survive download. Test the downloaded installer and portable archive separately.
+
+Use a fresh window for the first hover. A foreground state inherited from before stashing is not a click. Verify that a press inside the preview keeps it open while active. Moving the window must not end the stash. Test a drop short of the edge as well as one touching it. For WebDAV, test competing changes on both devices and recheck the remote state after a write timeout before retrying.
 
 ## DSH 0.2.1 accepted package
 

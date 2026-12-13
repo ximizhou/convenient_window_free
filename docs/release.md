@@ -2,7 +2,9 @@
 
 [Desktop 0.6.13](release-notes/0.6.13.md) for Windows 11 x64 is the current stable release. On December 13, 2026 the original desktop and helper releases were promoted in place after acceptance. Their original files were verified by anonymous download and SHA-256. The desktop build and helper runtime are pinned to `94743e2b386ccefaa2140c48d5d79433976afc28`.
 
-Version 0.6.12 remains available for rollback. The user accepted the helper and desktop releases on November 29, 2026; the existing assets were promoted without rebuilding or re-uploading. Version 0.6.11 remains available for rollback. See the [0.6.12 release notes](release-notes/0.6.12.md).
+[Version 0.6.12](release-notes/0.6.12.md) is the rollback release. Its original helper and desktop assets were promoted on November 29, 2026.
+
+Give each major feature its own heading in the versioned notes, with an entry point, defaults and a concrete use case. Check the rendered “What's new” section and both homepages. Correct copy in the notes and existing release body only; compare tag, Latest status, asset IDs, sizes and SHA-256 digests before and after. Never rebuild a release for documentation changes.
 
 Version 0.6.5 remains available as an older stable release with its own immutable assets and build source `57c52d8c4d3beed12fdc2b9ae1ba3a91bfa9fa16`.
 

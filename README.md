@@ -26,7 +26,16 @@
 
 <p><a href="README.zh-CN.md">简体中文</a> &nbsp;|&nbsp; <strong>English</strong></p>
 
-<br />
+</div>
+
+## What's new in 0.6.13
+
+- **Floating Stash** — Turn a window into a movable icon. Click to open it, turn on hover previews for a quick look, or tuck the icon halfway off the screen.
+- **WebDAV settings sync** — Take gestures, feature settings, theme and language to another PC using your own server. Window layouts stay on each PC.
+
+[How to use both features](docs/release-notes/0.6.13.md)
+
+<div align="center">
 
 <img src="docs/images/demo.gif" width="760" alt="Convenient Window live demo">
 
@@ -37,8 +46,6 @@
 ---
 
 ## Why Convenient Window?
-
-The [0.6.13 release](docs/release-notes/0.6.13.md) adds floating window icons and WebDAV settings sync on Windows. Click an icon to expand its window, or turn on hover previews.
 
 Windows multitasking shouldn't feel like hunting for tiny title bars and minimizing ten windows by hand. Convenient Window adds smooth, native-feeling controls directly to your screen edges and mouse. Window control runs locally.
 
