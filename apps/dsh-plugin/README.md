@@ -32,37 +32,28 @@
 | **0.3.0** | **0.6.13** | **0.2.2-rc.1**、**0.2.2-rc.5**；声明范围不等于两个版本均完成新版实装验收 |
 | [0.2.1（历史版）](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.2.1) | 0.6.12 | 0.2.2-rc.5（Windows 11 x64 已验收）、0.2.2-rc.1（社区适配验证） |
 
-[查看 0.3.0 发布与下载](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.0) · [项目首页](../../README.zh-CN.md) · [反馈问题](https://github.com/ximizhou/convenient_window_free/issues/new/choose)
+[查看 0.3.1 发布与下载](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.1) · [项目首页](../../README.zh-CN.md) · [反馈问题](https://github.com/ximizhou/convenient_window_free/issues/new/choose)
 
 ## 安装
 
 首次安装先打开一次 DSH，让它创建 `desktop` 配置。安装或升级前，从系统托盘**退出 DSH**，在 PowerShell 中任选以下一种方式。
 
-### 在 DSH 0.3.0-rc.1 上安装 0.3.1 本地包
+### 从 GitHub 下载并安装
 
-在收到的转测包所在目录执行以下命令。下面的 0.3.0 正式包仅适用于表中列出的旧宿主，不要用它替代 0.3.1。
+从 [0.3.1 GitHub Release](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.1) 下载 `dsh-convenient-window-0.3.1.tgz`，在下载目录执行：
 
 ```powershell
 $pkg = (Resolve-Path -LiteralPath '.\dsh-convenient-window-0.3.1.tgz').Path
 dsh plugin --profile desktop add "file:$pkg" --ignore-scripts
 ```
 
-### 从 npm 安装 0.3.0
+### 从 npm 安装
 
 ```powershell
-dsh plugin --profile desktop add dsh-convenient-window@0.3.0 --ignore-scripts --registry=https://registry.npmjs.org/
+dsh plugin --profile desktop add dsh-convenient-window@0.3.1 --ignore-scripts --registry=https://registry.npmjs.org/
 ```
 
-命令固定安装 [0.3.0](https://www.npmjs.com/package/dsh-convenient-window/v/0.3.0)，不受 npm 标签或社区市场索引更新影响。
-
-### 从 GitHub 下载并安装 0.3.0
-
-从 [0.3.0 GitHub Release](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.0) 下载 `dsh-convenient-window-0.3.0.tgz`，在下载目录运行：
-
-```powershell
-$pkg = (Resolve-Path -LiteralPath '.\dsh-convenient-window-0.3.0.tgz').Path
-dsh plugin --profile desktop add "file:$pkg" --ignore-scripts
-```
+命令固定安装 [0.3.1](https://www.npmjs.com/package/dsh-convenient-window/v/0.3.1)，不依赖社区市场的索引刷新。若 npm 暂时返回 404，可使用上方 GitHub 安装包。
 
 两种方式使用同一份安装包，详见[发布与校验记录](../../docs/release.md#dsh-plugin-releases)。安装时保持联网，不加 `--offline`，因为 DSH 可能还需核对其他插件的依赖。
 
@@ -74,7 +65,7 @@ dsh plugin --profile desktop add "file:$pkg" --ignore-scripts
 找到 DSH 的安装目录，再打开其中的 `resources\runtime\cli\bin` 文件夹，找到 `dsh.cmd`。在 PowerShell 中用其完整路径替换命令开头的 `dsh`。下面的路径是占位示例，需要换成你自己的安装位置：
 
 ```powershell
-& "你的 DSH 安装目录\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add dsh-convenient-window@0.3.0 --ignore-scripts --registry=https://registry.npmjs.org/
+& "你的 DSH 安装目录\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add dsh-convenient-window@0.3.1 --ignore-scripts --registry=https://registry.npmjs.org/
 ```
 
 </details>
@@ -82,6 +73,8 @@ dsh plugin --profile desktop add "file:$pkg" --ignore-scripts
 ## 升级、旧名称迁移和卸载
 
 **已经是新名称：** 安装前退出 DSH，再执行目标版本的安装命令；使用同一个 profile 保留设置。先阅读目标版本的兼容与迁移说明。
+
+**安装被回滚：** 如果看到 `installation rejected` 和 `restored package.json`，即使前面显示已添加新版，也应以回滚后的版本为准。检查日志中触发拒绝的插件，更新到与当前 DSH 兼容的版本后再试。其他插件的兼容警告不一定会触发回滚。
 
 **装过旧名 `dsh-plugin-convenient-window`：**
 
@@ -182,11 +175,11 @@ description:
   en: Manage Windows windows from the DeepSeek Harness sidebar with edge hiding and hover-to-reveal, hot corners and screen-edge actions, mouse gestures, saved window layouts, window pinning, dragging and resizing, region screenshots, pinned images and OCR.
   zh: 在 DeepSeek Harness 侧栏集中管理 Windows 窗口：将窗口贴边收起、鼠标移近唤回，为屏幕边角设置快捷动作，用鼠标手势执行常用操作，保存并恢复窗口布局；还支持窗口置顶、拖拽缩放、区域截图、截图贴图与文字识别。
 icon: https://raw.githubusercontent.com/ximizhou/convenient_window_free/main/docs/images/app-icon.png
-tarball: https://github.com/ximizhou/convenient_window_free/releases/download/dsh-v0.3.0/dsh-convenient-window-0.3.0.tgz
+tarball: https://github.com/ximizhou/convenient_window_free/releases/download/dsh-v0.3.1/dsh-convenient-window-0.3.1.tgz
 ```
 
 另一个 [2BingLing/dsh-market](https://github.com/2BingLing/dsh-market/blob/master/CONTRIBUTING.md) 支持 topic 扫描及插件申请 Issue。填写源码子目录、插件类型 `cordis-plugin`、已验收宿主版本、固定安装包和带版本的安装命令；收录后检查它生成的命令是否错误地指向仓库根目录或无版本 npm 包。
 
-上面的目录条目示例固定到已发布的 0.3.0 附件，不代表市场已同步。后续发版须更新条目并复核市场实际安装目标；审核通过、索引更新、搜索可见和安装成功分别确认。npm 页面中的 README 来自发布包，仓库文档更新不会回写已发布 npm 包；只改介绍时不重打同版本包。[0.2.1 版本说明](../../docs/release-notes/dsh-0.2.1.md)保留作历史记录。
+上面的目录条目示例固定到已发布的 0.3.1 附件，不代表市场已同步。后续发版须更新条目并复核市场实际安装目标；审核通过、索引更新、搜索可见和安装成功分别确认。npm 页面中的 README 来自发布包，仓库文档更新不会回写已发布 npm 包；只改介绍时不重打同版本包。[0.2.1 版本说明](../../docs/release-notes/dsh-0.2.1.md)保留作历史记录。
 
 市场截图通过本目录的 `screenshots.json` 声明，按顺序展示 DSH 页签、触发角和鼠标手势。复用仓库已有浅色图的 GitHub HTTPS 地址，不复制图片，不用越出插件目录的相对路径。声明合入默认分支后等待目录采集；简介改动则更新上面的社区 YAML 条目并提交 PR。展示资料更新无需发布新的插件包。
