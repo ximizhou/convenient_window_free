@@ -31,33 +31,28 @@
 
 ## 安装
 
-### 从 GitHub 下载并安装（npm 可用前使用此方式）
+首次安装先打开一次 DSH，让它创建 `desktop` 配置。安装或升级前，从系统托盘**退出 DSH**，在 PowerShell 中任选以下一种方式。
 
-1. 先打开一次 DSH，让它创建 `desktop` 配置，然后从系统托盘**退出 DSH**。
-2. 从 [0.3.0 GitHub Release](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.0) 下载 `dsh-convenient-window-0.3.0.tgz`。在下载目录打开 PowerShell：
+### 从 npm 安装
 
-   ```powershell
-   $pkg = (Resolve-Path -LiteralPath '.\dsh-convenient-window-0.3.0.tgz').Path
-   dsh plugin --profile desktop add "file:$pkg" --ignore-scripts
-   ```
+```powershell
+dsh plugin --profile desktop add dsh-convenient-window@0.3.0 --ignore-scripts --registry=https://registry.npmjs.org/
+```
 
-3. 安装成功后重新打开 DSH，点击左侧 **dsh-convenient-window**。首次安装默认关闭总开关，按需开启。
+命令固定安装 [0.3.0](https://www.npmjs.com/package/dsh-convenient-window/v/0.3.0)，不受 npm 标签或社区市场索引更新影响。
 
-保留下载包以便重装或回退。日常安装不加 `--offline`，因为 DSH 可能还需核对当前配置中其他插件的依赖。
+### 从 GitHub 下载并安装
 
-### 从 npm 安装（0.3.0 可用后）
+从 [0.3.0 GitHub Release](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.0) 下载 `dsh-convenient-window-0.3.0.tgz`，在下载目录运行：
 
-1. 先打开一次 DSH，让它创建 `desktop` 配置，然后从系统托盘**退出 DSH**。
-2. 打开 PowerShell，粘贴下面的命令并回车。安装时保持联网。
+```powershell
+$pkg = (Resolve-Path -LiteralPath '.\dsh-convenient-window-0.3.0.tgz').Path
+dsh plugin --profile desktop add "file:$pkg" --ignore-scripts
+```
 
-   ```powershell
-   dsh plugin --profile desktop add dsh-convenient-window@0.3.0 --ignore-scripts --registry=https://registry.npmjs.org/
-   ```
+两种方式使用同一份安装包，详见[发布与校验记录](../../docs/release.md#dsh-plugin-releases)。安装时保持联网，不加 `--offline`，因为 DSH 可能还需核对其他插件的依赖。
 
-3. 安装成功后重新打开 DSH，点击左侧 **dsh-convenient-window**。
-4. 按需开启右上角的功能总开关，再打开需要的功能。首次安装默认关闭总开关。
-
-以上命令固定到 `0.3.0`，不受 npm 标签变化影响；在 npm 能查到该版本前，请使用上面的 GitHub 安装方式。社区市场索引独立更新。历史版 `0.2.1` 于 2026-12-02 发布到 npm，当时 `latest` 指向 `0.2.1`，其 npm 与 GitHub 包已核对为相同字节。发布身份与验收记录见[发布流程](../../docs/release.md#dsh-plugin-releases)。
+**安装后**，重新打开 DSH，点击左侧的 **dsh-convenient-window**。首次安装默认关闭功能总开关，按需开启。
 
 <details>
 <summary><strong>PowerShell 提示找不到 dsh，怎么办？</strong></summary>
@@ -65,7 +60,7 @@
 找到 DSH 的安装目录，再打开其中的 `resources\runtime\cli\bin` 文件夹，找到 `dsh.cmd`。在 PowerShell 中用其完整路径替换命令开头的 `dsh`。下面的路径是占位示例，需要换成你自己的安装位置：
 
 ```powershell
-& "你的 DSH 安装目录\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "file:$pkg" --ignore-scripts
+& "你的 DSH 安装目录\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add dsh-convenient-window@0.3.0 --ignore-scripts --registry=https://registry.npmjs.org/
 ```
 
 </details>
@@ -176,6 +171,6 @@ tarball: https://github.com/ximizhou/convenient_window_free/releases/download/ds
 
 另一个 [2BingLing/dsh-market](https://github.com/2BingLing/dsh-market/blob/master/CONTRIBUTING.md) 支持 topic 扫描及插件申请 Issue。填写源码子目录、插件类型 `cordis-plugin`、已验收宿主版本、固定安装包和带版本的安装命令；收录后检查它生成的命令是否错误地指向仓库根目录或无版本 npm 包。
 
-上面的目录条目固定到 0.3.0 附件，须等附件发布后再提交。后续发版须更新条目并复核市场实际安装目标；审核通过、索引更新、搜索可见和安装成功分别确认。npm 页面中的 README 来自发布包，仓库文档更新不会回写已发布 npm 包；只改介绍时不重打同版本包。[0.2.1 版本说明](../../docs/release-notes/dsh-0.2.1.md)保留作历史记录。
+上面的目录条目示例固定到已发布的 0.3.0 附件，不代表市场已同步。后续发版须更新条目并复核市场实际安装目标；审核通过、索引更新、搜索可见和安装成功分别确认。npm 页面中的 README 来自发布包，仓库文档更新不会回写已发布 npm 包；只改介绍时不重打同版本包。[0.2.1 版本说明](../../docs/release-notes/dsh-0.2.1.md)保留作历史记录。
 
 市场截图通过本目录的 `screenshots.json` 声明，按顺序展示 DSH 页签、触发角和鼠标手势。复用仓库已有浅色图的 GitHub HTTPS 地址，不复制图片，不用越出插件目录的相对路径。声明合入默认分支后等待目录采集；简介改动则更新上面的社区 YAML 条目并提交 PR。展示资料更新无需发布新的插件包。

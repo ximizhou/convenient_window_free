@@ -169,7 +169,7 @@ Already using **DeepSeek Harness (DSH)**? You can open the exact same settings i
 
 <p align="center">
   <strong>DSH Plugin v0.3.0 · engine 0.6.13</strong> · Compatible with <strong>DSH 0.2.2-rc.1 / 0.2.2-rc.5</strong> (Windows 11 x64)<br />
-  <a href="https://github.com/ximizhou/convenient_window_free/blob/dsh-v0.3.0/apps/dsh-plugin/README.md#安装">Install & Upgrade Guide (中文)</a> · <a href="https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.0">Download Plugin</a>
+  <a href="apps/dsh-plugin/README.md#安装">Install & Upgrade Guide (中文)</a> · <a href="https://www.npmjs.com/package/dsh-convenient-window/v/0.3.0">npm 0.3.0</a> · <a href="https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.0">Download Plugin</a>
 </p>
 
 > The helper is bundled. Desktop and DSH keep separate settings—if both are installed, only turn on the helper in one of them at a time.
