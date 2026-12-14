@@ -196,8 +196,11 @@ export async function main(mode, env = process.env) {
   writeFileSync(join(dir, file), archive, { flag: 'wx' });
   execFileSync('npm', ['publish', `./${file}`, '--ignore-scripts', '--access=public', '--tag=latest', '--provenance',
     `--registry=${registry}/`, '--fetch-retries=0'], {cwd:dir, stdio:'inherit', timeout:120000});
+  // Registry replication and a cached 404 can each take several minutes.
+  // Keep 40 read-only checks, backing off after the first minute.
+  console.log(`npm accepted ${file}; waiting for registry metadata and the public archive`);
   for (let i = 0; i < 40; i++) {
-    await delay(10000);
+    await delay(i < 6 ? 10000 : 20000);
     try {
       if (inspectRegistry(version, digest) === 'verify') {
         console.log(`Verified npm latest and anonymous download of ${file}`);

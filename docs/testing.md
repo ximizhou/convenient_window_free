@@ -1,5 +1,16 @@
 # Testing
 
+## DSH 0.3.3 on Windows x64
+
+On December 14, 2026, we tested the [0.3.3 archive](release-notes/dsh-0.3.3.md) in two isolated desktop profiles without version exemptions:
+
+- **Fresh installation:** DSH `0.3.0-rc.2` installed the package offline. All 27 files matched the archive, including the native host and the pinned 0.6.14 helper files.
+- **Upgrade across hosts:** DSH `0.3.0-rc.1` ran plugin `0.3.2` and saved settings and layout exclusions. In the same profile, DSH `0.3.0-rc.2` installed `0.3.3` without uninstalling the old plugin. The saved preferences survived and all 27 installed files matched.
+
+Both runs verified the sidebar, language switching, import preview before confirmation, background operation while minimized, restart and removal. The adapter suite passed 72 tests, the package and release suites passed 29 after the workflow fix, and the native lifecycle check passed. These runs did not test community marketplace installation or repeat the older `0.2.2` host matrix.
+
+After publication, DSH `0.3.0-rc.2` installed `dsh-convenient-window@0.3.3` from the official npm registry in a separate profile with an empty cache. The enabled bundle list, lockfile integrity and all 27 installed files matched the verified release.
+
 ## Development checks for 0.6.14 and DSH 0.3.2
 
 - Exercise same-app icon numbering, the 70% overlap boundary, edge docking, mixed DPI and the opt-out. Run the ignored `measure_avoidance_with_thirty_icons` test separately in release mode to measure placement cost only.
