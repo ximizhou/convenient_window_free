@@ -5,6 +5,78 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { setPackageVersion } from "./ci-package.mjs";
 import * as ciPackage from "./ci-package.mjs";
+import { checkHosts, marketRows } from "./check-compatibility.mjs";
+
+const name = "dsh-convenient-window";
+const range = "0.2.2-rc.5 || 0.3.0-rc.1";
+const tags = {
+  latest: "0.2.2-rc.5",
+  next: "0.3.0-rc.1",
+  alpha: "0.3.0-alpha.1",
+};
+
+test("the Windows feed and npm latest/next are independent release targets", () => {
+  const feed = 'version: "0.3.0-rc.1"\r\nfiles:\r\n  - url: example';
+  assert.equal(checkHosts(range, feed, tags).windows, tags.next);
+  assert.throws(() => checkHosts(tags.latest, feed, tags), /0\.3\.0-rc\.1/);
+  assert.throws(() => checkHosts(tags.next, feed, tags), /0\.2\.2-rc\.5/);
+  assert.throws(
+    () => checkHosts(range, feed, { ...tags, next: "0.3.0-rc.2" }),
+    /0\.3\.0-rc\.2/,
+  );
+  assert.throws(
+    () => checkHosts(range, "version: 0.3.0-rc.10", tags),
+    /0\.3\.0-rc\.10/,
+  );
+  assert.doesNotThrow(() => checkHosts(range, feed, { latest: tags.latest }));
+});
+
+test("empty feeds, missing tags and unbounded host declarations never pass", () => {
+  const feed = "version: 0.3.0-rc.1";
+  for (const text of [
+    "",
+    "<html>oops</html>",
+    "version: latest",
+    "  version: 0.3.0-rc.1",
+  ])
+    assert.throws(() => checkHosts(range, text, tags));
+  assert.throws(() => checkHosts(range, feed, {}));
+  assert.throws(() => checkHosts(`${range} || *`, feed, tags));
+});
+
+test("the installed-card catalog and both indexes must advertise the right release and range", () => {
+  const version = "0.3.1";
+  const current = { version, engines: { dsh: range } };
+  const old = { version: "0.2.1", engines: { dsh: tags.latest } };
+  const index = (...versions) => ({ plugins: [{ name, versions }] });
+  const catalog = (version) => ({ plugins: [{ npm: name, version }] });
+  const published = { name, ...current };
+  const results = (list, a, b) =>
+    marketRows(published, list, a, b).map((row) => row.ok);
+  assert.deepEqual(
+    results(catalog(version), index(old, current), index(current)),
+    [true, true, true],
+  );
+  assert.deepEqual(
+    results(catalog(old.version), index(old), index({ ...old, version })),
+    [false, false, false],
+  );
+  assert.deepEqual(results({ plugins: [] }, index(), index({ version })), [
+    false,
+    false,
+    false,
+  ]);
+});
+
+test("an installed old engine declaration fails before native validation", async (t) => {
+  const dir = await fixture(t);
+  const pkg = JSON.parse(
+    await readFile(new URL("../package.json", import.meta.url)),
+  );
+  pkg.engines.dsh = tags.latest;
+  await writeFile(join(dir, "package.json"), JSON.stringify(pkg));
+  await assert.rejects(ciPackage.verifyInstalledPackage(dir), /engines\.dsh/);
+});
 
 async function fixture(t) {
   const dir = await mkdtemp(join(tmpdir(), "cw-ci-version-"));

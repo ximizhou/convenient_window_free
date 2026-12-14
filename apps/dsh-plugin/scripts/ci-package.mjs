@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { access, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
@@ -16,9 +17,17 @@ const semver = new RegExp(
   String.raw`^${numeric}\.${numeric}\.${numeric}(?:-${prerelease}(?:\.${prerelease})*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$`,
 );
 
+export function isExactVersion(version) {
+  return (
+    typeof version === "string" &&
+    version.trim() === version &&
+    semver.test(version)
+  );
+}
+
 // This command is used only in the disposable Actions checkout, never at install.
 export async function setPackageVersion(dir, version = "") {
-  if (version && (version.trim() !== version || !semver.test(version)))
+  if (version && !isExactVersion(version))
     throw Error(`Invalid package_version: ${JSON.stringify(version)}`);
   const manifestPath = join(dir, "package.json");
   const manifest = await json(manifestPath);
@@ -44,6 +53,11 @@ export async function verifyInstalledPackage(dir) {
   assert.equal(metadata.name, expected.name);
   assert.equal(metadata.version, expected.version);
   assert.equal(metadata.productVersion, expected.productVersion);
+  assert.equal(
+    metadata.engines?.dsh,
+    expected.engines.dsh,
+    "Installed engines.dsh differs from source",
+  );
   assert.equal(metadata.dependencies, undefined);
   assert.equal(metadata.optionalDependencies, undefined);
   for (const hook of ["install", "preinstall", "postinstall", "prepare"])
@@ -241,6 +255,17 @@ export async function writePackageEvidence(tarball, installed, output) {
     output,
     "The tarball must be in the artifact directory.",
   );
+  const packed = execFileSync(
+    "tar",
+    ["-xOf", tarball, "package/package.json"],
+    {
+      windowsHide: true,
+    },
+  );
+  assert(
+    packed.equals(await readFile(join(installed, "package.json"))),
+    "The archive and installed package.json must be identical.",
+  );
   const { metadata, identity, helper } =
     await verifyInstalledPackage(installed);
   const smoke = await smokeNative(installed);
@@ -250,6 +275,7 @@ export async function writePackageEvidence(tarball, installed, output) {
     name: metadata.name,
     version: metadata.version,
     productVersion: metadata.productVersion,
+    engines: metadata.engines,
     platform: "win32-x64",
     sourceCommit: process.env.GITHUB_SHA || null,
     sourceRepository: process.env.GITHUB_REPOSITORY || null,

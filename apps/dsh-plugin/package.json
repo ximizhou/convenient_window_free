@@ -57,7 +57,9 @@
     "test": "node scripts/build.mjs && node --test test/*.test.mjs",
     "build:native": "node scripts/build-native.mjs",
     "stage:helper": "node scripts/stage-helper.mjs",
-    "prepack": "node scripts/build.mjs && node scripts/check-package.mjs",
+    "check:compat": "node scripts/check-compatibility.mjs",
+    "check:market": "node scripts/check-compatibility.mjs --market",
+    "prepack": "node scripts/check-compatibility.mjs && node scripts/build.mjs && node scripts/check-package.mjs",
     "test:native": "node scripts/test-native.mjs",
     "test:desktop": "node scripts/test-desktop.mjs"
   },

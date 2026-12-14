@@ -270,6 +270,10 @@ try {
         `${metadata.name}-0.2.0.tgz`,
         'd1825fbad7c7b927489606d01701283015ba15bb9f4b424d62877f5760e3fb62',
       ],
+      [
+        `${metadata.name}-0.3.1.tgz`,
+        'dddfbbf347368a4966dce8440d5c134c32fe545f43ab7ecbde364c2eb44b4e79',
+      ],
     ]);
     assert.equal(
       known.get(basename(old)),
@@ -369,11 +373,16 @@ try {
   );
   assert.equal(installedPackage.version, metadata.version);
   assert.equal(installedPackage.productVersion, assets.version);
+  assert.equal(installedPackage.engines?.dsh, metadata.engines.dsh);
   const manifest = JSON.parse(
     await readFile(join(profile, 'package.json'), 'utf8'),
   );
   assert(!Object.hasOwn(manifest.dependencies ?? {}, legacyPackage));
   assert(Object.hasOwn(manifest.dependencies ?? {}, metadata.name));
+  assert(
+    manifest.dsh?.profile?.bundles?.includes(metadata.name),
+    'DSH installed the package but did not enable its desktop bundle.',
+  );
   for (const [name, bytes] of savedFiles)
     assert.deepEqual(
       await readFile(join(profile, 'convenient-window', name)),

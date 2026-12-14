@@ -15,6 +15,8 @@ DSH packages follow an independent [release process](#dsh-plugin-releases). The 
 
 ## DSH plugin releases
 
+For every adapter update, run `npm run check:compat` in `apps/dsh-plugin` before testing and again before publishing. The Windows stable feed can be newer than npm's `latest`. Check upstream release candidates and test the actual package on the current Windows build. After publishing to `latest`, run `npm run check:market` and verify the discovery and installed views separately from activation. A stale catalog is a pending distribution check, not a reason to overwrite or republish the package. See the [maintainer checklist](../apps/dsh-plugin/README.md#维护者).
+
 [DSH plugin 0.3.1](release-notes/dsh-0.3.1.md) adds DSH `0.3.0-rc.1` support while retaining `0.2.2-rc.1` and `0.2.2-rc.5`. It ships the unchanged `0.6.13` helper. The [GitHub release](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.1) points to the accepted build `7bd15025568bd84bc5271267ad5901e7dc55e02f`. Its 7,248,399-byte archive matches [npm 0.3.1](https://www.npmjs.com/package/dsh-convenient-window/v/0.3.1) and has SHA-256 `dddfbbf347368a4966dce8440d5c134c32fe545f43ab7ecbde364c2eb44b4e79`. Desktop `v0.6.13` remains GitHub Latest.
 
 On December 13, 2026, npm `latest` moved to `0.3.1` and `beta` stayed on `0.2.0-beta.3`. Anonymous downloads from npm and GitHub matched the accepted package. Installation from the official npm registry in a fresh DSH `0.3.0-rc.1` desktop profile verified the sizes and SHA-256 hashes of all 27 files. Both community discovery indexes still listed `0.2.1` at 11:01 UTC. Use the [versioned installation instructions](../apps/dsh-plugin/README.md#安装).

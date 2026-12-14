@@ -62,6 +62,8 @@ dsh plugin --profile desktop add dsh-convenient-window@0.3.1 --ignore-scripts --
 
 **安装后**，重新打开 DSH，点击左侧的 **dsh-convenient-window**。首次安装默认关闭功能总开关，按需开启。
 
+**已安装新版，为什么仍显示旧的 DSH 兼容范围？** 社区市场的兼容标签可能来自尚未同步的目录，和卡片顶部显示的已安装版本不同。请先对照上面的版本表；如果侧栏能正常打开，不必重装。若另有「启动时没能加载」，请展开「为什么未生效？」并在 DSH 自带的插件页确认该插件已启用。这是独立的加载状态，不能当成目录延迟处理。
+
 <details>
 <summary><strong>PowerShell 提示找不到 dsh，怎么办？</strong></summary>
 
@@ -143,8 +145,10 @@ DSH 侧栏 → 独立文档内的桌面 App.svelte + styles.css（同一份源�
 - `src/client.js` 只注册 DSH 插槽；隔离文档避免桌面样式、事件和主题污染 DSH。`src/panel.ts` 接宿主功能；`src/globals.js` 仅对本次构建注入传输和偏好适配，不替换 DSH 的全局对象。构建检查桌面组件确实进入成品，拒绝打入 Tauri 渲染 API。
 - `host/panel-controller.js` 复用构建自桌面源码的模型，对写入核对 session/revision，确认回执才显示已应用。同一 Node 进程中、规范化路径相同的 profile 共用写入队列；命令确认后重新读取磁盘 revision，卸载后的异步续体在提交前终止。这不是跨进程锁，外部不协作写入者在最终检查与 rename 之间仍有竞争窗口；已经发起的系统 rename 也没有取消语义。明确损坏的现行或旧配置会尝试隔离，并停止正在运行的助手；停止失败时保留真实运行态与故障信息。旧设置仅用于首次迁移。不向页面发助手 token，不开放计算任意命令或访问任意文件的接口。DSH 与桌面版共用 Rust 窗口引擎；仅更新适配包无需重发桌面版或 uTools。
 - DSH 适配包 **0.3.2** 需要产品/助手 **0.6.14**；声明兼容 Windows x64 上的 DSH **`0.2.2-rc.1 || 0.2.2-rc.5 || 0.3.0-rc.1`**。适配包独立版本化，不覆盖已发布的包、标签或资产。
+- **每次更新、转测和发布前**在本目录运行 `npm run check:compat`，对照 [DSH Releases](https://github.com/deepseek-ai/deepseek-harness/releases)（包括 RC）。CI 和 `prepack` 在线核对 Windows x64 稳定更新源、`@deepseek-ai/dsh` 的 `latest` 和存在的 `next`，不可只看本机或 npm `latest`。来源不可用或缺少版本即停止。先验证新宿主，再同步 `engines.dsh`、锁文件、兼容测试、版本表和发布说明；不得用通配范围代替适配。
 - 在 `apps/dsh-plugin` 按锁文件准备依赖并运行 `npm test`。按 `runtime-assets.json` 准备固定助手后执行 `npm run stage:helper -- <解压目录>`。需要重建原生宿主时，执行 `npm run build:native -- <与桌面 Cargo.lock 对应的 THIRD-PARTY-NOTICES.txt>`；复用已验收原生宿主时，仍须验证当前输入、二进制和 notices 的哈希。执行 `npm pack` 生成单包，不跳过 `prepack`。运行 `node --test scripts/ci-package.test.mjs`，将最终 TGZ 安装到隔离目录（禁用安装脚本），再用 `node scripts/ci-package.mjs verify <TGZ> <已安装包目录> <产物目录>` 生成校验与来源证据。
 - 先检查 `127.0.0.1:56873`。端口空闲时才执行 `npm run test:native` 和 `npm run test:desktop -- "<DSH.exe>" "<新版.tgz>" ["<已验收的旧版.tgz>"]`，用隔离 profile 验最终包；传入旧包可验证升级。端口占用时不停止用户进程。测试不替用户修改登录设置、操作真实窗口布局或自动发布。
+- **当前 Windows 稳定通道必须实测**：核对测试日志里的宿主版本与 `check:compat` 的 `hosts.windows`，分别验证全新安装和上版升级、启用、重启及侧栏加载。旧宿主回归和命令行安装成功不能替代这一步。
 
 Windows 包门禁位于 `.github/workflows/dsh-plugin.yml`：PR 运行不依赖原生二进制的 JS 生命周期测试；相关分支推送及手动运行另外构建原生宿主、验证固定助手资产、生成许可证说明，再打包并以禁用安装脚本的方式试装。手动输入 `package_version` 仅修改 CI 临时工作树，空值保留源码版本；工作流上传 TGZ、校验和与来源清单，不自动发布 Release 或 npm。
 
@@ -163,6 +167,8 @@ npm.cmd publish "$pkg" --access public --tag beta --registry=https://registry.np
 ```
 
 发布者按 npm 提示完成登录和双重验证。发布后查询所选标签的实际指向，匿名下载 npm 和 GitHub 两边的包，核对大小及 SHA-256，再在全新的 DSH `desktop` 配置按发布页命令试装。`npm publish --dry-run` 只预览，不代表已经发布。见 [npm 发布说明](https://docs.npmjs.com/cli/v11/commands/npm-publish/)。
+
+正式版进入 npm `latest` 后运行 `npm run check:market`，比对该版本、兼容声明、市场目录和两个发现索引。新版开发期间复核上个正式版可用 `npm run check:market -- 0.3.1`（指定版本仍须是线上 `latest`）。索引滞后时标记「市场待同步」，保留固定版本安装指引，刷新后复查；不要重复发布。即便脚本通过，也要在隔离环境核对发现页、已安装卡片的兼容标签及实际加载状态。
 
 要进入社区 `dshmarket` 搜索列表，先确认下方条目的 `main/apps/dsh-plugin` 链接可访问，给公开仓库添加 `dsh-plugin` topic，再向 `awesome-dsh-plugin` 提交子目录条目。填写带具体标签的 GitHub Release 附件地址，审核合并后在市场搜索并试装。[市场投稿说明](https://github.com/dsh-market/dsh-market/blob/main/README.zh.md) · [子目录与条目格式](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md)。
 
