@@ -11,14 +11,17 @@ import { promisify } from 'node:util';
 import { setTimeout as wait } from 'node:timers/promises';
 import { _electron } from 'playwright-core';
 import { assets, metadata, verifyPayload } from '../host/assets.js';
+import { afterNavigation } from './wait-for-shell.mjs';
 
-const [appPath, packagePath, oldPackagePath] = process.argv.slice(2);
+const [appPath, packagePath, oldPackagePath, oldAppPath] = process.argv.slice(2);
 if (process.platform !== 'win32' || !appPath || !packagePath)
   throw Error(
     'Provide the installed Windows DSH executable and a prebuilt .tgz.',
   );
 const exe = resolve(appPath),
   tgz = resolve(packagePath);
+// Seed the previous plugin on its supported host, then upgrade the same isolated profile.
+const seedExe = oldAppPath ? resolve(oldAppPath) : exe;
 assert((await stat(exe)).isFile());
 assert.equal(basename(tgz), `${metadata.name}-${metadata.version}.tgz`);
 const qa = await mkdtemp(join(process.env.CW_TEST_TMP || tmpdir(), 'cw-dsh-'));
@@ -51,8 +54,8 @@ for (const dir of [
 ])
   await mkdir(dir, { recursive: true });
 const run = promisify(execFile),
-  cliPath = join(
-    dirname(exe),
+  cliPath = (host) => join(
+    dirname(host),
     'resources',
     'app.asar',
     'dsh',
@@ -62,16 +65,16 @@ const run = promisify(execFile),
     'lib',
     'cli.js',
   );
-const cli = (args) =>
-  run(exe, ['--expose-internals', cliPath, ...args], {
+const cli = (args, host = exe) =>
+  run(host, ['--expose-internals', cliPath(host), ...args], {
     env: { ...env, ELECTRON_RUN_AS_NODE: '1' },
     cwd: qa,
     windowsHide: true,
     timeout: 90000,
   });
-async function boot() {
+async function boot(host = exe) {
   const app = await _electron.launch({
-    executablePath: exe,
+    executablePath: host,
     args: [
       `--user-data-dir=${shell}`,
       '--disable-background-networking',
@@ -81,7 +84,7 @@ async function boot() {
     ],
     cwd: qa,
     env,
-    timeout: 40000,
+    timeout: 120000,
   });
   try {
     assert.equal(
@@ -96,8 +99,8 @@ async function boot() {
     throw e;
   }
 }
-async function lookup(fn) {
-  const until = Date.now() + 45000;
+async function lookup(fn, timeout = 45000) {
+  const until = Date.now() + timeout;
   while (Date.now() < until) {
     const value = await fn();
     if (value) return value;
@@ -121,7 +124,7 @@ async function welcomeStep(page) {
   ]) {
     const target = button.first();
     if (await target.isVisible().catch(() => false)) {
-      await target.click({ timeout: 2000 });
+      await target.click({ timeout: 10000 });
       console.log(`DSH onboarding: ${label} (no credential entered).`);
       return true;
     }
@@ -143,7 +146,7 @@ async function finishOnboarding(app) {
         )
           return true;
       return false;
-    });
+    }, 180000);
     console.log(
       "DSH onboarding complete: plugin shell ready without an API key.",
     );
@@ -210,7 +213,11 @@ async function panelPage(app, label = metadata.name) {
   await dismissWelcome();
   const state = () =>
     page.evaluate(
-      async () => await (await fetch('/convenient-window/control')).json(),
+      async () => {
+        const response = await fetch('/convenient-window/control', { signal: AbortSignal.timeout(5000) });
+        if (!response.ok) throw Error(`Panel status HTTP ${response.status}`);
+        return response.json();
+      },
     );
   return { page, frame, sidebar, state };
 }
@@ -239,7 +246,11 @@ try {
     `Unsupported DSH version: ${version}`,
   );
   console.log(`Testing ${metadata.name}@${metadata.version} on DSH ${version}`);
-  app = await boot();
+  if (oldAppPath) {
+    const oldVersion = (await cli(['--version'], seedExe)).stdout.trim();
+    console.log(`Seeding ${basename(oldPackagePath)} on DSH ${oldVersion}`);
+  }
+  app = await boot(seedExe);
   await lookup(() =>
     stat(join(profile, 'cordis.yml'))
       .then(() => true)
@@ -274,6 +285,10 @@ try {
         `${metadata.name}-0.3.1.tgz`,
         'dddfbbf347368a4966dce8440d5c134c32fe545f43ab7ecbde364c2eb44b4e79',
       ],
+      [
+        `${metadata.name}-0.3.2.tgz`,
+        'cf96f828ccab73be6eccfa67b90e3214dff88d1fbc8f03f890079e3b9f857649',
+      ],
     ]);
     assert.equal(
       known.get(basename(old)),
@@ -289,7 +304,7 @@ try {
       `file:${old}`,
       '--offline',
       '--ignore-scripts',
-    ]);
+    ], seedExe);
     const dir = join(profile, 'convenient-window');
     await mkdir(dir, { recursive: true });
     oldBytes = JSON.stringify({
@@ -311,7 +326,7 @@ try {
     const sameNameUpgrade = basename(old).startsWith(`${metadata.name}-`);
     if (basename(old) === legacyV2 || sameNameUpgrade) {
       // Exercise the previous package itself, including the old host's persistence rules.
-      app = await boot();
+      app = await boot(seedExe);
       const oldPanel = await panelPage(
         app,
         sameNameUpgrade ? metadata.name : /^(便捷窗口|Convenient Window)$/,
@@ -351,7 +366,7 @@ try {
         savedFiles.set(name, await readFile(join(dir, name)));
     }
     if (!sameNameUpgrade) {
-      await cli(['plugin', '--profile', 'desktop', 'remove', legacyPackage]);
+      await cli(['plugin', '--profile', 'desktop', 'remove', legacyPackage], seedExe);
       await assert.rejects(stat(join(profile, 'node_modules', legacyPackage)), {
         code: 'ENOENT',
       });
@@ -542,6 +557,8 @@ try {
   );
   // Read the chosen test file through the browser's actual file chooser and verify the owned helper's disk snapshot.
   const change = (await state()).settings;
+  const originalStripSize = change.edgeHide.stripSize;
+  assert.notEqual(originalStripSize, 23);
   change.edgeHide.stripSize = 23;
   const selected = page.waitForEvent('filechooser');
   await frame.locator('.config-actions button').nth(1).click();
@@ -552,6 +569,12 @@ try {
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(change)),
   });
+  const preview = frame.locator('dialog[open]');
+  await preview.locator('.changes').waitFor();
+  assert.equal((await state()).settings.edgeHide.stripSize, originalStripSize);
+  await preview.locator('.confirm').click();
+  await preview.waitFor({ state: 'hidden' });
+  console.log('Import preview left the old settings intact until explicit confirmation.');
   await lookup(async () => {
     try {
       const c = JSON.parse(
@@ -590,7 +613,7 @@ try {
   await lookup(
     async () => !(await page.locator('[data-cw-panel]').isVisible()),
   );
-  assert.equal((await state()).running, true);
+  assert.equal((await afterNavigation(state)).running, true);
   await sidebar.click();
   await connected.waitFor();
   const win = await app.browserWindow(page);

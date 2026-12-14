@@ -928,13 +928,13 @@ test('package and native asset versions agree without install hooks', () => {
   for (const k of ['preinstall', 'install', 'postinstall', 'prepare'])
     assert.equal(metadata.scripts[k], undefined);
   assert.equal(metadata.name, 'dsh-convenient-window');
-  assert.equal(metadata.version, '0.3.2');
+  assert.equal(metadata.version, '0.3.3');
 });
-test('declares exactly the three supported DSH prereleases', () => {
+test('declares exactly the four supported DSH prereleases including 0.3.0-rc.2', () => {
   const range = metadata.engines.dsh;
-  assert.equal(range, '0.2.2-rc.1 || 0.2.2-rc.5 || 0.3.0-rc.1');
+  assert.equal(range, '0.2.2-rc.1 || 0.2.2-rc.5 || 0.3.0-rc.1 || 0.3.0-rc.2');
   const exactVersions = new Set(range.split('||').map((v) => v.trim()));
-  for (const v of ['0.2.2-rc.1', '0.2.2-rc.5', '0.3.0-rc.1'])
+  for (const v of ['0.2.2-rc.1', '0.2.2-rc.5', '0.3.0-rc.1', '0.3.0-rc.2'])
     assert.equal(exactVersions.has(v), true, v);
   for (const v of [
     '0.2.1',
@@ -943,7 +943,7 @@ test('declares exactly the three supported DSH prereleases', () => {
     '0.2.2',
     '0.2.3-alpha.1',
     '0.3.0-alpha.1',
-    '0.3.0-rc.2',
+    '0.3.0-rc.3',
     '0.3.0',
   ])
     assert.equal(exactVersions.has(v), false, v);
