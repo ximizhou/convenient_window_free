@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { allowed, checkUpstream, main, registryState, repo, validate, verifyArchive } from './dsh-release.mjs';
+import { allowed, checkUpstream, githubReader, main, registryState, repo, validate, verifyArchive } from './dsh-release.mjs';
 
 const name = 'dsh-convenient-window';
 const version = '0.3.1';
@@ -74,6 +74,27 @@ test('a local command, different actor, branch, workflow or token cannot publish
   await assert.rejects(main('publish',{}),/Only the designated/);
 });
 
+test('only GitHub API metadata reads use the temporary job identity, never downloads or npm', () => {
+  const env = { GITHUB_ACTIONS:'true', DSH_GITHUB_READ_TOKEN:'fixture', PATH:'/bin', HOME:'/home/test', ACTIONS_ID_TOKEN_REQUEST_TOKEN:'not-for-gh' };
+  const calls = [];
+  const read = githubReader(env, (cmd, args, options) => {
+    assert.equal(cmd, 'gh');
+    assert.deepEqual(args.slice(0,3), ['api', '--hostname', 'github.com']);
+    assert.deepEqual(options.env, { PATH:env.PATH, HOME:env.HOME, GH_TOKEN:'fixture' });
+    calls.push(args[3]);
+    return '{"ok":true}';
+  });
+  assert.ok(!('DSH_GITHUB_READ_TOKEN' in env));
+  assert.ok(!('GH_TOKEN' in env));
+  const paths = [`/repos/${repo}/releases/tags/dsh-v${version}`, `/repos/${repo}/git/ref/tags/dsh-v${version}`, '/repos/deepseek-ai/deepseek-harness/releases'];
+  for (const path of paths) assert.equal(read(path).ok, true);
+  assert.throws(() => read('https://registry.npmjs.org/'));
+  assert.deepEqual(calls, paths);
+  assert.throws(() => githubReader({ GITHUB_ACTIONS:'true' }), /read identity/);
+  const failed = githubReader({...env, DSH_GITHUB_READ_TOKEN:'fixture'}, () => { throw Error('metadata unavailable'); });
+  assert.throws(() => failed(paths[0]), /metadata unavailable/);
+});
+
 test('manual dispatch only, verify by default, publish is isolated', () => {
   const workflow = readFileSync(new URL('../.github/workflows/publish-dsh.yml',import.meta.url),'utf8');
   const [preflight,publish] = workflow.split(/\n  publish:\s*\r?\n/);
@@ -83,5 +104,10 @@ test('manual dispatch only, verify by default, publish is isolated', () => {
   assert.match(publish,/environment: production/);
   assert.match(publish,/id-token: write/);
   assert.match(publish,/inputs.mode == 'publish' && needs.verify.outputs.needs_publish == 'true'/);
+  for (const job of [preflight, publish]) {
+    assert.match(job, /contents: read/);
+    assert.match(job, /DSH_GITHUB_READ_TOKEN: \$\{\{ github\.token \}\}/);
+  }
+  assert.doesNotMatch(workflow, /contents: write/);
   assert.doesNotMatch(workflow,/\b(?:npm ci|npm pack|npm install|secrets\.)/);
 });

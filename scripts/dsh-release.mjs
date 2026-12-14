@@ -71,12 +71,28 @@ export function verifyArchive(pkg, manifest, commit, archive, version, digest) {
     assert.equal(pkg.scripts?.[hook], undefined, `Unexpected hook: ${hook}`);
 }
 
-export function githubPackage(version, digest, allowCandidate = false) {
+// Shared runner IPs can exhaust GitHub's anonymous API quota. Keep the job
+// identity out of asset downloads, archive inspection and the npm process.
+export function githubReader(env, run = execFileSync) {
+  const token = env.DSH_GITHUB_READ_TOKEN;
+  delete env.DSH_GITHUB_READ_TOKEN;
+  if (env.GITHUB_ACTIONS === 'true') assert.ok(token, 'Missing GitHub read identity');
+  return path => {
+    assert.ok(path.startsWith('/repos/'), 'Expected a GitHub repository API path');
+    if (!token) return download(`https://api.github.com${path}`, true);
+    return JSON.parse(run('gh', ['api', '--hostname', 'github.com', path], {
+      env: { PATH: env.PATH, HOME: env.HOME, GH_TOKEN: token },
+      maxBuffer: 32 * 1024 * 1024, timeout: 60000,
+    }));
+  };
+}
+
+export function githubPackage(version, digest, allowCandidate = false, read = githubReader(process.env)) {
   validate(version, digest);
   const tag = `dsh-v${version}`;
-  const api = `https://api.github.com/repos/${repo}`;
-  const release = download(`${api}/releases/tags/${tag}`, true);
-  const ref = download(`${api}/git/ref/tags/${tag}`, true);
+  const api = `/repos/${repo}`;
+  const release = read(`${api}/releases/tags/${tag}`);
+  const ref = read(`${api}/git/ref/tags/${tag}`);
   assert.equal(release.tag_name, tag);
   assert.equal(release.draft, false);
   if (!allowCandidate) assert.equal(release.prerelease, false);
@@ -155,12 +171,13 @@ export async function main(mode, env = process.env) {
   assert.ok(['candidate', 'verify', 'publish'].includes(mode));
   if (mode === 'publish') assert.ok(allowed(env), 'Only the designated OIDC workflow may publish');
   const { DSH_VERSION: version, DSH_SHA256: digest } = env;
-  const { archive, file, release, manifest } = githubPackage(version, digest, mode === 'candidate');
+  const read = githubReader(env);
+  const { archive, file, release, manifest } = githubPackage(version, digest, mode === 'candidate', read);
   const state = inspectRegistry(version, digest);
   // Recheck the accepted archive on both jobs. A newer host must not block readback of an existing version.
   if (state === 'publish') {
     const range = manifest.engines.dsh;
-    const github = checkUpstream(range, download('https://api.github.com/repos/deepseek-ai/deepseek-harness/releases', true));
+    const github = checkUpstream(range, read('/repos/deepseek-ai/deepseek-harness/releases'));
     const hosts = await checkReleaseHosts(range);
     console.error('Verified DSH hosts:', { github, ...hosts });
   }

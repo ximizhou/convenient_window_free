@@ -46,6 +46,8 @@ jobs:
           package-manager-cache: false
       - run: node --test scripts/dsh-release.test.mjs apps/dsh-plugin/scripts/ci-package.test.mjs
       - id: verify
+        env:
+          DSH_GITHUB_READ_TOKEN: ${{ github.token }}
         run: node scripts/dsh-release.mjs verify
 
   publish:
@@ -66,3 +68,5 @@ jobs:
           node-version: '24.14.0'
           package-manager-cache: false
       - run: node scripts/dsh-release.mjs publish
+        env:
+          DSH_GITHUB_READ_TOKEN: ${{ github.token }}
