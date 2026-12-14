@@ -1,0 +1,68 @@
+name: Verify or publish accepted DSH package
+run-name: DSH ${{ inputs.version }} (${{ inputs.mode }})
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Accepted plugin version, without dsh-v
+        required: true
+        type: string
+      sha256:
+        description: SHA-256 recorded during user acceptance
+        required: true
+        type: string
+      mode:
+        description: Verify only, or publish the exact stable GitHub archive to npm latest
+        required: true
+        default: verify
+        type: choice
+        options: [verify, publish]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dsh-npm-latest
+  cancel-in-progress: false
+
+env:
+  DSH_VERSION: ${{ inputs.version }}
+  DSH_SHA256: ${{ inputs.sha256 }}
+
+jobs:
+  verify:
+    if: github.repository == 'ximizhou/convenient_window_free' && github.ref == 'refs/heads/main' && github.actor == 'ximizhou' && github.triggering_actor == 'ximizhou'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    outputs:
+      needs_publish: ${{ steps.verify.outputs.needs_publish }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.14.0'
+          package-manager-cache: false
+      - run: node --test scripts/dsh-release.test.mjs
+      - id: verify
+        run: node scripts/dsh-release.mjs verify
+
+  publish:
+    needs: verify
+    if: inputs.mode == 'publish' && needs.verify.outputs.needs_publish == 'true'
+    environment: production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.14.0'
+          package-manager-cache: false
+      - run: node scripts/dsh-release.mjs publish

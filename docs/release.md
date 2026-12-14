@@ -15,6 +15,10 @@ DSH packages follow an independent [release process](#dsh-plugin-releases). The 
 
 ## DSH plugin releases
 
+Publish stable packages from [publish-dsh.yml](../.github/workflows/publish-dsh.yml) on `main` using the npm Trusted Publisher bound to this repository and the `production` environment. Dispatch `verify` with the accepted version (without `dsh-v`) and archive SHA-256. Confirm the build commit and supported hosts in the log, then dispatch `publish` with the same inputs. Only the publish job requests an OIDC identity. It submits the verified stable GitHub archive unchanged with `--provenance --ignore-scripts`.
+
+The provenance statement identifies the publishing workflow commit; the release manifest and tag identify the original build. Never repack or store an npm token. If publication is interrupted, verify the registry first. A repeat run checks an existing matching `latest` without publishing again.
+
 For every adapter update, run `npm run check:compat` in `apps/dsh-plugin` before testing and again before publishing. The Windows stable feed can be newer than npm's `latest`. Check upstream release candidates and test the actual package on the current Windows build. After publishing to `latest`, run `npm run check:market` and verify the discovery and installed views separately from activation. A stale catalog is a pending distribution check, not a reason to overwrite or republish the package. See the [maintainer checklist](../apps/dsh-plugin/README.md#维护者).
 
 [DSH plugin 0.3.2](release-notes/dsh-0.3.2.md) ships engine `0.6.14`. The [GitHub release](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.2) was promoted in place on December 14, 2026, keeping desktop `v0.6.14` as Latest. The tag points to `f021e029dc7f17350649fa083cbc42b8cf55c61e`. The 7,252,898-byte archive has SHA-256 `cf96f828ccab73be6eccfa67b90e3214dff88d1fbc8f03f890079e3b9f857649`. We verified installation, upgrade from 0.3.1, restart and removal in an isolated Windows x64 profile on DSH `0.3.0-rc.1`. At promotion, npm still served 0.3.1 and the community catalog listed 0.2.1.
