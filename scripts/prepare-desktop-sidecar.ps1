@@ -2,7 +2,8 @@ param(
   [string]$Toolchain,
   [string]$RustupHome = $env:RUSTUP_HOME,
   [string]$CargoHome = $env:CARGO_HOME,
-  [switch]$SkipBuild
+  [switch]$SkipBuild,
+  [switch]$UsePinnedHelper
 )
 
 $ErrorActionPreference = "Stop"
@@ -37,7 +38,7 @@ if (-not (Test-Path $env:CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER)) {
   throw "Bundled Rust linker is unavailable: $env:CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER"
 }
 
-if (-not $SkipBuild) {
+if (-not $SkipBuild -and -not $UsePinnedHelper) {
   Push-Location $helperDir
   try {
     # Cargo uses stderr for progress. Windows PowerShell must use the exit code
@@ -59,6 +60,25 @@ $releaseDir = Join-Path $helperDir "target\$target\release"
 $helperExe = Join-Path $releaseDir "magic-corners-helper.exe"
 $unwindDll = Join-Path $toolchainBin "libunwind.dll"
 $stdDlls = @(Get-ChildItem -Path $toolchainBin -Filter "std-*.dll" -File)
+if ($UsePinnedHelper) {
+  # Use the same staged release bytes as the adapter. A second link may differ.
+  $adapter = Join-Path $repoRoot 'apps\dsh-plugin'
+  $pin = Get-Content -LiteralPath (Join-Path $adapter 'runtime-assets.json') -Raw -Encoding utf8 | ConvertFrom-Json
+  $frozen = Join-Path $adapter 'payload'
+  $appVersion = (Get-Content -LiteralPath (Join-Path $repoRoot 'package.json') -Raw -Encoding utf8 | ConvertFrom-Json).version
+  if ($pin.version -cne $appVersion -or $pin.platform -cne 'win32-x64') { throw 'Wrong pinned helper version or platform' }
+  $helperExe = Join-Path $frozen 'magic-corners-helper.exe'
+  $unwindDll = Join-Path $frozen 'libunwind.dll'
+  $stdDlls = @(Get-ChildItem -LiteralPath $frozen -Filter 'std-*.dll' -File)
+  $expected = @('magic-corners-helper.exe', 'libunwind.dll', 'HELPER-LICENSE.txt') + @($stdDlls | ForEach-Object { $_.Name })
+  if (Compare-Object -CaseSensitive $expected @($pin.files.name)) { throw 'Unexpected pinned helper inventory' }
+  foreach ($entry in $pin.files) {
+    $file = Get-Item -LiteralPath (Join-Path $frozen $entry.name)
+    if ($file.Length -ne $entry.bytes -or (Get-Sha256 $file.FullName) -cne $entry.sha256) {
+      throw "Pinned helper mismatch: $($file.Name)"
+    }
+  }
+}
 if (-not (Test-Path $helperExe)) { throw "Built helper is missing: $helperExe" }
 if (-not (Test-Path $unwindDll)) { throw "GNU runtime is missing: $unwindDll" }
 if ($stdDlls.Count -eq 0) { throw "GNU runtime is incomplete: no std-*.dll in $toolchainBin" }
@@ -90,6 +110,12 @@ $manifestFiles = @($payloadFiles | ForEach-Object {
     sha256 = (Get-Sha256 $_.FullName)
   }
 })
+if ($UsePinnedHelper) {
+  foreach ($item in $manifestFiles) {
+    $record = $pin.files | Where-Object { $_.name -ceq $item.name }
+    if ($item.sha256 -cne $record.sha256) { throw "Staged helper mismatch: $($item.name)" }
+  }
+}
 $manifest = [ordered]@{
   schemaVersion = 1
   helperVersion = $policy.version

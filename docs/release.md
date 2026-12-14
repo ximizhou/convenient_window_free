@@ -45,6 +45,8 @@ Once listed, ordinary upgrades are picked up by the community's daily npm probe.
 
 Desktop packaging is not repeated for every host-integration change. When desktop synchronization is requested, build the current package and relevant lifecycle gates, then hand off the exact installer with its version, source commit, size and SHA-256. Local acceptance is not release evidence and does not consume a tag.
 
+For a coordinated desktop and adapter release, run `npm run stage:helper -- <downloaded-release-directory>` in `apps/dsh-plugin` first. Pass `-UsePinnedHelper` to `scripts/build-desktop.ps1` to verify and bundle those exact runtime bytes instead of linking another executable. `-SerialFrontend` runs the same frontend tests one worker at a time on memory-constrained machines.
+
 For a new local candidate, select a separate output directory to preserve existing artifacts. This placeholder must be replaced with the actual candidate name:
 
 ```powershell

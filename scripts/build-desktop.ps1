@@ -1,5 +1,7 @@
 param(
   [switch]$RequireTrustedSignature,
+  [switch]$UsePinnedHelper,
+  [switch]$SerialFrontend,
   [string]$ArtifactsDir
 )
 
@@ -112,13 +114,20 @@ $exitCode = Invoke-Native @("npm", "--prefix", $desktopDir, "ci")
 if ($exitCode -ne 0) { throw "desktop npm ci failed with exit code $exitCode" }
 $exitCode = Invoke-Native @("node", (Join-Path $PSScriptRoot "generate-third-party-notices.mjs"), $thirdPartyNotices)
 if ($exitCode -ne 0) { throw "third-party notice generation failed with exit code $exitCode" }
-$exitCode = Invoke-Native @((Join-Path $PSScriptRoot "prepare-desktop-sidecar.ps1"))
-if ($exitCode -ne 0) { throw "sidecar preparation failed with exit code $exitCode" }
+& (Join-Path $PSScriptRoot "prepare-desktop-sidecar.ps1") -UsePinnedHelper:$UsePinnedHelper
+if ($LASTEXITCODE -ne 0) { throw "sidecar preparation failed with exit code $LASTEXITCODE" }
 $env:PATH = $buildEnvironmentPath
 Remove-Item Env:RUSTC -ErrorAction SilentlyContinue
 Remove-Item Env:CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER -ErrorAction SilentlyContinue
 
-$exitCode = Invoke-Native @("npm", "--prefix", $desktopDir, "test")
+if ($SerialFrontend) {
+  Push-Location $desktopDir
+  try {
+    $exitCode = Invoke-Native @("node", "node_modules/vitest/vitest.mjs", "run", "--maxWorkers=1")
+  } finally { Pop-Location }
+} else {
+  $exitCode = Invoke-Native @("npm", "--prefix", $desktopDir, "test")
+}
 if ($exitCode -ne 0) { throw "desktop tests failed with exit code $exitCode" }
 $exitCode = Invoke-Native @("npm", "--prefix", $desktopDir, "run", "check")
 if ($exitCode -ne 0) { throw "desktop check failed with exit code $exitCode" }
