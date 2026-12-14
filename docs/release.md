@@ -1,8 +1,8 @@
 # Release Process
 
-[Desktop 0.6.13](release-notes/0.6.13.md) for Windows 11 x64 is the current stable release. On December 13, 2026 the original desktop and helper releases were promoted in place after acceptance. Their original files were verified by anonymous download and SHA-256. The desktop build and helper runtime are pinned to `94743e2b386ccefaa2140c48d5d79433976afc28`.
+[Desktop 0.6.14](release-notes/0.6.14.md) for Windows 11 x64 is the current stable release. On December 14, 2026 the original desktop and helper releases were promoted in place after acceptance. Anonymous downloads matched the accepted files by size and SHA-256. The desktop was built from `f021e029dc7f17350649fa083cbc42b8cf55c61e` with the helper from `fb02745a69098b90758c871eb6182a7844b42c23`.
 
-[Version 0.6.12](release-notes/0.6.12.md) is the rollback release. Its original helper and desktop assets were promoted on November 29, 2026.
+[Version 0.6.13](release-notes/0.6.13.md) is the previous stable release. Its desktop build and helper runtime are pinned to `94743e2b386ccefaa2140c48d5d79433976afc28`.
 
 Give each major feature its own heading in the versioned notes, with an entry point, defaults and a concrete use case. Check the rendered “What's new” section and both homepages. Correct copy in the notes and existing release body only; compare tag, Latest status, asset IDs, sizes and SHA-256 digests before and after. Never rebuild a release for documentation changes.
 
@@ -17,7 +17,9 @@ DSH packages follow an independent [release process](#dsh-plugin-releases). The 
 
 For every adapter update, run `npm run check:compat` in `apps/dsh-plugin` before testing and again before publishing. The Windows stable feed can be newer than npm's `latest`. Check upstream release candidates and test the actual package on the current Windows build. After publishing to `latest`, run `npm run check:market` and verify the discovery and installed views separately from activation. A stale catalog is a pending distribution check, not a reason to overwrite or republish the package. See the [maintainer checklist](../apps/dsh-plugin/README.md#维护者).
 
-[DSH plugin 0.3.1](release-notes/dsh-0.3.1.md) adds DSH `0.3.0-rc.1` support while retaining `0.2.2-rc.1` and `0.2.2-rc.5`. It ships the unchanged `0.6.13` helper. The [GitHub release](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.1) points to the accepted build `7bd15025568bd84bc5271267ad5901e7dc55e02f`. Its 7,248,399-byte archive matches [npm 0.3.1](https://www.npmjs.com/package/dsh-convenient-window/v/0.3.1) and has SHA-256 `dddfbbf347368a4966dce8440d5c134c32fe545f43ab7ecbde364c2eb44b4e79`. Desktop `v0.6.13` remains GitHub Latest.
+[DSH plugin 0.3.2](release-notes/dsh-0.3.2.md) ships engine `0.6.14`. The [GitHub release](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.2) was promoted in place on December 14, 2026, keeping desktop `v0.6.14` as Latest. The tag points to `f021e029dc7f17350649fa083cbc42b8cf55c61e`. The 7,252,898-byte archive has SHA-256 `cf96f828ccab73be6eccfa67b90e3214dff88d1fbc8f03f890079e3b9f857649`. We verified installation, upgrade from 0.3.1, restart and removal in an isolated Windows x64 profile on DSH `0.3.0-rc.1`. At promotion, npm still served 0.3.1 and the community catalog listed 0.2.1.
+
+[DSH plugin 0.3.1](release-notes/dsh-0.3.1.md) adds DSH `0.3.0-rc.1` support while retaining `0.2.2-rc.1` and `0.2.2-rc.5`. It ships the unchanged `0.6.13` helper. The [GitHub release](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.1) points to the accepted build `7bd15025568bd84bc5271267ad5901e7dc55e02f`. Its 7,248,399-byte archive matches [npm 0.3.1](https://www.npmjs.com/package/dsh-convenient-window/v/0.3.1) and has SHA-256 `dddfbbf347368a4966dce8440d5c134c32fe545f43ab7ecbde364c2eb44b4e79`.
 
 On December 13, 2026, npm `latest` moved to `0.3.1` and `beta` stayed on `0.2.0-beta.3`. Anonymous downloads from npm and GitHub matched the accepted package. Installation from the official npm registry in a fresh DSH `0.3.0-rc.1` desktop profile verified the sizes and SHA-256 hashes of all 27 files. Both community discovery indexes still listed `0.2.1` at 11:01 UTC. Use the [versioned installation instructions](../apps/dsh-plugin/README.md#安装).
 

@@ -1,6 +1,6 @@
-# 便捷窗口 DSH 插件 · 0.3.2 候选版
+# 便捷窗口 DSH 插件 · 0.3.2 正式版
 
-本候选版把 **0.6.14 窗口引擎**的改进带到 DeepSeek Harness 侧栏。
+本次更新把 **0.6.14 窗口引擎**的改进带到 DeepSeek Harness 侧栏。
 
 ## 本次更新
 
@@ -23,13 +23,13 @@
 
 ## 支持范围
 
-适用于 Windows x64。声明兼容 DeepSeek Harness `0.2.2-rc.1`、`0.2.2-rc.5`、`0.3.0-rc.1`；兼容声明不代表本候选版已在这些版本上完成实装验证。请一次只在一个宿主中启用窗口助手。
+适用于 Windows x64。声明兼容 DeepSeek Harness `0.2.2-rc.1`、`0.2.2-rc.5`、`0.3.0-rc.1`。本轮已在 `0.3.0-rc.1` 的隔离配置中验证全新安装、从插件 `0.3.1` 升级、重启加载与卸载。另两个宿主版本本轮未实装复测。请一次只在一个宿主中启用窗口助手。
 
 ---
 
-# Convenient Window for DSH · 0.3.2 candidate
+# Convenient Window for DSH · 0.3.2
 
-This candidate brings the **0.6.14 window engine** improvements to the DeepSeek Harness sidebar.
+This release brings the **0.6.14 window engine** improvements to the DeepSeek Harness sidebar.
 
 ## What's new
 
@@ -52,4 +52,4 @@ This candidate brings the **0.6.14 window engine** improvements to the DeepSeek 
 
 ## Compatibility
 
-For Windows x64. Declared DeepSeek Harness compatibility: `0.2.2-rc.1`, `0.2.2-rc.5`, and `0.3.0-rc.1`. This is not a claim that installation of this candidate has been verified on those versions. Enable the window helper in only one host at a time.
+For Windows x64. Declared DeepSeek Harness compatibility: `0.2.2-rc.1`, `0.2.2-rc.5`, and `0.3.0-rc.1`. We verified a clean install, an upgrade from plugin `0.3.1`, restart and removal in an isolated `0.3.0-rc.1` profile. The other two host versions were not retested for this release. Enable the window helper in only one host at a time.
