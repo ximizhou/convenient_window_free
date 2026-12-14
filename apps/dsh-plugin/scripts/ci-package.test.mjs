@@ -5,7 +5,12 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { setPackageVersion } from "./ci-package.mjs";
 import * as ciPackage from "./ci-package.mjs";
-import { checkHosts, marketRows } from "./check-compatibility.mjs";
+import {
+  checkHosts,
+  marketRows,
+  followUp,
+  recentRelease,
+} from "./check-compatibility.mjs";
 
 const name = "dsh-convenient-window";
 const range = "0.2.2-rc.5 || 0.3.0-rc.1";
@@ -49,7 +54,9 @@ test("the installed-card catalog and both indexes must advertise the right relea
   const current = { version, engines: { dsh: range } };
   const old = { version: "0.2.1", engines: { dsh: tags.latest } };
   const index = (...versions) => ({ plugins: [{ name, versions }] });
-  const catalog = (version) => ({ plugins: [{ npm: name, version }] });
+  const url =
+    "https://github.com/ximizhou/convenient_window_free/tree/main/apps/dsh-plugin";
+  const catalog = (version) => ({ plugins: [{ npm: name, version, url }] });
   const published = { name, ...current };
   const results = (list, a, b) =>
     marketRows(published, list, a, b).map((row) => row.ok);
@@ -66,6 +73,89 @@ test("the installed-card catalog and both indexes must advertise the right relea
     false,
     false,
   ]);
+  const rootOnly = catalog(version);
+  rootOnly.plugins[0].url =
+    "https://github.com/ximizhou/convenient_window_free";
+  assert.equal(results(rootOnly, index(current), index(current))[0], false);
+});
+
+test("market follow-up distinguishes upstream refresh from CDN propagation and UI testing", () => {
+  const published = "2026-12-13T10:58:17Z";
+  const run = {
+    created_at: "2026-12-14T02:34:55Z",
+    status: "completed",
+    conclusion: "success",
+  };
+  const pending = Array.from({ length: 5 }, () => ({
+    version: "0.2.1",
+    ok: false,
+  }));
+  assert.equal(
+    followUp(pending, published, {
+      ...run,
+      created_at: "2026-12-13T02:33:00Z",
+    }),
+    "await-next-build",
+  );
+  assert.equal(
+    followUp(pending, published, { ...run, status: "in_progress" }),
+    "await-build",
+  );
+  assert.equal(
+    followUp(pending, published, { ...run, conclusion: "failure" }),
+    "check-build",
+  );
+  assert.equal(followUp(pending, published, null), "check-build");
+  assert.equal(
+    followUp(pending, published, { ...run, status: undefined }),
+    "check-build",
+  );
+  assert.equal(followUp(pending, undefined, run), "check-build");
+  assert.equal(followUp(pending, published, run), "request-targeted-refresh");
+  pending[0].ok = true;
+  assert.equal(followUp(pending, published, run), "check-distribution");
+  assert.equal(
+    followUp(
+      pending.map(() => ({ version: "0.3.1", ok: true })),
+      published,
+      null,
+    ),
+    "verify-ui",
+  );
+});
+
+test("incomplete catalogs never count as synchronized or justify a targeted refresh", () => {
+  const published = "2026-12-13T10:58:17Z";
+  const run = {
+    created_at: "2026-12-14T02:34:55Z",
+    status: "completed",
+    conclusion: "success",
+  };
+  assert.equal(followUp([], published, run), "check-listing");
+  const rows = Array.from({ length: 5 }, () => ({
+    version: "0.2.1",
+    ok: false,
+  }));
+  rows[0].entry = "https://github.com/ximizhou/convenient_window_free";
+  assert.equal(followUp(rows, published, run), "check-listing");
+  rows[0].entry = null;
+  assert.equal(followUp(rows, published, run), "check-listing");
+});
+
+test("scheduled checks use the registry latest and include a recent dist-tag promotion", () => {
+  const version = "0.3.1";
+  const old = "2026-12-01T01:00:00Z";
+  const now = Date.parse("2026-12-14T10:00:00Z");
+  const metadata = {
+    "dist-tags": { latest: version },
+    time: { [version]: old, modified: old },
+  };
+  assert.equal(recentRelease(metadata, now), null);
+  metadata.time.modified = "2026-12-14T09:30:00Z";
+  assert.equal(recentRelease(metadata, now), version);
+  delete metadata.time[version];
+  assert.throws(() => recentRelease(metadata, now));
+  assert.throws(() => recentRelease({ "dist-tags": {} }, now));
 });
 
 test("an installed old engine declaration fails before native validation", async (t) => {

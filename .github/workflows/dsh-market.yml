@@ -1,0 +1,40 @@
+name: DSH market verification
+on:
+  schedule:
+    # Leave time for the community catalog's 02:23 UTC full build.
+    - cron: '47 9 * * *'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Expected plugin version on npm latest
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  market:
+    if: github.repository == 'ximizhou/convenient_window_free'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: apps/dsh-plugin
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.14.0
+      - name: Compare npm, community indexes and packaged catalogs
+        working-directory: apps/dsh-plugin
+        env:
+          VERSION: ${{ github.event_name == 'schedule' && '--recent' || inputs.version }}
+        run: |
+          status=0
+          node scripts/check-compatibility.mjs --market "$VERSION" || status=$?
+          if [ "$status" = 2 ]; then
+            echo '::warning::Waiting for the upstream catalog build. Check again after it finishes; do not republish.'
+          else
+            exit "$status"
+          fi

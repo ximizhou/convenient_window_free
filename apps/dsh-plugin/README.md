@@ -168,7 +168,12 @@ npm.cmd publish "$pkg" --access public --tag beta --registry=https://registry.np
 
 发布者按 npm 提示完成登录和双重验证。发布后查询所选标签的实际指向，匿名下载 npm 和 GitHub 两边的包，核对大小及 SHA-256，再在全新的 DSH `desktop` 配置按发布页命令试装。`npm publish --dry-run` 只预览，不代表已经发布。见 [npm 发布说明](https://docs.npmjs.com/cli/v11/commands/npm-publish/)。
 
-正式版进入 npm `latest` 后运行 `npm run check:market`，比对该版本、兼容声明、市场目录和两个发现索引。新版开发期间复核上个正式版可用 `npm run check:market -- 0.3.1`（指定版本仍须是线上 `latest`）。索引滞后时标记「市场待同步」，保留固定版本安装指引，刷新后复查；不要重复发布。即便脚本通过，也要在隔离环境核对发现页、已安装卡片的兼容标签及实际加载状态。
+**已收录包升级**：社区[定时构建](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/.github/workflows/build-site.yml)按北京时间每天 10:23 排队，实际开始和完成时间可能延后。[采集脚本](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/scripts/probe-npm.mjs)读取 npm `latest` 对应版本和 `engines.dsh`。发布普通版本无需重复申请收录，也不能靠改 GitHub Release 正文刷新兼容标签。
+
+1. 确认 `latest` 后立刻运行 `npm run check:market -- <正式插件版本>`，例如 `npm run check:market -- 0.3.1`。版本必须匹配线上 `latest`。核对网站 `plugins.json` 和 `index.json`、jsDelivr 的 `index.json`，以及校验 SHA-512 后从 npm `dsh-plugin-catalog` 原包读取的这两份文件（需 `tar`）。
+2. 未齐时标记「市场待同步」，保留固定版本安装方法，不重复发包。[只读复查工作流](../../.github/workflows/dsh-market.yml)计划于北京时间每天 17:47 检查 npm 元数据，最近 7 天有变更才复查目录；也可手动传入正式插件版本，不受 7 天限制。看报告的 `next`：`await-next-build` / `await-build` 等待采集；`check-build` 核实任务；`check-listing` 查登记条目；`check-distribution` 核对各渠道缓存和分发进度。
+3. `request-targeted-refresh` 表示发布时间之后启动的定时任务已成功，但五处仍不匹配。先确认 `latest` 在该轮采集前已生效，稍后重查排除缓存；仍然异常再用报告的 `maintainerRequest` 请求维护者按完整子目录 URL 定向刷新。脚本不会发送请求。
+4. `verify-ui` 仅表示数据一致。另用隔离环境验证发现页、已安装卡片的兼容标签、一键安装和重启后的侧栏加载。
 
 要进入社区 `dshmarket` 搜索列表，先确认下方条目的 `main/apps/dsh-plugin` 链接可访问，给公开仓库添加 `dsh-plugin` topic，再向 `awesome-dsh-plugin` 提交子目录条目。填写带具体标签的 GitHub Release 附件地址，审核合并后在市场搜索并试装。[市场投稿说明](https://github.com/dsh-market/dsh-market/blob/main/README.zh.md) · [子目录与条目格式](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md)。
 
@@ -189,6 +194,6 @@ tarball: https://github.com/ximizhou/convenient_window_free/releases/download/ds
 
 另一个 [2BingLing/dsh-market](https://github.com/2BingLing/dsh-market/blob/master/CONTRIBUTING.md) 支持 topic 扫描及插件申请 Issue。填写源码子目录、插件类型 `cordis-plugin`、已验收宿主版本、固定安装包和带版本的安装命令；收录后检查它生成的命令是否错误地指向仓库根目录或无版本 npm 包。
 
-上面的目录条目示例固定到已发布的 0.3.1 附件，不代表市场已同步。后续发版须更新条目并复核市场实际安装目标；审核通过、索引更新、搜索可见和安装成功分别确认。npm 页面中的 README 来自发布包，仓库文档更新不会回写已发布 npm 包；只改介绍时不重打同版本包。[0.2.1 版本说明](../../docs/release-notes/dsh-0.2.1.md)保留作历史记录。
+上面的目录条目示例固定到已发布的 0.3.1 附件，不代表市场已同步。登记地址、简介或固定备用附件有变化时，按目录规范单独更新条目；核对最终安装目标，不以收录代替安装验证。npm 页面中的 README 来自发布包，仓库文档更新不会回写已发布 npm 包；只改介绍时不重打同版本包。[0.2.1 版本说明](../../docs/release-notes/dsh-0.2.1.md)保留作历史记录。
 
 市场截图通过本目录的 `screenshots.json` 声明，按顺序展示 DSH 页签、触发角和鼠标手势。复用仓库已有浅色图的 GitHub HTTPS 地址，不复制图片，不用越出插件目录的相对路径。声明合入默认分支后等待目录采集；简介改动则更新上面的社区 YAML 条目并提交 PR。展示资料更新无需发布新的插件包。
