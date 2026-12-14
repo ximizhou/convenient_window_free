@@ -77,6 +77,7 @@ export async function call(
     const res = await fetch('./control', {
       method: data ? 'POST' : 'GET',
       credentials: 'same-origin',
+      keepalive: data?.type === 'shortcut.hotkeys.sync' && data.data?.recording === false,
       cache: 'no-store',
       headers: data
         ? { 'content-type': 'application/json', 'x-convenient-window': 'panel' }
@@ -221,6 +222,8 @@ export class WebSocket extends EventTarget {
   static CLOSING = 2;
   static CLOSED = 3;
   readyState = 0;
+  recorder = crypto.randomUUID();
+  recording = false;
   abort = new AbortController();
   queue = Promise.resolve();
   constructor(url, protocols) {
@@ -242,7 +245,7 @@ export class WebSocket extends EventTarget {
     try {
       while (this.readyState !== 3) {
         const v = await call(
-          { action: 'observe', cursor, epoch: this.epoch, wait: true },
+          { action: 'observe', cursor, epoch: this.epoch, wait: true, recorder: this.recording ? this.recorder : undefined },
           this.abort.signal,
           OBSERVE_TIMEOUT_MS,
         );
@@ -290,7 +293,15 @@ export class WebSocket extends EventTarget {
     const task = this.queue.then(async () => {
       if (this.readyState !== 1) return;
       await queues.save;
+      if (type === 'config.update' || type === 'shortcut.hotkeys.sync') await queues.view;
+      if (this.readyState !== 1) return;
       const d = type === 'config.update' ? { revision: data.revision } : data;
+      if (type === 'shortcut.hotkeys.sync') {
+        // The host derives all registrations from the committed layout list.
+        this.recording = data.recording === true;
+        d.recorder = this.recorder;
+        d.recording = this.recording;
+      }
       const res = await call(
         {
           action: 'engine',
@@ -321,6 +332,11 @@ export class WebSocket extends EventTarget {
   }
   close() {
     if (this.readyState === 3) return;
+    if (this.recording && this.epoch) {
+      this.recording = false;
+      void call({ action: 'engine', epoch: this.epoch, type: 'shortcut.hotkeys.sync', id: crypto.randomUUID(),
+        data: { recorder: this.recorder, recording: false }, rev: state.rev }).catch(() => {});
+    }
     this.readyState = 3;
     this.abort.abort();
     sockets.delete(this);

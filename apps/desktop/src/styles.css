@@ -1182,10 +1182,16 @@ body, .topbar, .drawer, .drawer-head, .mode-nav, .power-facts, .power-orb,
 /* 0.6.10：保留现有视觉语言，压缩重复标题并明确辅助操作层级。 */
 .drawer-head-actions { display: flex; flex: none; align-items: center; gap: 10px; }
 .drawer-head-actions .feature-header-toggle { flex: none; margin: 0; }
-.drawer-head .save-feedback { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: var(--fs-xs); font-weight: 400; white-space: nowrap; }
-.save-feedback::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--green); }
+.drawer-head .save-feedback { display: flex; align-items: center; gap: 5px; min-height: 17px; margin-top: 2px; color: var(--muted); font-size: var(--fs-xs); font-weight: 400; line-height: 1.35; }
+.save-feedback::before { content: ""; flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--muted); }
+.save-feedback.applied::before { background: var(--green); }
 .save-feedback.error { color: var(--danger); }
-.save-feedback.error::before { background: var(--danger); }
+.save-feedback.error::before { background: currentColor; }
+.save-feedback button { color: var(--accent-soft); background: none; border: 0; padding: 1px 5px; font: inherit; text-decoration: underline; text-underline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .save-feedback.applied { animation: save-complete 1.5s ease-out; }
+  @keyframes save-complete { 0%, 82% { opacity: 1; } 100% { opacity: 0; } }
+}
 .feature-intro { margin-bottom: 14px; padding-bottom: 14px; }
 .feature-copy-stack h2 { margin-top: 0; }
 .gesture-intro { margin-bottom: 14px; }
@@ -1204,7 +1210,6 @@ body, .topbar, .drawer, .drawer-head, .mode-nav, .power-facts, .power-orb,
 .advanced-settings-body > .window-tuning { margin-top: 0; border: 0; background: transparent; box-shadow: none; }
 .advanced-settings-body > .gesture-global-settings { margin-top: 0; }
 .global-advanced .advanced-settings-body, .gesture-advanced > .advanced-settings-body { padding-top: 12px; }
-@media (max-width: 700px) { .save-feedback { display: none; } }
 @media (prefers-reduced-motion: reduce) { .confirm-dialog::backdrop { backdrop-filter: none; } }
 
 /* Startup applications need room for names and the per-item state. */

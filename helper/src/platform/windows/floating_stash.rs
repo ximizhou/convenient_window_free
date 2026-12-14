@@ -63,7 +63,7 @@ pub(crate) struct Controller {
     windows: HashMap<WindowHandle, Entry>,
     monitors: Vec<Monitor>,
     icon_size: Option<i32>,
-    icon_opacity: Option<(u8, u8)>,
+    icon_config: Option<super::floating_icon::IconConfig>,
     center_only: Option<bool>,
 }
 
@@ -167,6 +167,7 @@ impl Controller {
         if self.ui.is_none() {
             self.ui = Some(IconUi::start()?);
         }
+        self.configure_icons(config);
         let ui = self.ui.as_ref().expect("started floating icon UI");
         let key = claim(target)?;
         let snapshot = original_placement(target);
@@ -309,6 +310,16 @@ impl Controller {
         })
     }
 
+    fn configure_icons(&mut self, config: &FloatingStashConfig) {
+        let config = super::floating_icon::IconConfig::from(config);
+        if self.icon_config != Some(config) {
+            if let Some(ui) = &self.ui {
+                ui.configure(config);
+                self.icon_config = Some(config);
+            }
+        }
+    }
+
     pub fn tick(
         &mut self,
         input: InputState,
@@ -321,6 +332,7 @@ impl Controller {
         if self.windows.is_empty() {
             return Vec::new();
         }
+        self.configure_icons(config);
         let Some(ui) = self.ui.as_ref() else {
             return Vec::new();
         };
@@ -330,11 +342,6 @@ impl Controller {
             ui.relayout(config.icon_size);
             self.icon_size = Some(config.icon_size);
             self.monitors = monitors.to_vec();
-        }
-        let opacity = (config.icon_opacity, config.docked_opacity);
-        if self.icon_opacity != Some(opacity) {
-            ui.set_opacity(opacity.0, opacity.1);
-            self.icon_opacity = Some(opacity);
         }
         if self.center_only != Some(config.center_only) {
             for entry in self.windows.values_mut() {

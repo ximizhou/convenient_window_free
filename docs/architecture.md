@@ -2,6 +2,10 @@
 
 ## Floating windows and settings sync
 
+`floatingStash.autoAvoid` defaults to true. Only the icon being placed moves when the intersection reaches 70% of the smaller icon's area. Docked icons fade to the configured resting opacity and reveal on hover. Window labels and same-application ordinals are runtime state, not synchronized preferences.
+
+The UI distinguishes successful storage from a matching engine acknowledgement. A destructive configuration replacement requires a confirmed diff and a committed local backup; each host keeps the most recent three. A short undo interval defers automatic sync for reversible edits. Restoring a local backup disables automatic sync until explicitly enabled again.
+
 The helper owns the stashed window, its icon and the restore operation. Clicking the icon opens the window. Hover previews are opt-in (300 ms to open, no delay to close). An inherited foreground state does not count as interaction. A press in the preview keeps the window open while active. Moving the window updates its icon position. The shared settings UI controls the hover delays, hit area and three opacity values.
 
 WebDAV runs in a short-lived helper process using the host's local profile, independently of the resident window engine. The host persists settings before applying changes. Only portable preferences are synchronized. A first sync requires an explicit direction. Automatic sync is off by default and requires verified conditional writes; conflicting changes pause it. Windows protects saved login secrets with DPAPI. Use a separate connection per profile and resolve conflicting remote revisions before uploading again.

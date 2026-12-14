@@ -1,6 +1,6 @@
-import { describe,it,expect,vi } from 'vitest';
+import { afterEach,describe,it,expect,vi } from 'vitest';
 import { defaultSettings,normalizeSettings } from './settings-store';
-import { project,mergePortable,validatePortable,canonical,ConfigSync,SYNC_PROTOCOL,syncError,type SavedConfig,type SyncHost,type SyncResponse } from '../../../shared/config-sync';
+import { project,mergePortable,normalizeSyncSettings,validatePortable,canonical,ConfigSync,SYNC_PROTOCOL,syncError,type SavedConfig,type SyncHost,type SyncResponse } from '../../../shared/config-sync';
 const local=():SavedConfig=>({settings:normalizeSettings(structuredClone(defaultSettings)),preferences:{'convenient-window-theme':'dark','convenient-window-language':'zh-CN'},revision:'1'});
 const ok=(extra:Partial<SyncResponse>={}):SyncResponse=>({ok:true,version:1,capability:SYNC_PROTOCOL,...extra});
 describe('portable configuration contract',()=>{
@@ -47,4 +47,117 @@ describe('sync controller commit boundary',()=>{
   it('does not automatically upload while the option is off',async()=>{vi.useFakeTimers();try{const f=fixture();f.client.saved();await vi.advanceTimersByTimeAsync(600000);expect(f.calls).toHaveLength(0);}finally{vi.useRealTimers();}});
   it('surfaces conflicts without retrying or committing',async()=>{const f=fixture();vi.mocked(f.host.request).mockResolvedValue({...ok(),ok:false,error:{code:'preconditionFailed'}});await expect(f.client.synchronize('sync')).rejects.toThrow('preconditionFailed');expect(f.host.request).toHaveBeenCalledTimes(1);expect(f.host.commit).not.toHaveBeenCalled();});
   it('rejects old or malformed helper responses',async()=>{const f=fixture();vi.mocked(f.host.request).mockResolvedValue({...ok(),capability:'old'});await expect(f.client.synchronize('upload')).rejects.toThrow('invalidResponse');});
+});
+
+const automaticConnection = {provider:'custom',url:'https://example.org/',username:'u',directory:'d',name:'n',automatic:true} as const;
+const exchanges = (requests: Record<string,unknown>[]) => requests.filter(r => r.action==='exchange');
+function deferred<T>() {
+  let resolve!: (v:T)=>void;
+  const promise=new Promise<T>(done=>{resolve=done;});
+  return {promise,resolve};
+}
+
+describe('autoAvoid wire compatibility',()=>{
+  it('omits the default without changing either kind of old payload',()=>{
+    const saved=local();
+    expect(project(saved).settings).not.toHaveProperty('floatingStash');
+    saved.settings.floatingStash.hoverDelayMs=456;
+    const legacy=project(saved);
+    expect(legacy.settings.floatingStash).not.toHaveProperty('autoAvoid');
+    expect(mergePortable(legacy,local()).settings.floatingStash.autoAvoid).toBe(true);
+    expect(project({...saved,...mergePortable(legacy,local())})).toEqual(legacy);
+  });
+  it('roundtrips false and rejects invalid noncanonical encodings',()=>{
+    const saved=local();
+    const settings=normalizeSyncSettings({...saved.settings,floatingStash:{...saved.settings.floatingStash,autoAvoid:false}});
+    const payload=project({...saved,settings});
+    expect(payload.settings.floatingStash).toMatchObject({autoAvoid:false});
+    expect(mergePortable(payload,local()).settings.floatingStash.autoAvoid).toBe(false);
+    (payload.settings.floatingStash as Record<string,unknown>).autoAvoid='false';
+    expect(()=>validatePortable(payload)).toThrow('invalidSnapshot');
+  });
+});
+
+describe('automatic sync holds and restore',()=>{
+  afterEach(()=>vi.useRealTimers());
+  it('cancels a pending timer, nests holds, and sends the newest durable settings only once',async()=>{
+    vi.useFakeTimers();
+    const f=fixture();
+    f.client.status.connection=automaticConnection;
+    f.client.saved();
+    await vi.advanceTimersByTimeAsync(1700);
+    const first=f.client.hold(), second=f.client.hold();
+    f.current().settings.hoverDelayMs=800;
+    f.client.saved();
+    await f.client.opened();
+    first();first();
+    await vi.advanceTimersByTimeAsync(8000);
+    expect(exchanges(f.calls)).toHaveLength(0);
+    f.current().settings.hoverDelayMs=700; // e.g. undo one edit, preserving the other
+    f.current().settings.edgeSize=9;
+    f.client.saved();
+    second();second();
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(exchanges(f.calls)).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(exchanges(f.calls)).toHaveLength(1);
+    expect(exchanges(f.calls)[0].payload).toMatchObject({settings:{hoverDelayMs:700,edgeSize:9}});
+  });
+  it('rechecks a hold after a queued automatic snapshot read, even if released before that read returns',async()=>{
+    vi.useFakeTimers();
+    const f=fixture(), started=deferred<void>(), snapshot=deferred<SavedConfig>();
+    f.client.status.connection=automaticConnection;
+    vi.spyOn(f.host,'read').mockImplementationOnce(()=>{started.resolve();return snapshot.promise;});
+    const opening=f.client.opened();
+    await started.promise;
+    const release=f.client.hold();
+    f.current().settings.hoverDelayMs=700;
+    f.client.saved();release();
+    snapshot.resolve(local());
+    await opening;
+    expect(exchanges(f.calls)).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(exchanges(f.calls)[0].payload).toMatchObject({settings:{hoverDelayMs:700}});
+  });
+  it('does not apply an automatic download which arrives during a hold',async()=>{
+    vi.useFakeTimers();
+    const f=fixture(), sent=deferred<void>(), response=deferred<SyncResponse>();
+    f.client.status.connection=automaticConnection;
+    vi.mocked(f.host.request).mockImplementationOnce(async()=>ok()).mockImplementationOnce(()=>{sent.resolve();return response.promise;});
+    const opening=f.client.opened();
+    await sent.promise;
+    const release=f.client.hold();
+    response.resolve(ok({state:'download',payload:project(local()),token:'p'}));
+    await opening;
+    expect(f.host.commit).not.toHaveBeenCalled();
+    expect(f.host.request).toHaveBeenCalledTimes(2);
+    release();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(exchanges(f.calls)).toHaveLength(1);
+  });
+  it('leaves explicit transfers alone while held and never arms a disabled connection',async()=>{
+    vi.useFakeTimers();
+    const f=fixture();
+    f.client.status.connection={...automaticConnection,automatic:false};
+    const release=f.client.hold();
+    f.client.saved();await f.client.opened();await f.client.synchronize('upload');
+    release();
+    await vi.advanceTimersByTimeAsync(8000);
+    expect(exchanges(f.calls).map(r=>r.direction)).toEqual(['upload']);
+  });
+  it('does not touch the backup if a durable pause cannot be saved',async()=>{
+    const f=fixture(), restore=vi.spyOn(f.host,'restore');
+    vi.mocked(f.host.request).mockImplementation(async r=>r.action==='status'?ok({connection:automaticConnection}):ok({ok:false,error:{code:'storageFailed'}}));
+    await expect(f.client.restore()).rejects.toThrow('storageFailed');
+    expect(restore).not.toHaveBeenCalled();
+  });
+  it('notifies the App after restoring, while the connection is already paused',async()=>{
+    const f=fixture();
+    const order:string[]=[];
+    vi.spyOn(f.host,'restore').mockImplementation(async()=>{order.push('restore');return local();});
+    vi.mocked(f.host.request).mockImplementation(async r=>{order.push(String(r.action));return ok({connection:r.action==='save'?{...automaticConnection,automatic:false}:automaticConnection});});
+    const client=new ConfigSync(f.host, saved=>{order.push('applied');expect(saved.preferences['convenient-window-theme']).toBe('dark');expect(client.status.connection?.automatic).toBe(false);});
+    await client.restore();
+    expect(order).toEqual(['status','save','restore','applied']);
+  });
 });

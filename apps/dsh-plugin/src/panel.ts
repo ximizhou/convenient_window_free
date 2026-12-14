@@ -18,38 +18,28 @@ import {
   INTERACTION_TIMEOUT_MS,
   configSyncHost,
 } from './globals.js';
+import type { ConfigBackupStore } from '../../../shared/config-safety';
+
+const configSafetyBackupStore: ConfigBackupStore = {
+  list: () => call({ action: 'config-backup-list' }),
+  async push(backup) {
+    const result = await call({ action: 'config-backup-push', backup }, undefined, INTERACTION_TIMEOUT_MS);
+    if (result?.ok !== true) throw Error('backupFailed');
+  },
+};
 async function importFile() {
-  return new Promise<unknown | null>((ok, no) => {
+  return new Promise<File | null>((ok) => {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = '.json,application/json';
     input.style.display = 'none';
     document.body.appendChild(input);
-    const done = (v: unknown | null) => {
+    const done = (v: File | null) => {
       input.remove();
       ok(v);
     };
     input.oncancel = () => done(null);
-    input.onchange = async () => {
-      try {
-        const file = input.files?.[0];
-        if (!file) return done(null);
-        if (file.size > 900 * 1024)
-          throw Error(text('文件超过 900 KB', 'File exceeds 900 KB'));
-        const parsed = JSON.parse(await file.text());
-        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
-          throw Error(
-            text(
-              '文件不是有效的便捷窗口设置',
-              'Not a valid Convenient Window settings file',
-            ),
-          );
-        done(parsed);
-      } catch (e) {
-        input.remove();
-        no(e);
-      }
-    };
+    input.onchange = () => done(input.files?.[0] ?? null);
     input.click();
   });
 }
@@ -109,6 +99,7 @@ async function boot() {
   const host: HostBridge = {
     kind: 'desktop',
     configSyncHost,
+    configSafetyBackupStore,
     async setLanguage(lang) {
       document.title = lang === 'zh-CN' ? '便捷窗口' : 'Convenient Window';
       await native('language', lang);

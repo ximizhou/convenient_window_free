@@ -1,13 +1,88 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from "vitest";
-import { loadWindowLayouts, saveWindowLayouts, type WindowLayoutSnapshot } from "./window-layout-store";
+import { assignLayoutShortcut, deleteWindowLayout, loadWindowLayouts, onWindowLayoutsChanged, saveWindowLayouts, type WindowLayoutSnapshot } from "./window-layout-store";
+
+function layout(id: string, shortcut?: string): WindowLayoutSnapshot {
+  return { id, name: id, capturedAt: 123, shortcut, windows: [] };
+}
+
+describe("layout transactions", () => {
+  beforeEach(() => localStorage.clear());
+
+  it("requires explicit consent for all current owners, including canonical aliases", () => {
+    saveWindowLayouts([layout("a", "Alt+Control+1"), layout("b", "Ctrl+Alt+1"), layout("c")]);
+    const before = loadWindowLayouts();
+    expect(assignLayoutShortcut("c", "Ctrl+Alt+1", undefined)).toEqual({ kind: "stale" });
+    expect(assignLayoutShortcut("c", "Ctrl+Alt+1", undefined, ["a"])).toEqual({ kind: "stale" });
+    expect(loadWindowLayouts()).toEqual(before);
+    const result = assignLayoutShortcut("c", "Ctrl+Alt+1", undefined, ["a", "b"]);
+    expect(loadWindowLayouts().map((item) => item.shortcut)).toEqual([undefined, undefined, "Ctrl+Alt+1"]);
+    expect(result.kind === "saved" && result.undo?.undo()).toBe(true);
+    expect(loadWindowLayouts()).toEqual(before);
+  });
+
+  it("reverts only the replaced shortcuts and refreshes a new subscriber", () => {
+    saveWindowLayouts([layout("a", "Ctrl+1"), layout("b", "Ctrl+2"), layout("c")]);
+    const result = assignLayoutShortcut("b", "Ctrl+1", "Ctrl+2", ["a"]);
+    saveWindowLayouts(loadWindowLayouts().map((item) => ({ ...item, name: `${item.id}!` })).concat(layout("d", "Ctrl+3")));
+    let mounted: WindowLayoutSnapshot[] = [];
+    const unsubscribe = onWindowLayoutsChanged(() => { mounted = loadWindowLayouts(); });
+    try {
+      expect(result.kind === "saved" && result.undo?.undo()).toBe(true);
+      expect(mounted.map(({ name, shortcut }) => [name, shortcut])).toEqual([
+        ["a!", "Ctrl+1"], ["b!", "Ctrl+2"], ["c!", undefined], ["d", "Ctrl+3"]
+      ]);
+      expect(result.kind === "saved" && result.undo?.undo()).toBe(false);
+    } finally { unsubscribe(); }
+  });
+
+  it.each(["affected layout changed", "new owner", "affected layout removed", "shortcut changed and changed back"])("refuses shortcut undo: %s", (change) => {
+    saveWindowLayouts([layout("a", "Ctrl+1"), layout("b", "Ctrl+2"), layout("c")]);
+    const result = assignLayoutShortcut("b", "Ctrl+1", "Ctrl+2", ["a"]);
+    if (change === "shortcut changed and changed back") {
+      assignLayoutShortcut("b", "", "Ctrl+1");
+      assignLayoutShortcut("b", "Ctrl+1", undefined);
+    }
+    const current = loadWindowLayouts().flatMap((item) => {
+      if (change === "affected layout changed" && item.id === "a") return [{ ...item, shortcut: "Ctrl+3" }];
+      if (change === "new owner" && item.id === "c") return [{ ...item, shortcut: "Ctrl+2" }];
+      if (change === "affected layout removed" && item.id === "a") return [];
+      return [item];
+    });
+    saveWindowLayouts(current);
+    expect(result.kind === "saved" && result.undo?.undo()).toBe(false);
+    expect(loadWindowLayouts()).toEqual(current);
+  });
+
+  it("undoes a deletion at its old position without rolling back other entries", () => {
+    saveWindowLayouts([layout("a"), layout("b", "Ctrl+2"), layout("c")]);
+    const removal = deleteWindowLayout("b");
+    saveWindowLayouts([layout("new"), ...loadWindowLayouts().map((item) => ({ ...item, name: `${item.id}!` }))]);
+    expect(removal?.undo()).toBe(true);
+    expect(loadWindowLayouts().map(({ name, shortcut }) => [name, shortcut])).toEqual([
+      ["new", undefined], ["a!", undefined], ["b", "Ctrl+2"], ["c!", undefined]
+    ]);
+  });
+
+  it.each(["slot full", "id reused", "shortcut reused", "expired"])("refuses deletion undo: %s", (change) => {
+    saveWindowLayouts([layout("a", "Ctrl+1")]);
+    const removal = deleteWindowLayout("a");
+    if (change === "slot full") saveWindowLayouts(Array.from({ length: 24 }, (_, index) => layout(String(index))));
+    if (change === "id reused") saveWindowLayouts([layout("a")]);
+    if (change === "shortcut reused") saveWindowLayouts([layout("b", "Ctrl+1")]);
+    if (change === "expired") removal?.expire();
+    const expected = loadWindowLayouts();
+    expect(removal?.undo()).toBe(false);
+    expect(loadWindowLayouts()).toEqual(expected);
+  });
+});
 
 describe("window layout store", () => {
   beforeEach(() => localStorage.clear());
 
   it("round-trips snapshots and removes malformed window entries", () => {
     const snapshot: WindowLayoutSnapshot = {
-      id: "layout-1", name: "Work", capturedAt: 123,
+      id: "layout-1", name: "工作台", capturedAt: 123,
       windows: [{ title: "Editor", processName: "code.exe", className: "Chrome_WidgetWin_1", occurrence: 1, rect: { left: 0, top: 0, right: 800, bottom: 600 }, minimized: false, maximized: false, topmost: true }]
     };
     saveWindowLayouts([snapshot, { ...snapshot, id: "bad", windows: [{ title: "bad", processName: "", className: "", rect: null as never, minimized: false, maximized: false, topmost: false }] }]);

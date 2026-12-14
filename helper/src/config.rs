@@ -745,6 +745,10 @@ impl Default for OcrConfig {
 #[serde(default, rename_all = "camelCase")]
 pub struct FloatingStashConfig {
     pub enabled: bool,
+    pub auto_avoid: bool,
+    /// Runtime menu language supplied by the host, never persisted by the helper.
+    #[serde(skip_serializing)]
+    pub english: Option<bool>,
     pub hover_to_open: bool,
     pub center_only: bool,
     pub icon_opacity: u8,
@@ -759,6 +763,8 @@ impl Default for FloatingStashConfig {
     fn default() -> Self {
         Self {
             enabled: true,
+            auto_avoid: true,
+            english: None,
             hover_to_open: false,
             center_only: true,
             icon_opacity: 100,
@@ -769,6 +775,27 @@ impl Default for FloatingStashConfig {
             icon_size: 44,
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn floating_stash_accepts_legacy_config_and_only_persists_auto_avoid() {
+    for value in [
+        serde_json::json!({}),
+        serde_json::json!({"floatingStash": {"iconOpacity": 80}}),
+    ] {
+        let config: AppConfig = serde_json::from_value(value).unwrap();
+        assert!(config.floating_stash.auto_avoid);
+        assert_eq!(config.floating_stash.english, None);
+    }
+    let config: AppConfig = serde_json::from_value(serde_json::json!({
+        "floatingStash": {"autoAvoid": false, "english": true}
+    }))
+    .unwrap();
+    assert_eq!(config.floating_stash.english, Some(true));
+    let saved = serde_json::to_value(config).unwrap();
+    assert_eq!(saved["floatingStash"]["autoAvoid"], false);
+    assert!(saved["floatingStash"].get("english").is_none());
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]

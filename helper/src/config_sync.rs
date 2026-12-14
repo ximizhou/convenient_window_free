@@ -312,6 +312,9 @@ fn validate_payload(v: &Value) -> Result<()> {
             .keys()
             .any(|key| key != "floatingStash" && !keys.contains(&key.as_str()))
         || settings["edgeHide"].get("monitorProfiles").is_some()
+        || settings
+            .get("floatingStash")
+            .is_some_and(|stash| !stash.is_object() || stash.get("english").is_some())
     {
         return Err("invalidSnapshot");
     }
@@ -853,6 +856,47 @@ fn crypt(bytes: &[u8], protecting: bool) -> Result<Vec<u8>> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn floating_stash_sync_preserves_auto_avoid_and_rejects_runtime_language() {
+        let config = serde_json::to_value(crate::config::AppConfig::default()).unwrap();
+        let mut settings = json!({ "schemaVersion": 9, "hotzonesEnabled": true });
+        for key in [
+            "taskbarAppearance",
+            "showHotzoneHint",
+            "edgeSize",
+            "hoverDelayMs",
+            "pollIntervalMs",
+            "actionCooldownMs",
+            "pausedApps",
+            "hotzones",
+            "edgeHide",
+            "windowDrag",
+            "topmostPin",
+            "ocr",
+            "mouseGestures",
+        ] {
+            settings[key] = config[key].clone();
+        }
+        settings["edgeHide"]
+            .as_object_mut()
+            .unwrap()
+            .remove("monitorProfiles");
+        let mut payload = json!({ "settings": settings, "preferences": {} });
+        assert!(validate_payload(&payload).is_ok());
+        payload["settings"]["floatingStash"] = json!({ "autoAvoid": false });
+        assert_eq!(decode(&encode(payload.clone()).unwrap()).unwrap(), payload);
+        payload["settings"]["floatingStash"]["english"] = json!(true);
+        assert_eq!(encode(payload.clone()).unwrap_err(), "invalidSnapshot");
+        let remote = serde_json::to_vec(&Envelope {
+            format: "convenient-window-sync".into(),
+            version: 1,
+            schema_version: 9,
+            payload,
+        })
+        .unwrap();
+        assert_eq!(decode(&remote).unwrap_err(), "invalidSnapshot");
+    }
+
     #[test]
     fn gesture_coordinates_survive_json_roundtrip_exactly() {
         for expected in [

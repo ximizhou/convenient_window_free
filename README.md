@@ -28,6 +28,14 @@
 
 </div>
 
+## What's new in the 0.6.14 preview
+
+- **Floating Stash** — Numbered icons distinguish windows from the same app. Docked icons fade until you hover. Automatic placement moves only the new or dragged icon when overlap reaches 70%.
+- **Settings recovery** — Preview changes before importing or resetting, keep three local backups and undo a deleted gesture or layout within eight seconds.
+- **Layout shortcuts** — See which layout already uses a shortcut and decide whether to replace it. Recording pauses existing layout shortcuts.
+
+[Preview details](docs/release-notes/0.6.14.md) · The downloads above still point to the stable release.
+
 ## What's new in 0.6.13
 
 - **Floating Stash** — Turn a window into a movable icon. Click to open it, turn on hover previews for a quick look, or tuck the icon halfway off the screen.

@@ -1,9 +1,21 @@
 import { describe, expect, it } from "vitest";
 import {
+  isCommonWindowsLayoutShortcut,
   layoutShortcutFromKeyboardEvent,
   normalizeLayoutShortcut,
   toHostAccelerator
 } from "./layout-hotkey-utils";
+
+describe("Windows layout shortcut advisory", () => {
+  it("recognizes common combinations without making them invalid", () => {
+    expect(isCommonWindowsLayoutShortcut("Super+Shift+s")).toBe(true);
+    expect(isCommonWindowsLayoutShortcut("alt+f4")).toBe(true);
+    expect(isCommonWindowsLayoutShortcut("WIN+5")).toBe(true);
+    expect(isCommonWindowsLayoutShortcut("Ctrl+Alt+5")).toBe(false);
+    expect(normalizeLayoutShortcut("Alt+F4")).toBe("Alt+F4");
+    expect(normalizeLayoutShortcut("Win")).toBeNull();
+  });
+});
 
 // 纯函数只读 KeyboardEvent 的 key/code 与四个修饰键布尔值，用普通对象即可覆盖，
 // 不依赖具体 DOM 实现（两套前端运行同一个测试文件）。

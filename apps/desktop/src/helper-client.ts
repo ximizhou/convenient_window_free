@@ -148,6 +148,11 @@ export class HelperClient {
 
   sendConfig(settings: AppSettings): boolean {
     this.latestSettings = settingsForHelper(settings);
+    return this.refreshConfig();
+  }
+
+  refreshConfig(): boolean {
+    if (!this.latestSettings) return false;
     this.latestConfigRevision += 1;
     this.latestConfigRequestId = crypto.randomUUID();
     return this.flushLatestConfig();
@@ -190,8 +195,8 @@ export class HelperClient {
   }
 
   /** 把布局快捷键列表全量同步给 helper；helper 常驻键盘钩子负责匹配与触发。 */
-  syncShortcutHotkeys(hotkeys: Array<{ id: string; accelerator: string }>): Promise<{ accepted: number; rejected: Array<{ id: string; reason: string }> }> {
-    return this.request("shortcut.hotkeys.sync", { hotkeys }).then((message) => {
+  syncShortcutHotkeys(hotkeys: Array<{ id: string; accelerator: string }>, recording = false): Promise<{ accepted: number; rejected: Array<{ id: string; reason: string }> }> {
+    return this.request("shortcut.hotkeys.sync", recording ? { hotkeys, recording } : { hotkeys }).then((message) => {
       const data = message.data && typeof message.data === "object" ? message.data as Record<string, unknown> : {};
       return {
         accepted: typeof data.accepted === "number" ? data.accepted : 0,
@@ -284,7 +289,7 @@ export class HelperClient {
         protocolVersion: SUPPORTED_HELPER_PROTOCOL,
         gestureLabels: gestureLabels(this.latestSettings.mouseGestures?.gestures ?? [], translator(this.languageProvider())),
         revision: this.latestConfigRevision,
-        config: compatibleStashSettings(this.latestSettings, this.latestPlatform?.capabilities.floatingStash === true)
+        config: compatibleStashSettings(this.latestSettings, this.latestPlatform?.capabilities.floatingStash === true, this.languageProvider() === 'en-US')
       }
     });
   }

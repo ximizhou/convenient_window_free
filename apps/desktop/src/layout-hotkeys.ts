@@ -8,7 +8,7 @@
 // 两套宿主（uTools 插件与独立桌面）的 src/layout-hotkeys.ts 必须逐字节一致。
 
 import type { HelperClient } from "./helper-client";
-import { toHostAccelerator } from "./layout-hotkey-utils";
+import { indexLayoutShortcuts, normalizeLayoutShortcut, toHostAccelerator } from "./layout-hotkey-utils";
 import { loadWindowLayouts, type WindowLayoutSnapshot } from "./window-layout-store";
 
 /** helper 命中快捷键后执行的回调；App.svelte 注入 helper.restoreWindowLayout。 */
@@ -25,6 +25,24 @@ let executor: LayoutHotkeyExecutor | null = null;
 let offMessage: (() => void) | null = null;
 let offStatus: (() => void) | null = null;
 let disposed = false;
+let lifecycle = 0;
+let recordingCount = 0;
+export type LayoutHotkeySyncStatus =
+  | { kind: "idle" | "offline" | "error" }
+  | { kind: "rejected"; ids: string[] };
+let syncStatus: LayoutHotkeySyncStatus = { kind: "idle" };
+const syncListeners = new Set<(status: LayoutHotkeySyncStatus) => void>();
+
+function publish(status: LayoutHotkeySyncStatus): void {
+  syncStatus = status;
+  syncListeners.forEach((listener) => listener(status));
+}
+
+export function onLayoutHotkeySyncStatus(listener: (status: LayoutHotkeySyncStatus) => void): () => void {
+  syncListeners.add(listener);
+  listener(syncStatus);
+  return () => { syncListeners.delete(listener); };
+}
 /** 串行化 sync：helper 侧是全量替换，并发请求乱序会把旧列表写回去。 */
 let serial: Promise<unknown> = Promise.resolve();
 
@@ -37,13 +55,14 @@ let serial: Promise<unknown> = Promise.resolve();
  */
 export async function initLayoutHotkeys(helper: HelperClient, next: LayoutHotkeyExecutor): Promise<string[]> {
   disposeListeners();
+  lifecycle++;
   client = helper;
   executor = next;
   disposed = false;
   offMessage = helper.onMessage((message) => {
     if (message.type === "shortcut.hotkey.triggered") {
       const data = message.data && typeof message.data === "object" ? message.data as Record<string, unknown> : {};
-      void triggerLayoutHotkey(data.hotkeyId);
+      void triggerLayoutHotkey(data.hotkeyId, data.accelerator);
     } else if (message.type === "helper.ready") {
       // 重连后 helper 的热键表是空的（按连接归属），握手完成就登记回去。
       void syncLayoutHotkeys();
@@ -51,6 +70,10 @@ export async function initLayoutHotkeys(helper: HelperClient, next: LayoutHotkey
   });
   offStatus = helper.onStatus((status) => {
     if (status === "connected") void syncLayoutHotkeys();
+    else if (status === "disconnected" || status === "connecting") {
+      lifecycle++;
+      publish({ kind: "offline" });
+    }
   });
   return syncLayoutHotkeys();
 }
@@ -67,9 +90,25 @@ export function syncLayoutHotkeys(): Promise<string[]> {
   return run;
 }
 
+/** The Windows hook consumes registered keys before the WebView can record them. */
+export function suspendLayoutHotkeysForRecording(): { ready: Promise<void>; release: () => void } {
+  recordingCount++;
+  let active = true;
+  return {
+    ready: syncLayoutHotkeys().then(() => {}),
+    release() {
+      if (!active) return;
+      active = false;
+      if (--recordingCount === 0) void syncLayoutHotkeys();
+    }
+  };
+}
+
 /** 把空列表同步给 helper 并解除监听；App 卸载时调用。 */
 export function disposeLayoutHotkeys(): void {
   disposed = true;
+  lifecycle++;
+  publish({ kind: "idle" });
   executor = null;
   disposeListeners();
   const previous = client;
@@ -82,9 +121,10 @@ export function disposeLayoutHotkeys(): void {
 
 function currentBindings(): LayoutHotkeyBinding[] {
   const bindings: LayoutHotkeyBinding[] = [];
-  for (const layout of loadWindowLayouts()) {
-    const accelerator = layout.shortcut ? toHostAccelerator(layout.shortcut) : null;
-    if (accelerator) bindings.push({ id: layout.id, accelerator });
+  for (const [shortcut, owners] of indexLayoutShortcuts(loadWindowLayouts())) {
+    // Neither layout wins an ambiguous legacy binding by array order.
+    const accelerator = toHostAccelerator(shortcut);
+    if (owners.length === 1 && accelerator) bindings.push({ id: owners[0].id, accelerator });
   }
   return bindings;
 }
@@ -92,20 +132,29 @@ function currentBindings(): LayoutHotkeyBinding[] {
 async function runSync(): Promise<string[]> {
   const previous = client;
   if (!previous || disposed) return [];
-  const bindings = currentBindings();
+  const generation = lifecycle;
+  let bindings: LayoutHotkeyBinding[] = [];
   try {
-    const result = await previous.syncShortcutHotkeys(bindings);
-    return result.rejected.map((item) => item.id).filter((id) => id.length > 0);
-  } catch {
+    bindings = recordingCount ? [] : currentBindings();
+    const result = recordingCount ? await previous.syncShortcutHotkeys([], true) : await previous.syncShortcutHotkeys(bindings);
+    const ids = result.rejected.map((item) => item.id).filter((id) => id.length > 0);
+    if (generation === lifecycle) publish(ids.length ? { kind: "rejected", ids } :
+      { kind: result.accepted === bindings.length ? "idle" : "error" });
+    return ids;
+  } catch (error) {
+    const offline = error instanceof Error && /^(Helper is not ready|Helper disconnected|Helper request was not sent)$/.test(error.message);
+    if (generation === lifecycle) publish({ kind: offline ? "offline" : "error" });
     return bindings.map((item) => item.id);
   }
 }
 
-async function triggerLayoutHotkey(hotkeyId: unknown): Promise<void> {
+async function triggerLayoutHotkey(hotkeyId: unknown, accelerator: unknown): Promise<void> {
   const run = executor;
-  if (!run || disposed || typeof hotkeyId !== "string" || !hotkeyId) return;
-  const layout = loadWindowLayouts().find((item) => item.id === hotkeyId);
-  if (!layout) return;
+  if (!run || disposed || recordingCount || typeof hotkeyId !== "string" || !hotkeyId) return;
+  const layouts = loadWindowLayouts();
+  const layout = layouts.find((item) => item.id === hotkeyId);
+  if (!layout?.shortcut || layout.shortcut !== normalizeLayoutShortcut(accelerator) ||
+      indexLayoutShortcuts(layouts).get(layout.shortcut)?.length !== 1) return;
   try {
     await run(layout);
   } catch {

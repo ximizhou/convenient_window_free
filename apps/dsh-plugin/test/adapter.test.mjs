@@ -241,6 +241,22 @@ test('view data persists within its profile, concurrent edits conflict; command 
     /invalid-command/,
   );
 });
+test('filters duplicate layout listeners even with no panel and keeps the stash language on the wire only', async (t) => {
+  const { c, cmd, calls } = await fixture(t);
+  await cmd('view', { key: 'convenient-window-layouts', previous: null, value: JSON.stringify([
+    { id: 'a', shortcut: 'Ctrl+1' }, { id: 'b', shortcut: 'Ctrl+1' }, { id: 'c', shortcut: 'Ctrl+2' },
+  ]) });
+  await cmd('view', { key: 'convenient-window-language', previous: null, value: 'en-US' });
+  await cmd('save', { settings: { ...(await c.request(null)).settings, enabled: true } });
+  await cmd('start');
+  assert.deepEqual(calls.at(-1).data.hotkeys, [{ id: 'c', accelerator: 'Ctrl+2' }]);
+  c.record({ type: 'helper.ready', data: { platform: { capabilities: { floatingStash: true } } } });
+  const { epoch } = await cmd('observe', { cursor: null });
+  await cmd('engine', { id: 'cfg', type: 'config.update', epoch, data: { revision: 2 } });
+  assert.equal(calls.at(-1)[0].floatingStash.english, true);
+  assert.equal(c.helperSettings('zh-CN').floatingStash.english, false);
+  assert.equal((await c.request(null)).settings.floatingStash.english, undefined);
+});
 test('floating restore keeps the panel request id and reports the engine result', async (t) => {
   const { c, cmd, calls } = await fixture(t);
   await cmd('save', { settings: { ...(await c.request(null)).settings, enabled: true } });
@@ -267,7 +283,20 @@ test('bounded event history rejects obsolete epoch and cursor; owner-side hotkey
   });
   await cmd('start');
   assert.equal(calls.at(-1).type, 'shortcut.hotkeys.sync');
-  c.record({ type: 'shortcut.hotkey.triggered', data: { hotkeyId: 'desk' } });
+  const trigger = (accelerator) => c.record({ type: 'shortcut.hotkey.triggered', data: { hotkeyId: 'desk', accelerator } });
+  const recording = (recorder, active) => cmd('engine', { id: 'sync', epoch: c.epoch, type: 'shortcut.hotkeys.sync',
+    data: { recorder, recording: active, hotkeys: active ? [] : [{ id: 'ignored', accelerator: 'Ctrl+9' }] } });
+  await recording('tab-1', true);
+  await recording('tab-2', true);
+  await recording('tab-1', false);
+  assert.deepEqual(calls.at(-1).data.hotkeys, []);
+  trigger('Ctrl+1');
+  assert.equal(calls.at(-1).type, 'shortcut.hotkeys.sync');
+  await recording('tab-2', false);
+  assert.deepEqual(calls.at(-1).data.hotkeys, [{ id: 'desk', accelerator: 'Ctrl+1' }]);
+  trigger('Ctrl+2');
+  assert.equal(calls.at(-1).type, 'shortcut.hotkeys.sync');
+  trigger('Ctrl+1');
   assert.equal(calls.at(-1).type, 'window.layout.restore');
   const { epoch, cursor } = await cmd('observe', { cursor: null });
   c.record({ type: 'helper.pong', data: {} });
@@ -899,7 +928,7 @@ test('package and native asset versions agree without install hooks', () => {
   for (const k of ['preinstall', 'install', 'postinstall', 'prepare'])
     assert.equal(metadata.scripts[k], undefined);
   assert.equal(metadata.name, 'dsh-convenient-window');
-  assert.equal(metadata.version, '0.3.1');
+  assert.equal(metadata.version, '0.3.2');
 });
 test('declares exactly the three supported DSH prereleases', () => {
   const range = metadata.engines.dsh;

@@ -134,7 +134,7 @@ describe("helper layout hotkeys client", () => {
     fake.emit("shortcut.hotkey.triggered", { hotkeyId: "layout-unknown" });
     fake.emit("shortcut.hotkey.triggered", { hotkeyId: 42 });
     fake.emit("shortcut.hotkey.triggered", null);
-    fake.emit("shortcut.hotkey.triggered", { hotkeyId: "layout-1" });
+    fake.emit("shortcut.hotkey.triggered", { hotkeyId: "layout-1", accelerator: "Ctrl+Alt+1" });
     await flush();
     expect(executor).toHaveBeenCalledTimes(1);
     expect(executor.mock.calls[0][0]).toMatchObject({ id: "layout-1" });
@@ -190,6 +190,55 @@ describe("helper layout hotkeys client", () => {
     await flush();
     expect(executor).not.toHaveBeenCalled();
     expect(await hotkeys.syncLayoutHotkeys()).toEqual([]);
+  });
+
+  it("does not register or execute any owner of a legacy duplicate", async () => {
+    storeLayouts([{ id: "a", shortcut: "Super+Alt+a" }, { id: "b", shortcut: "Alt+Win+A" }, { id: "c", shortcut: "Ctrl+3" }]);
+    const fake = createHelper();
+    const executor = vi.fn();
+    await hotkeys.initLayoutHotkeys(fake.helper, executor);
+    expect(fake.syncShortcutHotkeys).toHaveBeenLastCalledWith([{ id: "c", accelerator: "Ctrl+3" }]);
+    fake.emit("shortcut.hotkey.triggered", { hotkeyId: "a", accelerator: "Alt+Super+A" });
+    fake.emit("shortcut.hotkey.triggered", { hotkeyId: "c", accelerator: "Ctrl+4" });
+    await flush();
+    expect(executor).not.toHaveBeenCalled();
+  });
+
+  it("temporarily unregisters bound keys for recording, including during reconnect", async () => {
+    storeLayouts([{ id: "a", shortcut: "Ctrl+4" }]);
+    const fake = createHelper();
+    const executor = vi.fn();
+    await hotkeys.initLayoutHotkeys(fake.helper, executor);
+    const session = hotkeys.suspendLayoutHotkeysForRecording();
+    await session.ready;
+    expect(fake.syncShortcutHotkeys).toHaveBeenLastCalledWith([], true);
+    fake.emit("shortcut.hotkey.triggered", { hotkeyId: "a", accelerator: "Ctrl+4" });
+    fake.emit("helper.ready", {});
+    await flush();
+    expect(fake.syncShortcutHotkeys).toHaveBeenLastCalledWith([], true);
+    expect(executor).not.toHaveBeenCalled();
+    session.release();
+    await flush();
+    expect(fake.syncShortcutHotkeys).toHaveBeenLastCalledWith([{ id: "a", accelerator: "Ctrl+4" }]);
+  });
+
+  it("reports offline, per-binding rejection, transport failure, and recovery separately", async () => {
+    storeLayouts([{ id: "a", shortcut: "Ctrl+4" }]);
+    const fake = createHelper();
+    fake.syncShortcutHotkeys.mockRejectedValueOnce(new Error("Helper is not ready"));
+    const report = vi.fn();
+    const off = hotkeys.onLayoutHotkeySyncStatus(report);
+    await hotkeys.initLayoutHotkeys(fake.helper, vi.fn());
+    expect(report).toHaveBeenLastCalledWith({ kind: "offline" });
+    fake.syncShortcutHotkeys.mockResolvedValueOnce({ accepted: 0, rejected: [{ id: "a", reason: "unsupported" }] });
+    await hotkeys.syncLayoutHotkeys();
+    expect(report).toHaveBeenLastCalledWith({ kind: "rejected", ids: ["a"] });
+    fake.syncShortcutHotkeys.mockRejectedValueOnce(new Error("Helper request timed out"));
+    await hotkeys.syncLayoutHotkeys();
+    expect(report).toHaveBeenLastCalledWith({ kind: "error" });
+    await hotkeys.syncLayoutHotkeys();
+    expect(report).toHaveBeenLastCalledWith({ kind: "idle" });
+    off();
   });
 
   it("serializes syncs so a slow acknowledgement cannot interleave with the next list", async () => {

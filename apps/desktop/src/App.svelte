@@ -3,6 +3,10 @@
   import FloatingStashPanel from "../../../shared/FloatingStashPanel.svelte";
   import FloatingStashPreview from "../../../shared/FloatingStashPreview.svelte";
   import { enableStashGesture, stashEditorTarget, STASH_ACTION } from "../../../shared/floating-stash";
+  import ConfigSafety from '../../../shared/ConfigSafety.svelte';
+  import UndoBar from '../../../shared/UndoBar.svelte';
+  import { dismissUndo, offerUndo } from '../../../shared/undo';
+  import { SaveFeedback, type SaveState } from '../../../shared/save-feedback';
   import WebDavPanel from '../../../shared/WebDavPanel.svelte';
   import { ConfigSync, normalizeSyncSettings } from '../../../shared/config-sync';
   import { gestureDisplayName } from "./gesture-names";
@@ -30,7 +34,7 @@
   import { commandSetting } from "./command-setting";
   import { SettingsApplyController } from "./settings-persistence";
   import { getHostBridge, type AdminStartupState } from "./host-bridge";
-  import { defaultSettings, loadSettings, MAX_GESTURE_TEMPLATES, normalizeSettings, saveSettings } from "./settings-store";
+  import { loadSettings, MAX_GESTURE_TEMPLATES, normalizeSettings, saveSettings } from "./settings-store";
   import { LANGUAGE_KEY, normalizeLanguage, resolveInitialLanguage, translator } from "./i18n";
   import { en, format, formatCount, zh } from "./i18n";
   import NavigationComposer from "./NavigationComposer.svelte";
@@ -66,7 +70,7 @@
     const prepared = prepareSettingsUpdate(next);
     if (!(await savePreparedSettings(prepared.normalized))) return false;
     settings = prepared.editable;
-    helper.sendConfig(prepared.normalized);
+    feedback.sent(helper.sendConfig(prepared.normalized));
     return true;
   }
   async function collectDiagnostics() {
@@ -186,8 +190,12 @@
 
   let settings: AppSettings = loadSettings();
   const configSync = host.configSyncHost ? new ConfigSync(host.configSyncHost, saved => {
+    settingsApply.invalidate();
+    dismissUndo();
     settings = normalizeSyncSettings(saved.settings);
-    initTheme(); initLanguage(); helper.sendConfig(settings);
+    initTheme(); initLanguage();
+    refreshEditors();
+    feedback.sent(helper.sendConfig(settings));
   }) : null;
   onMount(() => { void configSync?.initialize().catch(() => {}); return () => configSync?.dispose(); });
   let navigation: NavigationPreferences = loadNavigationPreferences();
@@ -283,8 +291,19 @@
   let shortcutDraft = "";
   let windowEnhancementTab: "edge" | "drag" = "edge";
   let activeFeatureTutorial: FeatureTutorial | null = null;
-  $: windowDragBindingConflict = settings.windowDrag.moveButton === settings.windowDrag.resizeButton
+  let rejectedDragBinding = false;
+  $: windowDragBindingConflict = rejectedDragBinding || settings.windowDrag.moveButton === settings.windowDrag.resizeButton
     && sameModifiers(settings.windowDrag.moveModifiers, settings.windowDrag.resizeModifiers);
+  function changeDragBinding(update: Partial<AppSettings['windowDrag']>, input?: HTMLSelectElement) {
+    const next = { ...settings.windowDrag, ...update };
+    rejectedDragBinding = next.moveButton === next.resizeButton && sameModifiers(next.moveModifiers, next.resizeModifiers);
+    if (rejectedDragBinding) {
+      if (input) input.value = 'moveButton' in update ? settings.windowDrag.moveButton : settings.windowDrag.resizeButton;
+      return;
+    }
+    settings.windowDrag = next;
+    persist();
+  }
   let actionEditorRevision = 0;
   let actionEditorOverrideKey = "";
   let actionEditorOverride: HotzoneAction | null = null;
@@ -378,7 +397,7 @@
     language = normalizeLanguage((event.currentTarget as HTMLSelectElement).value);
     try { localStorage.setItem(LANGUAGE_KEY, language); } catch { /* Ignore unavailable storage. */ }
     configSync?.saved();
-    helper.sendConfig(settings);
+    helper.refreshConfig();
   }
 
   // 状态栏文案与 uTools 插件保持同一套字典键和同一套映射写法。
@@ -491,8 +510,7 @@
         taskbarStatus = message.data as typeof taskbarStatus;
       } else if (message.type === "config.applied") {
         const data = message.data as { revision?: unknown; adjusted?: unknown } | null;
-        if (helper.isLatestConfigRevision(data?.revision)) {
-          saveFeedback = "applied";
+        if (feedback.applied(helper.isLatestConfigRevision(data?.revision))) {
           lastMessage = data?.adjusted ? "configAdjusted" : "configApplied";
         }
       } else if (message.type === "runtime.status") {
@@ -597,7 +615,7 @@
   }
 
   function persist(message: UiStatusKey | string = "savedApplying"): void {
-    saveFeedback = "saving";
+    feedback.begin();
     const prepared = prepareSettingsUpdate(settings);
     settings = prepared.editable;
     lastMessage = "configSavedApplying";
@@ -606,21 +624,25 @@
 
   async function persistPreparedSettings(value: AppSettings, message: UiStatusKey | string): Promise<void> {
     const result = await settingsApply.schedule(value, (sent) => {
-      saveFeedback = sent ? "saving" : "waiting";
+      feedback.sent(sent);
       lastMessage = sent ? "configSent" : "savedWaiting";
     });
     if (!handleSettingsCommit(result)) return;
+    feedback.saved();
     lastMessage = message;
   }
 
   async function savePreparedSettings(value: AppSettings): Promise<boolean> {
-    return handleSettingsCommit(await settingsApply.commit(value));
+    feedback.begin();
+    const saved = handleSettingsCommit(await settingsApply.commit(value), false);
+    if (saved) feedback.saved();
+    return saved;
   }
 
-  function handleSettingsCommit(result: { latest: boolean; ok: boolean; error?: unknown }): boolean {
+  function handleSettingsCommit(result: { latest: boolean; ok: boolean; error?: unknown }, retryable = true): boolean {
     if (!result.latest) return false;
     if (!result.ok) {
-      saveFeedback = "error";
+      feedback.failed(retryable);
       lastMessage = result.error instanceof Error
         ? format(ui("statusConfigSaveFailed"), { error: result.error.message })
         : format(ui("statusConfigSaveFailed"), { error: String(result.error) });
@@ -813,8 +835,14 @@
   let focusBeforeDrawer: HTMLElement | null = null;
   let pendingGestureDelete = false;
   let pendingHelperRemoval = false;
-  let saveFeedback: "idle" | "saving" | "waiting" | "applied" | "error" = "idle";
-  $: saveFeedbackKey = (saveFeedback === "saving" ? "saveStateApplying" : saveFeedback === "waiting" ? "saveStateWaiting" : saveFeedback === "applied" ? "saveStateApplied" : saveFeedback === "error" ? "saveStateError" : null) as UiKey | null;
+  let saveFeedback: SaveState = 'idle';
+  const feedback = new SaveFeedback(state => saveFeedback = state);
+  const saveKeys: Record<SaveState, UiKey | null> = {
+    idle: null, saving: 'saveStateApplying', saved: 'saveStateSaved', waiting: 'saveStateWaiting',
+    applied: 'saveStateApplied', error: 'saveStateError', rejected: 'saveStateError'
+  };
+  $: saveFeedbackKey = saveKeys[saveFeedback];
+  onMount(() => () => feedback.dispose());
 
   async function focusDrawer(restoreFocus: HTMLElement | null = null): Promise<void> {
     await tick();
@@ -1164,6 +1192,15 @@
     const gesture = currentGesture();
     pendingGestureDelete = false;
     if (gesture.builtin) return;
+    const index = settings.mouseGestures.gestures.indexOf(gesture);
+    const removed = structuredClone(gesture);
+    offerUndo({ zh: '已删除手势', en: 'Gesture deleted', undo: async () => {
+      const list = settings.mouseGestures.gestures;
+      if (list.length >= MAX_GESTURE_TEMPLATES || list.some(g => g.id === removed.id)) return false;
+      const next = structuredClone(settings);
+      next.mouseGestures.gestures.splice(index, 0, removed);
+      return restoreGesture(next, removed.id);
+    } });
     settings.mouseGestures.gestures = settings.mouseGestures.gestures.filter((item) => item.id !== gesture.id);
     selectGesture(settings.mouseGestures.gestures[0]?.id ?? "");
     gestureConflict = "";
@@ -1171,9 +1208,28 @@
   }
 
   function clearGestureSamples(): void {
-    currentGesture().samples = [];
+    const gesture = currentGesture();
+    if (!gesture.samples.length) return;
+    const samples = structuredClone(gesture.samples);
+    offerUndo({ zh: '已清空手势样本', en: 'Gesture samples cleared', undo: async () => {
+      const next = structuredClone(settings);
+      const target = next.mouseGestures.gestures.find(g => g.id === gesture.id);
+      if (!target || target.samples.length) return false;
+      target.samples = samples;
+      return restoreGesture(next, target.id);
+    } });
+    gesture.samples = [];
     gestureConflict = "";
     persist("gestureSamplesCleared");
+  }
+
+  async function restoreGesture(next: AppSettings, id: string): Promise<boolean> {
+    const prepared = prepareSettingsUpdate(next);
+    if (!(await savePreparedSettings(prepared.normalized))) return false;
+    settings = prepared.editable;
+    selectGesture(id);
+    feedback.sent(helper.sendConfig(prepared.normalized));
+    return true;
   }
 
   function toggleGestureEnabled(event: Event): void {
@@ -1413,23 +1469,34 @@
     }, 500);
   }
   async function applyNow(): Promise<boolean> {
+    feedback.begin();
     const prepared = prepareSettingsUpdate(settings);
     settings = prepared.editable;
     const result = await settingsApply.applyNow(prepared.normalized);
     if (!handleSettingsCommit(result)) return false;
-    saveFeedback = result.sent ? "saving" : "waiting";
+    feedback.sent(!!result.sent);
     lastMessage = result.sent ? "configSent" : "savedWaiting";
     return true;
   }
-  async function resetSettings(): Promise<void> {
-    settings = normalizeSettings(defaultSettings);
+  let configSafety: ConfigSafety | undefined;
+  function resetSettings() { void configSafety?.previewReset(); }
+  function refreshEditors() {
+    rejectedDragBinding = false;
     selectedHotzoneModifiers = [];
     cancelHotzoneVariant();
     syncHotzoneEditor();
-    selectGesture(settings.mouseGestures.gestures[0]?.id ?? "");
-    const result = await settingsApply.applyNow(settings);
-    if (!handleSettingsCommit(result)) return;
-    lastMessage = result.sent ? "configResetSent" : "configResetDone";
+    selectGesture(settings.mouseGestures.gestures[0]?.id ?? '');
+  }
+  async function applyReplacement(next: AppSettings): Promise<boolean> {
+    const release = configSync?.hold();
+    try {
+      if (!(await savePreparedSettings(next))) return false;
+      dismissUndo();
+      settings = next;
+      refreshEditors();
+      feedback.sent(helper.sendConfig(next));
+      return true;
+    } finally { release?.(); }
   }
   async function exportSettings(): Promise<void> {
     try {
@@ -1442,14 +1509,7 @@
     try {
       const imported = await host.importSettings();
       if (!imported) { lastMessage = "configImportCancelled"; return; }
-      settings = normalizeSettings(imported);
-      selectedHotzoneModifiers = [];
-      cancelHotzoneVariant();
-      syncHotzoneEditor();
-      selectGesture(settings.mouseGestures.gestures[0]?.id ?? "");
-      if (!(await savePreparedSettings(settings))) return;
-      helper.sendConfig(settings);
-      lastMessage = "configImported";
+      await configSafety?.previewImport(imported);
     } catch (error) {
       lastMessage = format(ui("configImportFailed"), { error: error instanceof Error ? error.message : ui("configInvalid") });
     }
@@ -1533,9 +1593,15 @@
     {#if mode !== null}
       <aside aria-label={mode === "more" ? ui("settingsLabel") : navigationLabel(mode)} bind:this={drawerElement} class:gesture-drawer={mode === "gestures"} class="drawer" in:fly={{ x: 28, duration: reducedMotion ? 0 : 220 }}>
         <header class="drawer-head">
-          <div class="drawer-heading"><h2 class="drawer-title">{mode === "power" ? ui("power") : mode === "hotzones" ? ui("hotzoneTitle") : mode === "edge-hide" ? ui("edgeHide") : mode === "floating-stash" ? ui("floatingStash") : mode === "gestures" ? ui("gestureHeading") : mode === "beautification" ? ui("beautification") : mode === "window-layouts" ? ui("windowLayouts") : mode === "startup" ? ui("startupTitle") : ui("settingsLabel")}</h2>{#if mode !== "edge-hide" && mode !== "floating-stash"}<p>{mode === "hotzones" ? `${zoneLabel(selectedZone)} · S${Math.max(0, displays.findIndex((item) => item.id === selectedDisplayId)) + 1}` : mode === "gestures" ? ui("gestureSubtitle") : mode === "more" ? ui("moreSubtitle") : mode === "beautification" ? ui("beautificationSubtitle") : mode === "window-layouts" ? ui("windowLayoutsSubtitle") : mode === "startup" ? ui("startupDescription") : ui("powerSubtitle")}</p>{/if}</div>
+          <div class="drawer-heading"><h2 class="drawer-title">{mode === "power" ? ui("power") : mode === "hotzones" ? ui("hotzoneTitle") : mode === "edge-hide" ? ui("edgeHide") : mode === "floating-stash" ? ui("floatingStash") : mode === "gestures" ? ui("gestureHeading") : mode === "beautification" ? ui("beautification") : mode === "window-layouts" ? ui("windowLayouts") : mode === "startup" ? ui("startupTitle") : ui("settingsLabel")}</h2>
+            {#if saveFeedbackKey}
+              <div class="save-feedback" class:error={saveFeedback === 'error' || saveFeedback === 'rejected'} class:applied={saveFeedback === 'applied'} role="status">
+                {ui(saveFeedbackKey)}
+                {#if saveFeedback === 'error'}<button type="button" on:click={() => persist()}>{ui('saveRetry')}</button>{/if}
+              </div>
+            {:else}{#if mode !== "edge-hide" && mode !== "floating-stash"}<p>{mode === "hotzones" ? `${zoneLabel(selectedZone)} · S${Math.max(0, displays.findIndex((item) => item.id === selectedDisplayId)) + 1}` : mode === "gestures" ? ui("gestureSubtitle") : mode === "more" ? ui("moreSubtitle") : mode === "beautification" ? ui("beautificationSubtitle") : mode === "window-layouts" ? ui("windowLayoutsSubtitle") : mode === "startup" ? ui("startupDescription") : ui("powerSubtitle")}</p>{/if}{/if}
+          </div>
           <div class="drawer-head-actions">
-            {#if mode !== "power" && saveFeedbackKey}<span class:error={saveFeedback === "error"} class="save-feedback" role="status">{ui(saveFeedbackKey)}</span>{/if}
             {#if mode === "hotzones"}
               <label class="mini-switch feature-header-toggle"><input aria-label={ui("enableHotzones")} bind:checked={settings.hotzonesEnabled} on:change={() => persist()} type="checkbox" /><span></span></label>
             {:else if mode === "floating-stash"}
@@ -1677,8 +1743,8 @@
 
               <div class="feature-settings-body" class:off={!settings.windowDrag.enabled}>
                 <div class="drag-bindings">
-                  <div><span><b>{ui("moveWindow")}</b><small>{ui("defaultAltLeft")}</small></span><ModifierRecorder english={english} label={ui("recordMoveModifiers")} value={settings.windowDrag.moveModifiers} onChange={(value) => { settings.windowDrag.moveModifiers = value; persist(); }} /><select aria-label={ui("moveWindowButton")} bind:value={settings.windowDrag.moveButton} on:change={() => persist()}><option value="left">{ui("leftButton")}</option><option value="right">{ui("rightButton")}</option><option value="middle">{ui("middleButton")}</option><option value="x1">{ui("sideButton1")}</option><option value="x2">{ui("sideButton2")}</option></select></div>
-                  <div><span><b>{ui("resizeWindow")}</b><small>{ui("defaultAltRight")}</small></span><ModifierRecorder english={english} label={ui("recordResizeModifiers")} value={settings.windowDrag.resizeModifiers} onChange={(value) => { settings.windowDrag.resizeModifiers = value; persist(); }} /><select aria-label={ui("resizeWindowButton")} bind:value={settings.windowDrag.resizeButton} on:change={() => persist()}><option value="left">{ui("leftButton")}</option><option value="right">{ui("rightButton")}</option><option value="middle">{ui("middleButton")}</option><option value="x1">{ui("sideButton1")}</option><option value="x2">{ui("sideButton2")}</option></select></div>
+                  <div><span><b>{ui("moveWindow")}</b><small>{ui("defaultAltLeft")}</small></span><ModifierRecorder english={english} label={ui("recordMoveModifiers")} value={settings.windowDrag.moveModifiers} onChange={(value) => changeDragBinding({ moveModifiers: value })} /><select aria-label={ui("moveWindowButton")} value={settings.windowDrag.moveButton} on:change={event => changeDragBinding({ moveButton: event.currentTarget.value as AppSettings["windowDrag"]["moveButton"] }, event.currentTarget)}><option value="left">{ui("leftButton")}</option><option value="right">{ui("rightButton")}</option><option value="middle">{ui("middleButton")}</option><option value="x1">{ui("sideButton1")}</option><option value="x2">{ui("sideButton2")}</option></select></div>
+                  <div><span><b>{ui("resizeWindow")}</b><small>{ui("defaultAltRight")}</small></span><ModifierRecorder english={english} label={ui("recordResizeModifiers")} value={settings.windowDrag.resizeModifiers} onChange={(value) => changeDragBinding({ resizeModifiers: value })} /><select aria-label={ui("resizeWindowButton")} value={settings.windowDrag.resizeButton} on:change={event => changeDragBinding({ resizeButton: event.currentTarget.value as AppSettings["windowDrag"]["resizeButton"] }, event.currentTarget)}><option value="left">{ui("leftButton")}</option><option value="right">{ui("rightButton")}</option><option value="middle">{ui("middleButton")}</option><option value="x1">{ui("sideButton1")}</option><option value="x2">{ui("sideButton2")}</option></select></div>
                 </div>
                 {#if windowDragBindingConflict}<p class="gesture-warning">{ui("moveResizeConflict")}</p>{/if}
                 <div class="list-section drag-paused-apps"><div class="subhead"><div><h2>{ui("pausedDragApps")}</h2><p>{ui("foreground")}{foregroundApp || ui("noForeground")}</p></div><button class="quiet" on:click={() => addForeground("drag")} type="button">+ {ui("addCurrentApp")}</button></div><div class="app-list">{#each settings.windowDrag.pausedApps as app}<div><span>{app}</span><button aria-label={format(ui("removeApp"), { app })} on:click={() => removeApp("drag", app)} type="button">×</button></div>{:else}<p class="empty">{ui("noPausedDragApps")}</p>{/each}</div></div>
@@ -1846,6 +1912,7 @@
                 <details class="advanced-settings global-advanced"><summary><span>{ui("advancedSettings")}</span><small>{ui("advancedSettingsDescription")}</small></summary><div class="advanced-settings-body"><div class="timing single"><label><span>{ui("pollInterval")}</span><div><input use:numberSetting={{ value: settings.pollIntervalMs, onChange: (value) => { settings.pollIntervalMs = value; persist(); } }} min="10" max="250" type="number" /><em>ms</em></div></label></div></div></details>
                 <OfflineMonitorProfiles {settings} {displays} ready={helperStatus === "connected" && displayReady} {english} onRemove={saveOfflineProfileRemoval} />
               <div class="config-section"><h2>{ui("config")}</h2><div class="config-actions"><button class="quiet" on:click={exportSettings} type="button">{ui("export")}</button><button class="quiet" on:click={importSettings} type="button">{ui("import")}</button><button class="danger" on:click={resetSettings} type="button">{ui("reset")}</button></div></div>
+              <ConfigSafety bind:this={configSafety} {english} current={settings} onApply={applyReplacement} />
               {#if configSync}<WebDavPanel client={configSync} {english} />{/if}
               </div>
             {/if}
@@ -1854,6 +1921,7 @@
       </aside>
     {/if}
   </main>
+  <UndoBar {english} hold={() => configSync?.hold()} />
 </div>
 
 {#if pendingGestureDelete}

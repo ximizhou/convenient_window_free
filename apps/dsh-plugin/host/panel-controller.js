@@ -13,12 +13,25 @@ import {
   MAX_SETTINGS_STORAGE_BYTES,
   gestureLabels,
   translator,
+  indexLayoutShortcuts,
   toHostAccelerator,
   filterLayoutWindows,
   normalizeLayoutExclusions,
   validatePreferences,
   normalizeSyncSettings,
+  pushConfigHistory,
+  validateConfigBackup,
+  validateConfigHistory,
 } from '../lib/model.mjs';
+const configBackupFile = 'config-safety-history.json';
+async function readConfigBackups(dir) {
+  try {
+    return validateConfigHistory(await boundedJSON(join(dir, configBackupFile), 3 * 1024 * 1024));
+  } catch (error) {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  }
+}
 const keys = new Set([
   'convenient-window-theme',
   'convenient-window-language',
@@ -205,6 +218,7 @@ export class PanelController {
     this.events = [];
     this.disposed = false;
     this.waiters = new Set();
+    this.recorders = new Map();
     this.verified = null;
     helper.onEnd = () => this.notify();
     helper.onFrame = (m) => this.record(m);
@@ -327,6 +341,8 @@ export class PanelController {
   }
   record(m) {
     if (m.type === 'shortcut.hotkey.triggered') {
+      const binding = this.layoutHotkeys().find((b) => b.id === m.data?.hotkeyId);
+      if (!binding || binding.accelerator !== m.data?.accelerator) return;
       const layouts = viewJSON(
           this.view ?? {},
           'convenient-window-layouts',
@@ -349,6 +365,7 @@ export class PanelController {
     }
     if (!allowedEvents.has(m.type)) return;
     if (m.type === 'helper.ready') {
+      this.clearRecorders();
       this.epoch = randomUUID();
       this.events = [];
       this.status = null;
@@ -391,6 +408,7 @@ export class PanelController {
     };
     check();
     if (!this.helper.running) throw Error('helper-disconnected');
+    if (this.recorders.has(b.recorder)) this.recorders.get(b.recorder).refresh();
     if (!this.ready) {
       await this.waitReady(signal);
       check();
@@ -427,14 +445,50 @@ export class PanelController {
       frames: this.events.filter((x) => x.seq > b.cursor).map((x) => x.m),
     };
   }
-  syncHotkeys(id) {
+  helperSettings(lang) {
+    const supportsStash = this.ready?.data?.platform?.capabilities?.floatingStash === true;
+    const cfg = settingsForHelper(this.v.settings, supportsStash);
+    if (cfg.floatingStash) cfg.floatingStash.english = lang === 'en-US';
+    return cfg;
+  }
+  clearRecorders() {
+    for (const timer of this.recorders.values()) clearTimeout(timer);
+    this.recorders.clear();
+  }
+  // A tab can disappear without pagehide. Its existing 8 s observe loop renews
+  // the lease, so a lost tab cannot leave background shortcuts disabled.
+  setRecording(owner, active) {
+    if (!idOk(owner)) throw Error('invalid-command');
+    clearTimeout(this.recorders.get(owner));
+    this.recorders.delete(owner);
+    if (!active) return;
+    if (this.recorders.size >= 4) throw Error('stream-busy');
+    const timer = setTimeout(() => {
+      if (this.recorders.get(owner) !== timer) return;
+      this.recorders.delete(owner);
+      if (!this.disposed && this.helper.running) {
+        try { this.syncHotkeys(); } catch { /* helper disconnected */ }
+      }
+    }, 30000);
+    timer.unref?.();
+    this.recorders.set(owner, timer);
+  }
+  layoutHotkeys() {
+    if (this.recorders.size) return [];
     const layouts = viewJSON(this.view, 'convenient-window-layouts', []);
-    const hotkeys = (Array.isArray(layouts) ? layouts : [])
-      .filter((l) => l && idOk(l.id) && typeof l.shortcut === 'string')
-      .map((l) => ({ id: l.id, accelerator: toHostAccelerator(l.shortcut) }))
-      .filter((l) => l.accelerator)
-      .slice(0, 24);
-    this.send('shortcut.hotkeys.sync', { hotkeys }, id);
+    const eligible = (Array.isArray(layouts) ? layouts : [])
+      .filter((l) => l && idOk(l.id) && typeof l.shortcut === 'string');
+    const hotkeys = [];
+    for (const [shortcut, owners] of indexLayoutShortcuts(eligible)) {
+      if (owners.length !== 1) continue;
+      const accelerator = toHostAccelerator(shortcut);
+      if (accelerator) hotkeys.push({ id: owners[0].id, accelerator });
+      if (hotkeys.length === 24) break;
+    }
+    return hotkeys;
+  }
+  syncHotkeys(id) {
+    this.send('shortcut.hotkeys.sync', { hotkeys: this.layoutHotkeys() }, id);
   }
   activate(loginDir, requestAdmin) {
     return this.serial(async () => {
@@ -452,8 +506,8 @@ export class PanelController {
           const login = await this.helper.native.call('login');
           if (login.enabled && login.admin) await this.helper.elevation(true);
         }
-        const cfg = settingsForHelper(this.v.settings, this.ready?.data?.platform?.capabilities?.floatingStash === true);
         const lang = this.helper.native.lang;
+        const cfg = this.helperSettings(lang);
         await this.helper.apply(
           cfg,
           this.v.rev,
@@ -483,6 +537,13 @@ export class PanelController {
       this.checkActive(signal);
       if (b === null) return this.snapshot();
       if (!plain(b) || b.session !== this.session) throw Error('stale');
+      if (b.action === 'config-backup-list') return readConfigBackups(this.dir);
+      if (b.action === 'config-backup-push') {
+        const backup = validateConfigBackup(b.backup);
+        const history = pushConfigHistory(await readConfigBackups(this.dir), backup);
+        await atomicJSON(this.dir, configBackupFile, history, undefined, () => this.checkActive(signal));
+        return { ok: true };
+      }
       if (b.action === 'sync-read') return this.syncSnapshot();
       if (b.action === 'sync-restore') {
         if(String(this.v.rev)!==b.expected)throw Error('localChanged');
@@ -636,8 +697,8 @@ export class PanelController {
             d.revision < 0
           )
             throw Error('stale');
-          const cfg = settingsForHelper(this.v.settings, this.ready?.data?.platform?.capabilities?.floatingStash === true);
           const lang = resolvePanelLanguage(this.view);
+          const cfg = this.helperSettings(lang);
           try {
             await this.helper.apply(
               cfg,
@@ -665,6 +726,11 @@ export class PanelController {
           this.send(b.type, { sessionId: d.sessionId }, b.id);
           break;
         case 'shortcut.hotkeys.sync':
+          if (d.recorder !== undefined) {
+            if (typeof d.recording !== 'boolean' || (d.recording && (!Array.isArray(d.hotkeys) || d.hotkeys.length)))
+              throw Error('invalid-command');
+            this.setRecording(d.recorder, d.recording);
+          }
           this.syncHotkeys(b.id);
           break;
         case 'window.layout.restore':
@@ -689,6 +755,7 @@ export class PanelController {
   }
   dispose() {
     this.disposed = true;
+    this.clearRecorders();
     this.notify();
     return this.helper.dispose
       ? this.helper.dispose()

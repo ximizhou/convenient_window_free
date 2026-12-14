@@ -15,12 +15,15 @@ const MODIFIER_ORDER = ["Ctrl", "Alt", "Shift", "Win"] as const;
 
 type LayoutModifier = (typeof MODIFIER_ORDER)[number];
 
-/** 修饰键大小写不敏感；Win 不接受 Super/Meta 别名，避免出现第二个存储写法。 */
-const MODIFIER_ALIASES: Record<string, LayoutModifier> = {
+/** Accept the same aliases as the helper; storage always uses Ctrl and Win. */
+const MODIFIER_ALIASES: Partial<Record<string, LayoutModifier>> = {
   ctrl: "Ctrl",
+  control: "Ctrl",
   alt: "Alt",
   shift: "Shift",
-  win: "Win"
+  win: "Win",
+  super: "Win",
+  meta: "Win"
 };
 
 /** 主键本身（不含修饰键）的规范化：A-Z、0-9、F1-F12。 */
@@ -47,7 +50,8 @@ export function normalizeLayoutShortcut(value: unknown): string | null {
   let mainKey: string | null = null;
   for (const part of parts) {
     if (!part) return null;
-    const modifier = MODIFIER_ALIASES[part.toLowerCase()];
+    const lower = part.toLowerCase();
+    const modifier = Object.hasOwn(MODIFIER_ALIASES, lower) ? MODIFIER_ALIASES[lower] : undefined;
     if (modifier) {
       if (modifiers.includes(modifier)) return null;
       modifiers.push(modifier);
@@ -58,7 +62,7 @@ export function normalizeLayoutShortcut(value: unknown): string | null {
     if (!normalized) return null;
     mainKey = normalized;
   }
-  if (mainKey === null) return null;
+  if (mainKey === null || !modifiers.length) return null;
   const ordered = MODIFIER_ORDER.filter((modifier) => modifiers.includes(modifier));
   return [...ordered, mainKey].join("+");
 }
@@ -120,4 +124,28 @@ export function layoutShortcutFromKeyboardEvent(event: KeyboardEvent): string | 
   const modifiers = eventModifiers(event);
   if (!modifiers.length) return null;
   return normalizeLayoutShortcut([...modifiers, mainKey].join("+"));
+}
+
+/** Advisory only: this list neither tests Windows ownership nor detects other apps. */
+const COMMON_WINDOWS_SHORTCUTS = new Set([
+  "Alt+F4", "Win+D", "Win+E", "Win+I", "Win+L", "Win+M", "Win+R", "Win+S", "Win+V",
+  "Shift+Win+S", "Ctrl+Win+D", "Ctrl+Win+F4"
+]);
+
+export function isCommonWindowsLayoutShortcut(value: unknown): boolean {
+  const shortcut = normalizeLayoutShortcut(value);
+  return shortcut !== null && (COMMON_WINDOWS_SHORTCUTS.has(shortcut) || /^Win\+[0-9]$/.test(shortcut));
+}
+
+/** Keys and owners use the same canonicalization as helper registration. */
+export function indexLayoutShortcuts<T extends { shortcut?: string }>(layouts: readonly T[]): Map<string, T[]> {
+  const owners = new Map<string, T[]>();
+  for (const layout of layouts) {
+    const shortcut = normalizeLayoutShortcut(layout.shortcut);
+    if (!shortcut) continue;
+    const group = owners.get(shortcut);
+    if (group) group.push(layout);
+    else owners.set(shortcut, [layout]);
+  }
+  return owners;
 }

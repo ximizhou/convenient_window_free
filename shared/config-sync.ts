@@ -41,10 +41,11 @@ export function portableSettings(settings: AppSettings): Record<string, unknown>
   // Preserve the original v1 canonical payload and baseline for unchanged QA1 profiles.
   if (canonical(selected.floatingStash) === canonical(floatingDefaults)) delete selected.floatingStash;
   else {
-    // Earlier snapshots with custom delays predate these switches.
+    // Omit default switches, including autoAvoid: true, so v1 hashes stay stable.
     const stash = selected.floatingStash as Record<string, unknown>;
     if (!normalized.floatingStash.hoverToOpen) delete stash.hoverToOpen;
     if (normalized.floatingStash.centerOnly) delete stash.centerOnly;
+    if (normalized.floatingStash.autoAvoid) delete stash.autoAvoid;
     for (const key of ['iconOpacity', 'dockedOpacity', 'windowOpacity'] as const) {
       if (stash[key] === floatingDefaults[key]) delete stash[key];
     }
@@ -116,8 +117,12 @@ export class ConfigSync {
   busy = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private queue: Promise<unknown> = Promise.resolve();
+  private initializing: Promise<SyncResponse> | null = null;
   private disposed = false;
   private changes = 0;
+  private holds = 0;
+  private holdEpoch = 0;
+  private autoPending = false;
   private listeners = new Set<() => void>();
   constructor(readonly host: SyncHost, private readonly applied: (saved: SavedConfig) => void = () => {}) {}
   subscribe(callback: () => void) { this.listeners.add(callback); callback(); return () => {this.listeners.delete(callback);}; }
@@ -134,7 +139,9 @@ export class ConfigSync {
     if(!r.ok) throw Error(r.error?.code ?? 'unavailable');
     return r;
   }
-  async initialize() {return this.serial(()=>this.call({action:'status'}));}
+  initialize() {
+    return this.initializing ??= this.serial(()=>this.call({action:'status'})).finally(()=>{this.initializing=null;});
+  }
   async connection(action: 'save'|'test'|'clear', connection?: SyncConnection, password?: string) {
     return this.serial(async()=>{
       const r=await this.call({action,...(connection?{connection}:{}),...(password?{password}: {})});
@@ -146,21 +153,73 @@ export class ConfigSync {
   }
   saved() {
     this.changes++;
-    if(this.timer) clearTimeout(this.timer);
-    if(!this.status.connection?.automatic || this.disposed || this.status.state==='conflict' || ['conflict','preconditionFailed'].includes(this.status.error?.code??'')) return;
-    this.timer=setTimeout(()=>{this.timer=null;void this.synchronize('sync').catch(()=>{});},2000);
+    if(!this.autoEnabled()) return;
+    this.autoPending=true;
+    this.scheduleAutomatic();
   }
-  async opened() {await this.initialize();if(this.status.connection?.automatic)await this.synchronize('sync');}
-  async synchronize(direction:'sync'|'upload'|'download') {
-    if(this.timer){clearTimeout(this.timer);this.timer=null;}
+  /** Acquire before the first write; release after the operation or undo is durable. */
+  hold(): () => void {
+    this.holds++;
+    // Invalidate any automatic attempt that was queued or reading a snapshot.
+    this.holdEpoch++;
+    this.clearTimer();
+    let released=false;
+    return ()=>{
+      if(released) return;
+      released=true;
+      if(--this.holds===0) this.scheduleAutomatic();
+    };
+  }
+  private clearTimer() {
+    if(this.timer!==null) clearTimeout(this.timer);
+    this.timer=null;
+  }
+  private autoEnabled() {
+    return !this.disposed && !!this.status.connection?.automatic && this.status.state!=='conflict'
+      && !['conflict','preconditionFailed'].includes(this.status.error?.code??'');
+  }
+  private scheduleAutomatic() {
+    this.clearTimer();
+    if(!this.autoPending || !this.autoEnabled() || this.holds) return;
+    this.timer=setTimeout(()=>{
+      this.timer=null;
+      void this.exchange('sync',this.holdEpoch).catch(()=>{});
+    },2000);
+  }
+  async opened() {
+    await this.initialize();
+    if(!this.autoEnabled()) return;
+    this.autoPending=true;
+    if(!this.holds) await this.exchange('sync',this.holdEpoch);
+  }
+  synchronize(direction:'sync'|'upload'|'download') {
+    this.clearTimer();
+    return this.exchange(direction);
+  }
+  private exchange(direction:'sync'|'upload'|'download', epoch?:number) {
+    const autoBlocked=()=>epoch!==undefined && (epoch!==this.holdEpoch || !!this.holds || !this.autoEnabled());
+    const deferDownload=()=>{
+      if(epoch===undefined || epoch===this.holdEpoch) return false;
+      this.autoPending=true;
+      this.scheduleAutomatic();
+      return true;
+    };
     return this.serial(async()=>{
+      if(epoch!==undefined && (!this.autoPending || autoBlocked())) return this.status;
       try{
         const generation=this.changes, before=await this.host.read();
-        const r=await this.call({action:'exchange',direction,payload:project(before)});
+        if(this.disposed) throw Error('cancelled');
+        if(autoBlocked() || (epoch!==undefined && generation!==this.changes)) return this.status;
+        const payload=project(before);
+        // This snapshot consumes the pending attempt; later saves schedule their own.
+        if(generation===this.changes){this.autoPending=false;this.clearTimer();}
+        const r=await this.call({action:'exchange',direction,payload});
         if(r.state==='download' && r.payload && r.token){
+          if(deferDownload()) return this.status;
           if(this.disposed || generation!==this.changes) throw Error('localChanged');
           const current=await this.host.read();
-          if(current.revision!==before.revision || canonical(current)!==canonical(before)) throw Error('localChanged');
+          if(deferDownload()) return this.status;
+          if(this.disposed || generation!==this.changes || current.revision!==before.revision || canonical(current)!==canonical(before)) throw Error('localChanged');
           const committed=await this.host.commit(mergePortable(r.payload,before),before);
           this.applied(committed);
           await this.call({action:'confirm',token:r.token,payload:project(committed)});
@@ -172,6 +231,23 @@ export class ConfigSync {
       }
     });
   }
-  async restore() {return this.serial(async()=>{const saved=await this.host.restore();this.applied(saved);this.saved();return saved;});}
-  dispose(){this.disposed=true;if(this.timer)clearTimeout(this.timer);this.timer=null;this.listeners.clear();}
+  restore() {
+    const release=this.hold();
+    return this.serial(async()=>{
+      // Use the helper's profile-local flag, not webview state or a cloud preference.
+      // Pause durably before changing local data; a restart between steps is safe.
+      const {connection}=await this.call({action:'status'});
+      if(connection===undefined) throw Error('invalidResponse');
+      if(connection?.automatic){
+        const paused=await this.call({action:'save',connection:{...connection,automatic:false}});
+        if(paused.connection?.automatic!==false) throw Error('invalidResponse');
+      }
+      const saved=await this.host.restore();
+      this.autoPending=false;
+      this.changes++;
+      this.applied(saved);
+      return saved;
+    }).finally(release);
+  }
+  dispose(){this.disposed=true;this.clearTimer();this.listeners.clear();}
 }

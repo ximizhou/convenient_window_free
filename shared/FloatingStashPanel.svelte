@@ -89,6 +89,11 @@
       <span class="mini-switch"><input type="checkbox" role="switch" checked={config.centerOnly}
         on:change={event => onChange({ ...config, centerOnly: event.currentTarget.checked })} /><span></span></span>
     </label>
+    <label class="center-toggle" title={english ? 'Move only the new or dragged icon' : '仅移动新收纳或刚拖动的图标'}>
+      <span>{english ? 'Avoid overlap' : '自动避让'} <small>≥ 70%</small></span>
+      <span class="mini-switch"><input type="checkbox" role="switch" checked={config.autoAvoid}
+        on:change={event => onChange({ ...config, autoAvoid: event.currentTarget.checked })} /><span></span></span>
+    </label>
     {#each speeds as speed (speed.key)}
       <label class="delay">
         <span>{speed.label}</span>

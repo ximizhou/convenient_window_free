@@ -3,7 +3,7 @@ import { addModifierVariant } from '../apps/desktop/src/modifier-variants';
 
 export const STASH_ACTION = 'toggle-floating-stash';
 export const floatingDefaults = {
-  enabled: true, hoverToOpen: false, centerOnly: true, hoverDelayMs: 300, leaveDelayMs: 0, iconSize: 44,
+  enabled: true, hoverToOpen: false, centerOnly: true, autoAvoid: true, hoverDelayMs: 300, leaveDelayMs: 0, iconSize: 44,
   iconOpacity: 100, dockedOpacity: 50, windowOpacity: 100
 };
 export type FloatingStashSettings = typeof floatingDefaults;
@@ -19,6 +19,7 @@ export function normalizeFloatingStash(raw?: Partial<FloatingStashSettings>): Fl
     enabled: typeof raw?.enabled === 'boolean' ? raw.enabled : floatingDefaults.enabled,
     hoverToOpen: raw?.hoverToOpen === true,
     centerOnly: raw?.centerOnly !== false,
+    autoAvoid: raw?.autoAvoid !== false,
     hoverDelayMs: clamp('hoverDelayMs', 0, 1000),
     leaveDelayMs: clamp('leaveDelayMs', 0, 2000),
     iconSize: clamp('iconSize', 40, 48),
@@ -69,7 +70,11 @@ export function stashEditorTarget(mouse: MouseGestureSettings): { id: string; mo
 
 // A v7 helper may predate the new action. Project only its wire copy so a
 // later reconnection to a current helper still receives all saved bindings.
-export function compatibleStashSettings(settings: AppSettings, supported: boolean): AppSettings {
+export function compatibleStashSettings(settings: AppSettings, supported: boolean, english?: boolean): AppSettings {
+  if (supported && settings.floatingStash && english !== undefined) {
+    const floatingStash = { ...settings.floatingStash, english };
+    return { ...settings, floatingStash };
+  }
   if (supported || !settings.floatingStash) return settings;
   const copy = structuredClone(settings);
   delete (copy as Partial<AppSettings>).floatingStash;

@@ -13,6 +13,8 @@ it("edits geometry through the real App, isolates areas and displays, and round-
       import assert from 'node:assert/strict';
       import { mount, unmount, flushSync } from 'svelte';
       import App from '../App.svelte';
+      import { installBackupDatabase } from '../../../../shared/test-config-db';
+      const backups = installBackupDatabase();
       import { HelperClient } from '../helper-client';
       import { defaultSettings, normalizeSettings } from '../settings-store';
       import { configureHostBridge } from '../host-bridge';
@@ -160,6 +162,12 @@ it("edits geometry through the real App, isolates areas and displays, and round-
       assert.equal(geometry(b.id, 'right').lengthPercent, 100);
       document.querySelector('.settings-toggle').click(); flushSync();
       document.querySelectorAll('.config-actions .quiet')[1].click(); await settle();
+      assert.equal(geometry(b.id, 'right').lengthPercent, 100, 'preview must not mutate the current monitor');
+      assert.ok(document.querySelector('dialog[open] .changes'), document.querySelector('dialog')?.textContent);
+      document.querySelector('dialog[open] .confirm').click(); await settle();
+      await new Promise(resolve => setTimeout(resolve, 0)); await settle();
+      assert.equal(backups()[0]?.operation, 'import');
+      assert.equal(document.querySelector('dialog[open]')?.textContent, undefined, 'confirmation did not complete: ' + document.querySelector('dialog[open]')?.textContent);
       assert.equal(geometry(b.id, 'right').lengthPercent, 20, 'the real App import restores per-monitor geometry');
       assert.equal(stored.showHotzoneHint, false);
       await unmount(component); document.body.replaceChildren();

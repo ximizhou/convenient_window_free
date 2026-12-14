@@ -1,5 +1,5 @@
 import { loadHostValue, saveHostValue } from "./host-storage";
-import { normalizeLayoutShortcut } from "./layout-hotkey-utils";
+import { indexLayoutShortcuts, normalizeLayoutShortcut } from "./layout-hotkey-utils";
 
 export interface WindowLayoutRect {
   left: number;
@@ -62,6 +62,12 @@ export interface WindowLayoutRestoreResult {
 const WINDOW_LAYOUTS_KEY = "convenient-window-layouts";
 const MAX_LAYOUTS = 24;
 const MAX_WINDOWS_PER_LAYOUT = 64;
+const listeners = new Set<(layouts: WindowLayoutSnapshot[]) => void>();
+
+export function onWindowLayoutsChanged(listener: (layouts: WindowLayoutSnapshot[]) => void): () => void {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
 
 export function loadWindowLayouts(): WindowLayoutSnapshot[] {
   const stored = loadHostValue<unknown>(WINDOW_LAYOUTS_KEY);
@@ -78,6 +84,91 @@ export function saveWindowLayouts(value: WindowLayoutSnapshot[]): void {
     .filter((item): item is WindowLayoutSnapshot => item !== null)
     .slice(0, MAX_LAYOUTS);
   saveHostValue(WINDOW_LAYOUTS_KEY, normalized);
+  // Some host stores swallow a failed write. Do not offer undo for a write that did not stick.
+  if (JSON.stringify(loadWindowLayouts()) !== JSON.stringify(normalized)) throw new Error("Window layouts were not saved");
+  listeners.forEach((listener) => listener(normalized));
+}
+
+export interface LayoutUndo {
+  undo: () => boolean;
+  expire: () => void;
+}
+
+function layoutUndo(matchesWrite: (latest: WindowLayoutSnapshot[]) => boolean, restore: (latest: WindowLayoutSnapshot[]) => boolean): LayoutUndo {
+  let active = true;
+  const expire = () => { active = false; unsubscribe(); };
+  const unsubscribe = onWindowLayoutsChanged((latest) => {
+    if (!matchesWrite(latest)) expire();
+  });
+  return {
+    undo() {
+      if (!active) return false;
+      expire();
+      const latest = loadWindowLayouts();
+      return matchesWrite(latest) && restore(latest);
+    },
+    expire
+  };
+}
+
+/** Undo may restore a pre-existing conflict, but never claim a binding from a new owner. */
+function hasNewShortcutOwner(before: Map<string, WindowLayoutSnapshot[]>, item: WindowLayoutSnapshot): boolean {
+  return !!item.shortcut && !before.get(item.shortcut)?.some((owner) => owner.id === item.id && owner.capturedAt === item.capturedAt);
+}
+
+export function deleteWindowLayout(id: string): LayoutUndo | null {
+  const before = loadWindowLayouts();
+  const index = before.findIndex((item) => item.id === id);
+  if (index < 0) return null;
+  const removed = before[index];
+  const originalOwners = indexLayoutShortcuts(before);
+  saveWindowLayouts(before.filter((_, position) => position !== index));
+  return layoutUndo((latest) => !latest.some((item) => item.id === id), (current) => {
+    if (current.length >= MAX_LAYOUTS) return false;
+    if (removed.shortcut && current.some((item) => item.shortcut === removed.shortcut && hasNewShortcutOwner(originalOwners, item))) return false;
+    const nextId = before[index + 1]?.id;
+    const previousId = before[index - 1]?.id;
+    const next = current.findIndex((item) => item.id === nextId);
+    const previous = current.findIndex((item) => item.id === previousId);
+    current.splice(next >= 0 ? next : previous >= 0 ? previous + 1 : Math.min(index, current.length), 0, removed);
+    saveWindowLayouts(current);
+    return true;
+  });
+}
+
+function withShortcut(layout: WindowLayoutSnapshot, shortcut: string | undefined): WindowLayoutSnapshot {
+  const next = { ...layout };
+  if (shortcut) next.shortcut = shortcut;
+  else delete next.shortcut;
+  return next;
+}
+
+/** Results are based on fresh storage, not on the card captured when recording began. */
+export function assignLayoutShortcut(
+  targetId: string, shortcut: string, expectedShortcut: string | undefined, confirmedOwners: readonly string[] = []
+): { kind: "stale" | "unchanged" } | { kind: "saved"; undo?: LayoutUndo } {
+  const current = loadWindowLayouts();
+  const target = current.find((item) => item.id === targetId);
+  const canonical = normalizeLayoutShortcut(shortcut) ?? undefined;
+  if (!target || (shortcut && !canonical) || target.shortcut !== expectedShortcut) return { kind: "stale" };
+  const owners = canonical ? (indexLayoutShortcuts(current).get(canonical) ?? []).filter((item) => item.id !== targetId) : [];
+  if (owners.length !== confirmedOwners.length || owners.some(({ id }) => !confirmedOwners.includes(id))) return { kind: "stale" };
+  if (target.shortcut === canonical && !owners.length) return { kind: "unchanged" };
+
+  const affected = [target, ...owners];
+  const original = new Map(affected.map(({ id, shortcut }) => [id, shortcut]));
+  const originalOwners = indexLayoutShortcuts(current);
+  const written = (id: string) => id === targetId ? canonical : undefined;
+  saveWindowLayouts(current.map((item) => original.has(item.id) ? withShortcut(item, written(item.id)) : item));
+  if (!owners.length && (!target.shortcut || !canonical)) return { kind: "saved" };
+
+  const restoring = new Set(affected.map((item) => item.shortcut).filter(Boolean));
+  return { kind: "saved", undo: layoutUndo((latest) => affected.every(({ id, capturedAt }) => latest.some((item) =>
+    item.id === id && item.capturedAt === capturedAt && item.shortcut === written(id))), (latest) => {
+    if (latest.some((item) => !original.has(item.id) && restoring.has(item.shortcut) && hasNewShortcutOwner(originalOwners, item))) return false;
+    saveWindowLayouts(latest.map((item) => original.has(item.id) ? withShortcut(item, original.get(item.id)) : item));
+    return true;
+  }) };
 }
 
 export function createWindowLayoutId(): string {

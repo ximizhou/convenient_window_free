@@ -7,6 +7,17 @@ import { settingsForHelper } from './runtime-settings';
 const saved = () => ({ settings: structuredClone(defaultSettings), revision: 'one', preferences: {} });
 
 describe('floating stash across hosts', () => {
+  it('sends language only to a capable helper, never to disk or WebDAV', () => {
+    const local = saved();
+    expect(local.settings.floatingStash.autoAvoid).toBe(true);
+    local.settings.floatingStash.autoAvoid = false;
+    const wire = compatibleStashSettings(local.settings, true, true);
+    expect(wire.floatingStash).toMatchObject({ autoAvoid: false, english: true });
+    expect(local.settings.floatingStash).not.toHaveProperty('english');
+    expect(normalizeSettings(wire).floatingStash).not.toHaveProperty('english');
+    expect(project({ ...local, settings: wire }).settings.floatingStash).not.toHaveProperty('english');
+    expect(compatibleStashSettings(local.settings, false, true)).not.toHaveProperty('floatingStash');
+  });
   it('roundtrips the optional v1 payload without changing an old sync baseline', () => {
     const a = saved();
     const old = project(a);

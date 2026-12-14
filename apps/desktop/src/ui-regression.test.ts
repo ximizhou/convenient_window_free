@@ -13,6 +13,8 @@ it("preserves feature controls and exercises aligned runtime cards and settings 
       import assert from 'node:assert/strict';
       import { mount, unmount, flushSync } from 'svelte';
       import App from '../App.svelte';
+      import { installBackupDatabase } from '../../../../shared/test-config-db';
+      const backups = installBackupDatabase();
       import NavigationComposer from '../NavigationComposer.svelte';
       import { HelperClient, SUPPORTED_HELPER_PROTOCOL } from '../helper-client';
       import { defaultSettings, normalizeSettings } from '../settings-store';
@@ -296,6 +298,12 @@ it("preserves feature controls and exercises aligned runtime cards and settings 
       assert.equal(stored.showHotzoneHint, true, 'prepare a different choice before importing the saved JSON');
       document.querySelector('.settings-toggle').click(); flushSync();
       document.querySelectorAll('.config-actions .quiet')[1].click(); await settle();
+      assert.equal(stored.showHotzoneHint, true, 'selecting an import only previews it');
+      assert.ok(document.querySelector('dialog[open] .changes'), document.querySelector('dialog')?.textContent);
+      document.querySelector('dialog[open] .confirm').click(); await settle();
+      await new Promise(resolve => setTimeout(resolve, 0)); await settle();
+      assert.equal(backups()[0]?.operation, 'import');
+      assert.equal(document.querySelector('dialog[open]')?.textContent, undefined, 'confirmation did not complete: ' + document.querySelector('dialog[open]')?.textContent);
       assert.equal(stored.showHotzoneHint, false, 'the actual App import must restore the exported disabled hint');
       assert.equal(sent.at(-1).showHotzoneHint, false, 'the imported hint choice must reach the helper configuration');
       open(1);

@@ -10,6 +10,8 @@ export class SettingsPersistence<T> {
 
   constructor(private readonly write: (value: T) => Promise<void>) {}
 
+  invalidate(): void { this.revision++; }
+
   async commit(value: T): Promise<SettingsCommitResult> {
     const revision = ++this.revision;
     try {
@@ -59,6 +61,11 @@ export class SettingsApplyController<T> {
     if (this.disposed) return { ...result, latest: false };
     if (!result.ok || !result.latest) return result;
     return { ...result, sent: this.apply(value) };
+  }
+
+  invalidate(): void {
+    this.cancelScheduledApply();
+    this.persistence.invalidate();
   }
 
   dispose(): void {

@@ -1,6 +1,6 @@
 {
   "productName": "Convenient Window for DSH",
-  "version": "0.6.13",
+  "version": "0.6.14",
   "identifier": "com.ximizhou.convenientwindow.dsh",
   "build": {
     "frontendDist": "ui"

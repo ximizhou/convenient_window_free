@@ -6,6 +6,7 @@ export interface AdminStartupState {
 export interface HostBridge {
   readonly kind: "desktop";
   configSyncHost?: import('../../../shared/config-sync').SyncHost;
+  configSafetyBackupStore?: import('../../../shared/config-safety').ConfigBackupStore;
   startupItems?: (request: import("./startup-manager").StartupRequest) => Promise<import("./startup-manager").StartupResponse>;
   pickStartupExecutable?: () => Promise<string | null>;
   saveDiagnosticReport?: (report: string) => Promise<boolean>;

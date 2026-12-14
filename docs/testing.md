@@ -1,5 +1,11 @@
 # Testing
 
+## Development checks for 0.6.14 and DSH 0.3.2
+
+- Exercise same-app icon numbering, the 70% overlap boundary, edge docking, mixed DPI and the opt-out. Run the ignored `measure_avoidance_with_thirty_icons` test separately in release mode to measure placement cost only.
+- Test import cancellation, invalid and newer formats, backup failure, restore and stale acknowledgements. Verify that a rejected replacement cannot be retried as an ordinary save. Check the narrow English view and Chinese desktop view.
+- Record an occupied layout shortcut, cancel or replace it, then undo. Test duplicate legacy bindings and concurrent DSH tabs. Verify background bindings after closing the recording tab, including an unclean disconnect.
+
 ## 0.6.13 Windows x64 release checks
 
 See the [desktop notes](release-notes/0.6.13.md) and [DSH 0.3.0 release verification](release.md#dsh-plugin-releases). The DSH desktop run used `0.2.2-rc.5`, not `rc.1`. The following checks are a regression checklist, not a claim that every hardware combination was tested.
