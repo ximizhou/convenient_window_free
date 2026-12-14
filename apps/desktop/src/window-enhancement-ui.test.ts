@@ -146,7 +146,7 @@ describe("window enhancement UI wiring", () => {
   it("auto-saves mouse gesture edits without a manual apply button", () => {
     for (const handler of ["createGesture", "recordGesture", "renameGesture", "duplicateGesture", "confirmGestureDelete", "clearGestureSamples", "toggleGestureEnabled", "setGestureActionPreset", "setGestureActionValue"]) {
       const handlerSource = source.match(new RegExp(`function ${handler}\\([\\s\\S]*?\\n  }`))?.[0];
-      expect(handlerSource, `${handler} should persist its edit`).toContain("persist(");
+      expect(handlerSource, `${handler} should persist its edit`).toMatch(/persist(?:Continuous)?\(/);
     }
     expect(source).not.toContain("保存并应用鼠标增强");
     expect(source).toContain("pendingGestureDelete = true");

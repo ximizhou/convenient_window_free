@@ -12,6 +12,8 @@
   import { gestureDisplayName } from "./gesture-names";
   import { runtimeErrorKey } from "./runtime-error";
   import { onMount, tick } from "svelte";
+  import { afterUiPaint } from '../../../shared/ui-paint';
+  import { ContinuousSettingsScheduler } from '../../../shared/continuous-settings';
   import { fade, fly } from "svelte/transition";
   import { HelperClient, isSupportedHelperProtocol, isSupportedHelperSchema, SUPPORTED_HELPER_PROTOCOL, SUPPORTED_HELPER_SCHEMA } from "./helper-client";
   import { needsHelperUpgrade } from "./helper-version";
@@ -99,7 +101,8 @@
       ...settings,
       taskbarAppearance: { ...settings.taskbarAppearance, ...patch }
     };
-    persist();
+    if (Object.keys(patch).every(key => key === "opacity" || key === "tint")) persistContinuous();
+    else persist();
   }
   type ConnectionTestState = "idle" | "testing" | "success" | "failed";
   type ActionPreset = { label: string; labelEn: string; group: string; groupEn: string; kind: ActionKind; value?: string };
@@ -189,7 +192,66 @@
   };
 
   let settings: AppSettings = loadSettings();
-  const configSync = host.configSyncHost ? new ConfigSync(host.configSyncHost, saved => {
+  let mounted = false;
+  let pendingSettingsSave: Promise<unknown> = Promise.resolve();
+  let settingsSaveFailed = false;
+  let settingsEditRevision = 0;
+  let continuousRelease: (() => void) | null = null;
+  const continuousSettings = new ContinuousSettingsScheduler(() => persist());
+  function trackSettingsSave<T>(operation: Promise<T>): Promise<T> {
+    settingsEditRevision++;
+    pendingSettingsSave = Promise.all([pendingSettingsSave, operation]).then(() => undefined);
+    return operation;
+  }
+  function cancelContinuousSettings(): (() => void) | null {
+    continuousSettings.cancel();
+    const release = continuousRelease;
+    continuousRelease = null;
+    return release;
+  }
+  function flushContinuousSettings(): void { continuousSettings.flush(); }
+  function persistContinuous(): void {
+    settingsEditRevision++;
+    settingsApply.invalidate();
+    continuousRelease ??= configSync?.hold() ?? null;
+    feedback.begin();
+    continuousSettings.schedule();
+  }
+  async function readSavedSettings<T>(read: () => Promise<T>): Promise<T> {
+    for (;;) {
+      flushContinuousSettings();
+      const pending = pendingSettingsSave;
+      const revision = settingsEditRevision;
+      await pending;
+      if (continuousSettings.pending || pending !== pendingSettingsSave || revision !== settingsEditRevision) continue;
+      if (settingsSaveFailed) throw new Error('storageFailed');
+      const snapshot = await read();
+      if (continuousSettings.pending || pending !== pendingSettingsSave || revision !== settingsEditRevision) continue;
+      return snapshot;
+    }
+  }
+  function flushHiddenSettings(): void {
+    if (document.visibilityState === 'hidden') flushContinuousSettings();
+  }
+  onMount(() => {
+    mounted = true;
+    document.addEventListener('focusout', flushContinuousSettings);
+    document.addEventListener('change', flushContinuousSettings);
+    document.addEventListener('visibilitychange', flushHiddenSettings);
+    window.addEventListener('pagehide', flushContinuousSettings);
+    return () => {
+      mounted = false;
+      continuousSettings.dispose();
+      document.removeEventListener('focusout', flushContinuousSettings);
+      document.removeEventListener('change', flushContinuousSettings);
+      document.removeEventListener('visibilitychange', flushHiddenSettings);
+      window.removeEventListener('pagehide', flushContinuousSettings);
+    };
+  });
+  const syncHost = host.configSyncHost;
+  const configSync = syncHost ? new ConfigSync({ ...syncHost, read: () => readSavedSettings(() => syncHost.read()) }, saved => {
+    cancelContinuousSettings()?.();
+    settingsSaveFailed = false;
     settingsApply.invalidate();
     dismissUndo();
     settings = normalizeSyncSettings(saved.settings);
@@ -615,11 +677,12 @@
   }
 
   function persist(message: UiStatusKey | string = "savedApplying"): void {
+    const release = cancelContinuousSettings();
     feedback.begin();
     const prepared = prepareSettingsUpdate(settings);
     settings = prepared.editable;
     lastMessage = "configSavedApplying";
-    void persistPreparedSettings(prepared.normalized, message);
+    void trackSettingsSave(persistPreparedSettings(prepared.normalized, message)).finally(() => release?.());
   }
 
   async function persistPreparedSettings(value: AppSettings, message: UiStatusKey | string): Promise<void> {
@@ -634,13 +697,17 @@
 
   async function savePreparedSettings(value: AppSettings): Promise<boolean> {
     feedback.begin();
-    const saved = handleSettingsCommit(await settingsApply.commit(value), false);
+    const release = cancelContinuousSettings();
+    const result = await trackSettingsSave(settingsApply.commit(value));
+    release?.();
+    const saved = handleSettingsCommit(result, false);
     if (saved) feedback.saved();
     return saved;
   }
 
   function handleSettingsCommit(result: { latest: boolean; ok: boolean; error?: unknown }, retryable = true): boolean {
     if (!result.latest) return false;
+    settingsSaveFailed = !result.ok;
     if (!result.ok) {
       feedback.failed(retryable);
       lastMessage = result.error instanceof Error
@@ -822,6 +889,7 @@
   }
 
   function selectZone(zone: HotzoneId): void {
+    flushContinuousSettings();
     selectedZone = zone;
     selectedHotzoneModifiers = [];
     cancelHotzoneVariant();
@@ -870,6 +938,7 @@
   }
 
   function toggleMode(nextMode: Mode): void {
+    flushContinuousSettings();
     if (mode === nextMode) {
       closeMode();
       return;
@@ -915,6 +984,7 @@
   }
 
   function closeMode(): void {
+    flushContinuousSettings();
     if (mode === "hotzones") cancelHotzoneVariant();
     if (mode === "gestures") cancelGestureVariant();
     mode = null;
@@ -1136,6 +1206,7 @@
   }
 
   function selectGesture(id: string): void {
+    flushContinuousSettings();
     selectedGestureId = id;
     selectedGestureModifiers = [];
     cancelGestureVariant();
@@ -1165,7 +1236,7 @@
     const gesture = currentGesture();
     if (!name && !gesture.builtin) return;
     gesture.name = name || undefined;
-    persist();
+    persistContinuous();
   }
 
   function duplicateGesture(): void {
@@ -1415,9 +1486,11 @@
       stopping = true;
       lastMessage = "helperStopping";
     }
-    // Flush the immediate busy state before storage/native work. Persist before launch;
-    // preserve recovery eligibility if saving fails, and never permit duplicate starts.
+    // Flush the DOM, then let the browser paint before storage/native work.
+    // Persist before launch and never permit duplicate starts.
     await tick();
+    await afterUiPaint();
+    if (!mounted) { settings = { ...settings, enabled: previousEnabled }; starting = false; stopping = false; return; }
     if (!(await applyNow())) {
       settings = { ...settings, enabled: previousEnabled };
       starting = false;
@@ -1469,10 +1542,12 @@
     }, 500);
   }
   async function applyNow(): Promise<boolean> {
+    const release = cancelContinuousSettings();
     feedback.begin();
     const prepared = prepareSettingsUpdate(settings);
     settings = prepared.editable;
-    const result = await settingsApply.applyNow(prepared.normalized);
+    const result = await trackSettingsSave(settingsApply.applyNow(prepared.normalized));
+    release?.();
     if (!handleSettingsCommit(result)) return false;
     feedback.sent(!!result.sent);
     lastMessage = result.sent ? "configSent" : "savedWaiting";
@@ -1499,6 +1574,7 @@
     } finally { release?.(); }
   }
   async function exportSettings(): Promise<void> {
+    flushContinuousSettings();
     try {
       lastMessage = await host.exportSettings(normalizeSettings(settings)) ? "configExported" : "configExportCancelled";
     } catch (error) {
@@ -1539,7 +1615,7 @@
   <header class="topbar">
     <div class="brand"><img src="app-icon.png" alt="" /><strong>{ui("brandName")}</strong></div>
     <div class:connected={helperStatus === "connected"} class="connection"><i></i>{helperStatus === "connected" ? ui("connected") : helperStatus === "connecting" ? ui("connecting") : ui("disconnected")}<span>{displayReady ? (runtimeSummary || ui("statusRuntimeIdle")) : helperStatus === "connecting" ? ui("connecting") : ui("displayPreview")}</span></div>
-    <label class="master">{ui("masterState")} <input checked={settings.enabled} disabled={starting || stopping || switchingPrivilege} on:change={togglePower} type="checkbox" /><span></span></label>
+    <label class="master" class:busy={starting || stopping || switchingPrivilege || runtimeState === "starting"} aria-busy={starting || stopping || switchingPrivilege || runtimeState === "starting"}><small class="master-status" aria-live="polite" role="status">{switchingPrivilege ? ui("adminSwitching") : stopping ? ui("runtimeStopping") : starting || runtimeState === "starting" ? ui("runtimeStarting") : ""}</small>{ui("masterState")} <input aria-label={ui("masterState")} checked={settings.enabled} disabled={starting || stopping || switchingPrivilege} on:change={togglePower} type="checkbox" /><span><i aria-hidden="true"></i></span></label>
     <button aria-label={ui("settingsLabel")} title={ui("settingsLabel")} class="theme-toggle settings-toggle" class:active={mode === "more"} aria-expanded={mode === "more"} on:click={() => toggleMode("more")} type="button">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="m9.4 3-.5 2.1-1.8 1-2.1-.6-2.2 3.8 1.6 1.5v2.2l-1.6 1.5L5 18.3l2.1-.6 1.8 1 .5 2.1h4.4l.5-2.1 1.8-1 2.1.6 2.2-3.8-1.6-1.5v-2.2l1.6-1.5-2.2-3.8-2.1.6-1.8-1-.5-2.1z"/><circle cx="11.6" cy="12" r="3.1"/></svg>
     </button>
@@ -1591,7 +1667,7 @@
     <WorkspaceSplitter workspace={workspaceElement} {mode} controls="workspace-preview" label={ui("resizePanes")} resetLabel={ui("resetPaneWidth")} />
 
     {#if mode !== null}
-      <aside aria-label={mode === "more" ? ui("settingsLabel") : navigationLabel(mode)} bind:this={drawerElement} class:gesture-drawer={mode === "gestures"} class="drawer" in:fly={{ x: 28, duration: reducedMotion ? 0 : 220 }}>
+      <aside aria-label={mode === "more" ? ui("settingsLabel") : navigationLabel(mode)} bind:this={drawerElement} class:gesture-drawer={mode === "gestures"} class="drawer" in:fly={{ x: 16, duration: reducedMotion ? 0 : 180 }}>
         <header class="drawer-head">
           <div class="drawer-heading"><h2 class="drawer-title">{mode === "power" ? ui("power") : mode === "hotzones" ? ui("hotzoneTitle") : mode === "edge-hide" ? ui("edgeHide") : mode === "floating-stash" ? ui("floatingStash") : mode === "gestures" ? ui("gestureHeading") : mode === "beautification" ? ui("beautification") : mode === "window-layouts" ? ui("windowLayouts") : mode === "startup" ? ui("startupTitle") : ui("settingsLabel")}</h2>
             {#if saveFeedbackKey}
@@ -1614,7 +1690,7 @@
         </header>
 
         {#key mode}
-          <div class="drawer-body" in:fade={{ duration: reducedMotion ? 0 : 170 }}>
+          <div class="drawer-body" in:fade={{ duration: reducedMotion ? 0 : 140 }}>
             {#if mode === "hotzones"}
               <div class="feature-intro hotzone-master-intro">
                 <FeatureIntroCopy summary={ui("hotzoneSummary")} description={ui("hotzoneDescription")} detailsLabel={ui("featureDetails")} />
@@ -1829,8 +1905,8 @@
                 <div class="gesture-section-head"><div><strong>{ui("allGestures")}</strong></div></div>
                 <div class="gesture-controls">
                   <label><span>{ui("triggerMouseButton")}</span><select bind:value={settings.mouseGestures.triggerButton} on:change={() => persist()}><option value="right">{ui("rightButton")}</option><option value="middle">{ui("middleButton")}</option><option value="x1">{ui("sideButton1")}</option><option value="x2">{ui("sideButton2")}</option></select></label>
-                  <label><span>{ui("minDistance")} <b>{settings.mouseGestures.minDistance}px</b></span><input bind:value={settings.mouseGestures.minDistance} min="12" max="240" on:input={() => persist()} type="range" /></label>
-                  <label><span>{ui("sensitivity")} <b>{settings.mouseGestures.sensitivity}</b></span><input bind:value={settings.mouseGestures.sensitivity} min="35" max="95" on:input={() => persist()} type="range" /></label>
+                  <label><span>{ui("minDistance")} <b>{settings.mouseGestures.minDistance}px</b></span><input bind:value={settings.mouseGestures.minDistance} min="12" max="240" on:input={persistContinuous} type="range" /></label>
+                  <label><span>{ui("sensitivity")} <b>{settings.mouseGestures.sensitivity}</b></span><input bind:value={settings.mouseGestures.sensitivity} min="35" max="95" on:input={persistContinuous} type="range" /></label>
                 </div>
                 <div class="gesture-options"><label><input bind:checked={settings.mouseGestures.showTrail} on:change={() => persist()} type="checkbox" /><span><b>{ui("showTrail")}</b><small>{ui("showTrailDescription")}</small></span></label><label><input bind:checked={settings.mouseGestures.fullscreenPause} on:change={() => persist()} type="checkbox" /><span><b>{ui("fullscreenPause")}</b><small>{ui("fullscreenPauseDescription")}</small></span></label></div>
               </section></div></details>

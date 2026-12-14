@@ -226,7 +226,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
   border-radius: 50%;
   background: var(--faint);
   box-shadow: 0 1px 2px rgba(0, 0, 0, .3);
-  transition: left var(--dur-base) var(--ease-out), background var(--dur-base), box-shadow var(--dur-base);
+  transition: transform var(--dur-base) var(--ease-out), background var(--dur-base), box-shadow var(--dur-base);
 }
 .master input:checked + span, .mini-switch input:checked + span {
   border-color: var(--accent);
@@ -234,7 +234,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
   box-shadow: 0 1px 2px rgba(0, 0, 0, .22) inset, 0 2px 8px color-mix(in srgb, var(--accent) 34%, transparent);
 }
 .master input:checked + span:after, .mini-switch input:checked + span:after {
-  left: 21px;
+  transform: translateX(18px);
   background: #fff;
   box-shadow: 0 1px 3px rgba(0, 0, 0, .34);
 }
@@ -785,9 +785,9 @@ input[type="number"][aria-invalid="true"] { border-color: var(--danger); }
 .gesture-enable .mini-switch { position: relative; }
 .gesture-enable .mini-switch input { position: absolute; opacity: 0; }
 .gesture-enable .mini-switch > i { position: relative; display: block; width: 32px; height: 18px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-inset); transition: background var(--dur-base), border-color var(--dur-base), box-shadow var(--dur-base); }
-.gesture-enable .mini-switch > i:after { content: ""; position: absolute; left: 3px; top: 3px; width: 10px; height: 10px; border-radius: 50%; background: var(--faint); box-shadow: 0 1px 2px rgba(0, 0, 0, .3); transition: left var(--dur-base), background var(--dur-base); }
+.gesture-enable .mini-switch > i:after { content: ""; position: absolute; left: 3px; top: 3px; width: 10px; height: 10px; border-radius: 50%; background: var(--faint); box-shadow: 0 1px 2px rgba(0, 0, 0, .3); transition: transform var(--dur-base), background var(--dur-base); }
 .gesture-enable .mini-switch input:checked + i { border-color: var(--accent); background: var(--accent); box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 30%, transparent); }
-.gesture-enable .mini-switch input:checked + i:after { left: 17px; background: #fff; }
+.gesture-enable .mini-switch input:checked + i:after { transform: translateX(14px); background: #fff; }
 .gesture-action { margin-top: 8px; padding: 10px 0 0; border-top: 1px solid var(--line); border-bottom: 0; }
 .gesture-action label { margin-bottom: 8px; }
 .gesture-action select, .gesture-action input { height: 34px; }
@@ -1220,3 +1220,12 @@ body, .topbar, .drawer, .drawer-head, .mode-nav, .power-facts, .power-orb,
 .workspace.resizing .scene { transition: none; }
 .workspace[style*="--user-drawer-width"] .drawer { min-width: 310px; }
 .scene-tools p { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Keep lifecycle feedback local to the switch without moving adjacent controls. */
+.master-status { position: absolute; right: 0; top: calc(100% + 3px); max-width: 180px; color: var(--muted); font-size: var(--fs-xs); font-weight: 400; white-space: nowrap; pointer-events: none; }
+.master-status:empty { display: none; }
+.master > span > i { display: none; position: absolute; z-index: 1; inset: 5px auto auto 5px; width: 10px; height: 10px; box-sizing: border-box; border: 1.5px solid var(--accent); border-top-color: transparent; border-radius: 50%; transition: transform var(--dur-base) var(--ease-out); }
+.master.busy > span > i { display: block; animation: connection-spin .7s linear infinite; }
+.master.busy > span:after { opacity: .28; }
+.master input:checked + span > i { left: 23px; border-color: #fff; border-top-color: transparent; }
+@media (prefers-reduced-motion: reduce) { .master.busy > span > i { animation: none; } }

@@ -23,6 +23,7 @@ it("preserves feature controls and exercises aligned runtime cards and settings 
 
       let connectCalls = 0, stopCalls = 0, saves = 0, startCalls = 0;
       let failSaves = false;
+      let deferStart = false, finishStart;
       let exportedJson = "";
       const sent = [];
       const receivers = [];
@@ -71,7 +72,7 @@ it("preserves feature controls and exercises aligned runtime cards and settings 
         getHelperToken: () => 'test-token', getHelperState: installState,
         getPrivilegeSupport: () => ({ supported: true }),
         getPrivilegeState: () => ({ supported: true, elevated: null }),
-        startHelper: async () => { startCalls++; return { ok: true }; },
+        startHelper: async () => { startCalls++; if (deferStart) return new Promise(resolve => { finishStart = resolve; }); return { ok: true }; },
         setHelperElevation: elevated => setElevation(elevated),
         getAdminStartup: async () => { adminStartupReadCalls++; return adminStartupReads.shift()?.promise ?? startupState; },
         getStartup: async () => { startupReadCalls++; return startupReads.shift()?.promise ?? { enabled: loginEnabled }; },
@@ -684,7 +685,7 @@ it("preserves feature controls and exercises aligned runtime cards and settings 
       assert.equal(document.querySelector('.permission-startup'), null);
       const off = [...document.querySelectorAll('.runtime-actions button')].find(button => button.textContent.trim() === 'Turn off');
       assert.ok(off && !off.disabled, 'stop remains a primary visible action');
-      off.click(); await settle(); await new Promise(resolve => setTimeout(resolve, 0)); await settle();
+      off.click(); await settle(); await new Promise(resolve => setTimeout(resolve, 150)); await settle();
       assert.equal(stored.enabled, false, 'stop must still use the existing host persistence path');
       assert.equal(stored.showHotzoneHint, false, 'turning off all features must retain the hint choice');
       assert.equal(document.querySelector('.power-summary').dataset.state, 'off');
@@ -693,9 +694,61 @@ it("preserves feature controls and exercises aligned runtime cards and settings 
       assert.equal(document.querySelector('.power-orb').classList.contains('on'), false);
       const on = [...document.querySelectorAll('.runtime-actions button')].find(button => button.textContent.trim() === 'Turn on');
       assert.ok(on && !on.disabled, 'start remains available after stopping');
-      on.click(); await settle(); await new Promise(resolve => setTimeout(resolve, 0)); await settle();
+      deferStart = true;
+      const beforeSlowStart = startCalls;
+      on.click(); await settle();
+      assert.equal(document.querySelector('.master').getAttribute('aria-busy'), 'true', 'the power switch exposes pending work before host startup');
+      assert.ok(document.querySelector('.master-status').textContent.trim(), 'pending work has visible text');
+      assert.equal(startCalls, beforeSlowStart, 'the visible UI gets a paint opportunity before starting native work');
+      document.querySelector('.master input').dispatchEvent(new Event('change')); await settle();
+      await new Promise(resolve => setTimeout(resolve, 150)); await settle();
+      assert.equal(startCalls, beforeSlowStart + 1, 'repeated changes must never launch a second helper');
+      assert.equal(document.querySelector('.master input').disabled, true, 'slow startup keeps the lifecycle guard active');
+      open(3); await settle();
+      assert.ok(document.querySelector('.gesture-catalog'), 'navigation remains usable during slow startup');
+      open(0); await settle();
+      assert.equal(document.querySelector('.power-summary').dataset.state, 'starting', 'pending native startup never claims success');
+      finishStart({ ok: true }); await settle(); deferStart = false;
       assert.equal(stored.enabled, true);
+      assert.equal(document.querySelector('.power-summary').dataset.state, 'starting', 'native launch alone is not an authenticated ready');
       ready(false);
+      assert.equal(document.querySelector('.master').getAttribute('aria-busy'), 'false', 'ready clears pending feedback');
+      open(3); await settle();
+      const continuousRange = document.querySelector('.gesture-controls input[min="12"]');
+      assert.ok(continuousRange, 'use the real continuous gesture setting');
+      continuousRange.focus();
+      const beforeContinuousSaves = saves;
+      for (let index = 0; index < 60; index++) {
+        continuousRange.value = String(20 + index);
+        continuousRange.dispatchEvent(new Event('input', { bubbles: true }));
+        flushSync();
+      }
+      assert.equal(saves, beforeContinuousSaves, 'continuous frames must not normalize and persist every intermediate value');
+      assert.equal(continuousRange.value, '79', 'the live control updates before persistence');
+      assert.equal(document.activeElement, continuousRange, 'rendering must preserve the active input');
+      continuousRange.dispatchEvent(new Event('change', { bubbles: true })); await settle();
+      assert.equal(saves, beforeContinuousSaves + 1, 'release flushes exactly the final input snapshot');
+      assert.equal(stored.mouseGestures.minDistance, 79);
+      for (const index of [4, 3, 4, 3]) { open(index); await settle(); }
+      assert.equal(document.querySelector('.gesture-controls input[min="12"]').value, '79', 'rapid page switches retain the edited value');
+      const finishingRange = document.querySelector('.gesture-controls input[min="12"]');
+      finishingRange.value = '80'; finishingRange.dispatchEvent(new Event('input', { bubbles: true })); flushSync();
+      open(0); await settle();
+      assert.equal(stored.mouseGestures.minDistance, 80, 'switching pages flushes a pending final value');
+      document.querySelector('.runtime-actions .apply').click(); await settle();
+      await new Promise(resolve => setTimeout(resolve, 150)); await settle();
+      assert.equal(stored.enabled, false);
+      const startsBeforeSaveFailure = startCalls;
+      failSaves = true;
+      document.querySelector('.runtime-actions .apply').click(); await settle();
+      await new Promise(resolve => setTimeout(resolve, 150)); await settle();
+      assert.equal(startCalls, startsBeforeSaveFailure, 'a failed master-switch save never starts the helper');
+      assert.equal(document.querySelector('.master input').checked, false, 'failed persistence rolls the switch back');
+      assert.equal(document.querySelector('.master input').disabled, false, 'failed persistence releases the lifecycle guard');
+      failSaves = false;
+      document.querySelector('.runtime-actions .apply').click(); await settle();
+      await new Promise(resolve => setTimeout(resolve, 150)); await settle(); ready(false);
+
       const unmountedLogin = deferred(), unmountedAdmin = deferred();
       startupReads.push(unmountedLogin); adminStartupReads.push(unmountedAdmin);
       window.dispatchEvent(new Event('focus')); await settle();
