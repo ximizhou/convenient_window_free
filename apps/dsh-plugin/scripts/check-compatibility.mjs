@@ -107,19 +107,6 @@ export function followUp(rows, publishedAt, run) {
     : 'check-build';
 }
 
-// A dist-tag can move long after the original version was uploaded.
-export function recentRelease(packument, now = Date.now()) {
-  const version = packument['dist-tags']?.latest;
-  assert(isExactVersion(version), 'Invalid npm latest');
-  const published = Date.parse(packument.time?.[version]);
-  const modified = Date.parse(packument.time?.modified);
-  assert(
-    Number.isFinite(published) && Number.isFinite(modified),
-    'Missing npm timestamps',
-  );
-  return now - Math.max(published, modified) <= 7 * 86400000 ? version : null;
-}
-
 async function load(url, binary = false) {
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(30000) });
@@ -161,15 +148,14 @@ async function readCatalogPackage(pkg) {
 
 async function main(args) {
   const market = args[0] === '--market';
-  const recent = args[1] === '--recent';
   if (
     args.length &&
     (!market ||
       args.length > 2 ||
-      (args.length === 2 && !recent && !isExactVersion(args[1])))
+      (args.length === 2 && !isExactVersion(args[1])))
   )
     throw Error(
-      'Usage: check-compatibility.mjs [--market [published-version | --recent]]',
+      'Usage: check-compatibility.mjs [--market [published-version]]',
     );
   const source = JSON.parse(
     await readFile(new URL('../package.json', import.meta.url)),
@@ -184,13 +170,7 @@ async function main(args) {
   );
   const npm = `${registry}/${source.name}`;
   const packument = market ? await load(npm) : null;
-  const version = recent
-    ? recentRelease(packument)
-    : (args[1] ?? source.version);
-  if (version === null) {
-    console.log(JSON.stringify({ next: 'skip-no-recent-change' }));
-    return;
-  }
+  const version = args[1] ?? source.version;
   if (market)
     assert.equal(
       packument['dist-tags'].latest,
@@ -258,11 +238,7 @@ async function main(args) {
   console.log(JSON.stringify(report, null, 2));
   if (report.market?.some((row) => !row.ok)) {
     console.error(`Market not synchronized: ${report.next}. Do not republish.`);
-    // The scheduled workflow treats normal upstream queueing as a warning.
-    process.exitCode =
-      recent && ['await-next-build', 'await-build'].includes(report.next)
-        ? 2
-        : 1;
+    process.exitCode = 1;
   }
 }
 

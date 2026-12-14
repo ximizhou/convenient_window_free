@@ -171,7 +171,7 @@ npm.cmd publish "$pkg" --access public --tag beta --registry=https://registry.np
 **已收录包升级**：社区[定时构建](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/.github/workflows/build-site.yml)按北京时间每天 10:23 排队，实际开始和完成时间可能延后。[采集脚本](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/scripts/probe-npm.mjs)读取 npm `latest` 对应版本和 `engines.dsh`。发布普通版本无需重复申请收录，也不能靠改 GitHub Release 正文刷新兼容标签。
 
 1. 确认 `latest` 后立刻运行 `npm run check:market -- <正式插件版本>`，例如 `npm run check:market -- 0.3.1`。版本必须匹配线上 `latest`。核对网站 `plugins.json` 和 `index.json`、jsDelivr 的 `index.json`，以及校验 SHA-512 后从 npm `dsh-plugin-catalog` 原包读取的这两份文件（需 `tar`）。
-2. 未齐时标记「市场待同步」，保留固定版本安装方法，不重复发包。[只读复查工作流](../../.github/workflows/dsh-market.yml)计划于北京时间每天 17:47 检查 npm 元数据，最近 7 天有变更才复查目录；也可手动传入正式插件版本，不受 7 天限制。看报告的 `next`：`await-next-build` / `await-build` 等待采集；`check-build` 核实任务；`check-listing` 查登记条目；`check-distribution` 核对各渠道缓存和分发进度。
+2. 仅在发布插件新版或转正式版当次核对，不安排定时复查。预发布未更改 npm `latest` 时，以当前正式版为市场基准，另验预发布 TGZ。未齐时标记「市场待同步」，保留固定版本安装方法，不重复发包。报告的 `next` 区分等待采集、构建异常、登记异常和分发延迟。
 3. `request-targeted-refresh` 表示发布时间之后启动的定时任务已成功，但五处仍不匹配。先确认 `latest` 在该轮采集前已生效，稍后重查排除缓存；仍然异常再用报告的 `maintainerRequest` 请求维护者按完整子目录 URL 定向刷新。脚本不会发送请求。
 4. `verify-ui` 仅表示数据一致。另用隔离环境验证发现页、已安装卡片的兼容标签、一键安装和重启后的侧栏加载。
 

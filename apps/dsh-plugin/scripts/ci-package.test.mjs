@@ -5,12 +5,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { setPackageVersion } from "./ci-package.mjs";
 import * as ciPackage from "./ci-package.mjs";
-import {
-  checkHosts,
-  marketRows,
-  followUp,
-  recentRelease,
-} from "./check-compatibility.mjs";
+import { checkHosts, marketRows, followUp } from "./check-compatibility.mjs";
 
 const name = "dsh-convenient-window";
 const range = "0.2.2-rc.5 || 0.3.0-rc.1";
@@ -140,22 +135,6 @@ test("incomplete catalogs never count as synchronized or justify a targeted refr
   assert.equal(followUp(rows, published, run), "check-listing");
   rows[0].entry = null;
   assert.equal(followUp(rows, published, run), "check-listing");
-});
-
-test("scheduled checks use the registry latest and include a recent dist-tag promotion", () => {
-  const version = "0.3.1";
-  const old = "2026-12-01T01:00:00Z";
-  const now = Date.parse("2026-12-14T10:00:00Z");
-  const metadata = {
-    "dist-tags": { latest: version },
-    time: { [version]: old, modified: old },
-  };
-  assert.equal(recentRelease(metadata, now), null);
-  metadata.time.modified = "2026-12-14T09:30:00Z";
-  assert.equal(recentRelease(metadata, now), version);
-  delete metadata.time[version];
-  assert.throws(() => recentRelease(metadata, now));
-  assert.throws(() => recentRelease({ "dist-tags": {} }, now));
 });
 
 test("an installed old engine declaration fails before native validation", async (t) => {
