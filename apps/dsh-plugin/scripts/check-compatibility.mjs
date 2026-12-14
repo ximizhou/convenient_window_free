@@ -22,13 +22,18 @@ const indexes = [
   'https://cdn.jsdelivr.net/npm/dsh-plugin-catalog/index.json',
 ];
 
-export function checkHosts(range, feed, tags) {
+function hostVersions(feed, tags) {
   // The Windows stable channel can ship an RC ahead of npm's `latest`.
   const desktop = /^version:[ \t]*(['"]?)([^'"\s]+)\1[ \t]*\r?$/m.exec(
     feed,
   )?.[2];
   const targets = { windows: desktop, latest: tags.latest };
   if (Object.hasOwn(tags, 'next')) targets.next = tags.next;
+  return targets;
+}
+
+export function checkHosts(range, feed, tags) {
+  const targets = hostVersions(feed, tags);
   const pins = range?.split('||').map((v) => v.trim());
   assert(
     pins?.every(isExactVersion),
@@ -45,6 +50,21 @@ export function checkHosts(range, feed, tags) {
     );
   }
   return targets;
+}
+
+// Host support and catalog propagation can fail independently after publication.
+export function marketHosts(range, feed, tags) {
+  try {
+    return { hosts: checkHosts(range, feed, tags) };
+  } catch (error) {
+    if (!(error instanceof assert.AssertionError)) throw error;
+    return { hosts: hostVersions(feed, tags), hostError: error.message };
+  }
+}
+
+export async function checkReleaseHosts(range) {
+  const [feed, tags] = await Promise.all([load(windows), load(npmTags)]);
+  return checkHosts(range, feed, tags);
 }
 
 export function marketRows(pkg, list, ...feeds) {
@@ -192,13 +212,13 @@ async function main(args) {
       'npm engines.dsh differs from source',
     );
   const [feed, tags] = await Promise.all([load(windows), load(npmTags)]);
-  const hosts = checkHosts(pkg.engines?.dsh, feed, tags);
   const report = {
     checkedAt: new Date().toISOString(),
     name: pkg.name,
     version,
     engines: pkg.engines,
-    hosts,
+    ...(market ? marketHosts(pkg.engines?.dsh, feed, tags) :
+      { hosts: checkHosts(pkg.engines?.dsh, feed, tags) }),
     sources: { windows, npmTags },
   };
   if (market) {
@@ -236,6 +256,10 @@ async function main(args) {
     }
   }
   console.log(JSON.stringify(report, null, 2));
+  if (report.hostError) {
+    console.error(report.hostError);
+    process.exitCode = 1;
+  }
   if (report.market?.some((row) => !row.ok)) {
     console.error(`Market not synchronized: ${report.next}. Do not republish.`);
     process.exitCode = 1;

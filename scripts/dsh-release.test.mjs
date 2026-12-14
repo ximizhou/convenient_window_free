@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { allowed, main, registryState, repo, validate, verifyArchive } from './dsh-release.mjs';
+import { allowed, checkUpstream, main, registryState, repo, validate, verifyArchive } from './dsh-release.mjs';
 
 const name = 'dsh-convenient-window';
 const version = '0.3.1';
@@ -23,6 +23,18 @@ test('only stable, canonical versions and an exact digest may be used', () => {
   for (const v of ['v0.3.1','0.3.1-beta.1','../0.3.1','01.0.0','0.3.1\n','1; echo'])
     assert.throws(() => validate(v,digest));
   assert.throws(() => validate(version,'a'.repeat(63)));
+});
+
+test('a newly published GitHub RC blocks a stale archive even before feeds refresh', () => {
+  const releases = [
+    {tag_name:'dsh-v0.3.0-rc.1', published_at:'2026-12-12T12:06:13Z'},
+    {tag_name:'dsh-v0.3.0-rc.2', published_at:'2026-12-14T08:36:36Z'},
+    {tag_name:'dsh-v0.3.0', draft:true, published_at:'2026-12-15T12:00:00Z'},
+  ];
+  assert.throws(() => checkUpstream('0.3.0-rc.1', releases), /GitHub 0\.3\.0-rc\.2/);
+  assert.throws(() => checkUpstream('0.3.0-rc.20', releases));
+  assert.throws(() => checkUpstream('0.3.0-rc.2', []));
+  assert.equal(checkUpstream('0.3.0-rc.1 || 0.3.0-rc.2', releases), '0.3.0-rc.2');
 });
 
 test('promotion checks bytes, source, metadata, smoke and hooks', () => {

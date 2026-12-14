@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { setPackageVersion } from "./ci-package.mjs";
 import * as ciPackage from "./ci-package.mjs";
-import { checkHosts, marketRows, followUp } from "./check-compatibility.mjs";
+import { checkHosts, marketHosts, marketRows, followUp } from "./check-compatibility.mjs";
 
 const name = "dsh-convenient-window";
 const range = "0.2.2-rc.5 || 0.3.0-rc.1";
@@ -29,6 +29,15 @@ test("the Windows feed and npm latest/next are independent release targets", () 
     /0\.3\.0-rc\.10/,
   );
   assert.doesNotThrow(() => checkHosts(range, feed, { latest: tags.latest }));
+});
+
+test("a new host blocks release without suppressing market diagnostics", () => {
+  const feed = "version: 0.3.0-rc.2";
+  assert.throws(() => checkHosts(range, feed, tags), /missing from engines/);
+  const report = marketHosts(range, feed, tags);
+  assert.equal(report.hosts.windows, "0.3.0-rc.2");
+  assert.match(report.hostError, /missing from engines/);
+  assert.deepEqual(marketHosts(`${range} || 0.3.0-rc.2`, feed, tags), { hosts: report.hosts });
 });
 
 test("empty feeds, missing tags and unbounded host declarations never pass", () => {

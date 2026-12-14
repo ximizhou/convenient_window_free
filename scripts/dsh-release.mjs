@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
+import { checkReleaseHosts } from '../apps/dsh-plugin/scripts/check-compatibility.mjs';
 
 export const repo = 'ximizhou/convenient_window_free';
 const name = 'dsh-convenient-window';
@@ -140,12 +141,29 @@ function inspectRegistry(version, digest) {
   return state;
 }
 
+export function checkUpstream(range, releases) {
+  const release = releases.filter(r => !r.draft && /^dsh-v\d+\.\d+\.\d+(?:-rc\.\d+)?$/.test(r.tag_name))
+    .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))[0];
+  assert.ok(release && Number.isFinite(Date.parse(release.published_at)), 'Cannot identify the latest DSH release');
+  const version = release.tag_name.slice('dsh-v'.length);
+  assert.ok(range.split('||').some(pin => pin.trim() === version),
+    `DSH GitHub ${version} missing from engines.dsh. Test the host before publishing.`);
+  return version;
+}
+
 export async function main(mode, env = process.env) {
   assert.ok(['candidate', 'verify', 'publish'].includes(mode));
   if (mode === 'publish') assert.ok(allowed(env), 'Only the designated OIDC workflow may publish');
   const { DSH_VERSION: version, DSH_SHA256: digest } = env;
   const { archive, file, release, manifest } = githubPackage(version, digest, mode === 'candidate');
   const state = inspectRegistry(version, digest);
+  // Recheck the accepted archive on both jobs. A newer host must not block readback of an existing version.
+  if (state === 'publish') {
+    const range = manifest.engines.dsh;
+    const github = checkUpstream(range, download('https://api.github.com/repos/deepseek-ai/deepseek-harness/releases', true));
+    const hosts = await checkReleaseHosts(range);
+    console.error('Verified DSH hosts:', { github, ...hosts });
+  }
   if (mode === 'candidate') {
     assert.ok(!release.prerelease || state === 'publish', 'npm is already live but GitHub is a pre-release');
     console.log(JSON.stringify({ state, release, manifest }));

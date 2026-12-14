@@ -39,7 +39,9 @@
 
 ## 安装
 
-首次安装先打开一次 DSH，让它创建 `desktop` 配置。安装或升级前，从系统托盘**退出 DSH**。安装 **0.3.2** 请用下面的 GitHub 方式，npm 命令仍指向上一版。
+**先确认宿主版本。** 插件 0.3.2 尚未声明兼容 DSH `0.3.0-rc.2`。使用该宿主请等待适配版。上表所列宿主可以从 GitHub 或 npm 安装同一份 0.3.2。
+
+首次安装先打开一次 DSH，让它创建 `desktop` 配置。安装或升级前，从系统托盘**退出 DSH**。
 
 ### 从 GitHub 下载并安装
 
@@ -52,13 +54,11 @@ dsh plugin --profile desktop add "file:$pkg" --ignore-scripts
 
 ### 从 npm 安装
 
-以下命令安装的是 **0.3.1**，不会更新到 0.3.2。
-
 ```powershell
-dsh plugin --profile desktop add dsh-convenient-window@0.3.1 --ignore-scripts --registry=https://registry.npmjs.org/
+dsh plugin --profile desktop add dsh-convenient-window@0.3.2 --ignore-scripts --registry=https://registry.npmjs.org/
 ```
 
-[npm 0.3.1](https://www.npmjs.com/package/dsh-convenient-window/v/0.3.1) 不依赖社区市场的索引刷新。
+[npm 0.3.2](https://www.npmjs.com/package/dsh-convenient-window/v/0.3.2) 不依赖社区市场的索引刷新。
 
 各版本的来源与校验值见[发布记录](../../docs/release.md#dsh-plugin-releases)。安装时保持联网，不加 `--offline`，因为 DSH 可能还需核对其他插件的依赖。
 
@@ -161,19 +161,13 @@ CI 原生探针明确区分 `status-smoke` 和 `elevated-token-guard`：提升�
 
 为已验收的插件提交创建 `dsh-v<插件版本>` Tag，并将实装验收通过的 `.tgz` 附在 GitHub Pre-release 中。桌面和 DSH 插件共用[产品 Releases 入口](https://github.com/ximizhou/convenient_window_free/releases)。
 
-将同一个 `.tgz` 发布到所选 npm 渠道。候选需要测试分发时用 `beta`；转正式后由发布者将已验收的同一包发布到 `latest`。先预览包名、版本和文件清单，再由发布者在自己的终端执行发布；不要在转正式时重打包。下面为候选频道示例，正式发布时改用 `--tag latest`。将路径换成本次验收文件。
+GitHub 转为正式版后，在 `main` 手动运行 [npm 发布工作流](../../.github/workflows/publish-dsh.yml)，填写插件版本（不含 `dsh-v`）及验收原包的 SHA-256。先选 `verify`，核对构建提交和宿主，再以相同参数选 `publish`。工作流通过 `production` 环境的 npm Trusted Publisher 发布同一份 TGZ 至 `latest`，不重新打包，也不更改 `beta`。宿主声明缺失时，先适配和实测，再准备新候选。
 
-```powershell
-$pkg = (Resolve-Path -LiteralPath '<本轮验收的 .tgz>').Path
-npm.cmd publish "$pkg" --dry-run --access public --tag beta --registry=https://registry.npmjs.org/
-npm.cmd publish "$pkg" --access public --tag beta --registry=https://registry.npmjs.org/
-```
-
-发布者按 npm 提示完成登录和双重验证。发布后查询所选标签的实际指向，匿名下载 npm 和 GitHub 两边的包，核对大小及 SHA-256，再在全新的 DSH `desktop` 配置按发布页命令试装。`npm publish --dry-run` 只预览，不代表已经发布。见 [npm 发布说明](https://docs.npmjs.com/cli/v11/commands/npm-publish/)。
+发布后核对 npm 版本、标签和来源证明，匿名下载 npm 和 GitHub 两边的包，核对大小及 SHA-256，再在全新的 DSH `desktop` 配置按上面的命令试装。遇到超时先查注册表并运行 `verify`。详情见[发布流程](../../docs/release.md#dsh-plugin-releases)。
 
 **已收录包升级**：社区[定时构建](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/.github/workflows/build-site.yml)按北京时间每天 10:23 排队，实际开始和完成时间可能延后。[采集脚本](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/scripts/probe-npm.mjs)读取 npm `latest` 对应版本和 `engines.dsh`。发布普通版本无需重复申请收录，也不能靠改 GitHub Release 正文刷新兼容标签。
 
-1. 确认 `latest` 后立刻运行 `npm run check:market -- <正式插件版本>`，例如 `npm run check:market -- 0.3.1`。版本必须匹配线上 `latest`。核对网站 `plugins.json` 和 `index.json`、jsDelivr 的 `index.json`，以及校验 SHA-512 后从 npm `dsh-plugin-catalog` 原包读取的这两份文件（需 `tar`）。
+1. 确认 `latest` 后立刻运行 `npm run check:market -- <正式插件版本>`，例如 `npm run check:market -- 0.3.2`。版本必须匹配线上 `latest`。核对网站 `plugins.json` 和 `index.json`、jsDelivr 的 `index.json`，以及校验 SHA-512 后从 npm `dsh-plugin-catalog` 原包读取的这两份文件（需 `tar`）。`hostError` 表示宿主兼容检查失败，与市场采集进度分别处理。
 2. 仅在发布插件新版或转正式版当次核对，不安排定时复查。预发布未更改 npm `latest` 时，以当前正式版为市场基准，另验预发布 TGZ。未齐时标记「市场待同步」，保留固定版本安装方法，不重复发包。报告的 `next` 区分等待采集、构建异常、登记异常和分发延迟。
 3. `request-targeted-refresh` 表示发布时间之后启动的定时任务已成功，但五处仍不匹配。先确认 `latest` 在该轮采集前已生效，稍后重查排除缓存；仍然异常再用报告的 `maintainerRequest` 请求维护者按完整子目录 URL 定向刷新。脚本不会发送请求。
 4. `verify-ui` 仅表示数据一致。另用隔离环境验证发现页、已安装卡片的兼容标签、一键安装和重启后的侧栏加载。
