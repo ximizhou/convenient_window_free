@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from "svelte";
   import { translator } from "./i18n";
   import type { GesturePoint } from "./types";
 
@@ -10,6 +11,16 @@
   $: ui = translator(english ? "en-US" : "zh-CN");
 
   let drawing: GesturePoint[] = [];
+  let livePath = "";
+  let pendingPath = "";
+  let frame: number | undefined;
+
+  function clearPreview(): void {
+    if (frame !== undefined) cancelAnimationFrame(frame);
+    frame = undefined;
+    pendingPath = livePath = "";
+  }
+  onDestroy(clearPreview);
 
   function pointFromEvent(event: PointerEvent): GesturePoint {
     const rect = (event.currentTarget as SVGSVGElement).getBoundingClientRect();
@@ -22,27 +33,44 @@
   function pointerDown(event: PointerEvent): void {
     if (!recording || event.button !== 0) return;
     (event.currentTarget as SVGSVGElement).setPointerCapture(event.pointerId);
+    clearPreview();
     drawing = [pointFromEvent(event)];
+    livePath = pendingPath = path(drawing);
   }
 
   function pointerMove(event: PointerEvent): void {
     if (!drawing.length || !(event.currentTarget as SVGSVGElement).hasPointerCapture(event.pointerId)) return;
     const point = pointFromEvent(event);
     const previous = drawing[drawing.length - 1];
-    if (Math.hypot(point.x - previous.x, point.y - previous.y) >= 0.008) drawing = [...drawing, point];
+    if (Math.hypot(point.x - previous.x, point.y - previous.y) < 0.008) return;
+    // Sample every point, but publish only one preview per frame.
+    drawing.push(point);
+    pendingPath += " " + segment(point, drawing.length - 1);
+    if (frame === undefined) {
+      frame = requestAnimationFrame(() => {
+        frame = undefined;
+        livePath = pendingPath;
+      });
+    }
   }
 
   function pointerUp(event: PointerEvent): void {
     if (!drawing.length) return;
     const svg = event.currentTarget as SVGSVGElement;
     if (svg.hasPointerCapture(event.pointerId)) svg.releasePointerCapture(event.pointerId);
-    const completed = [...drawing, pointFromEvent(event)];
+    const completed = drawing;
+    completed.push(pointFromEvent(event));
     drawing = [];
+    clearPreview();
     if (completed.length >= 3) onRecord(completed);
   }
 
+  function segment(point: GesturePoint, index: number): string {
+    return `${index ? "L" : "M"} ${point.x * 100} ${point.y * 100}`;
+  }
+
   function path(points: GesturePoint[]): string {
-    return points.map((point, index) => `${index ? "L" : "M"} ${point.x * 100} ${point.y * 100}`).join(" ");
+    return points.map(segment).join(" ");
   }
 </script>
 
@@ -58,8 +86,8 @@
 >
   <path class="guide" d="M 12 50 H 88 M 50 12 V 88" />
   {#if sample.length}<path class="saved" d={path(sample)} />{/if}
-  {#if drawing.length}<path class="live" d={path(drawing)} />{/if}
-  {#if !sample.length && !drawing.length}
+  {#if livePath}<path class="live" d={livePath} />{/if}
+  {#if !sample.length && !livePath}
     <text x="50" y="47">{ui("gestureCanvasHoldLeft")}</text><text class="small" x="50" y="57">{ui("gestureCanvasDrawStroke")}</text>
   {/if}
 </svg>

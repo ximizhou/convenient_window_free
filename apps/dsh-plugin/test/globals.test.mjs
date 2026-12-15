@@ -69,6 +69,7 @@ function fixture({ view = {}, search = '', language = 'en-US', dispatch } = {}) 
   const message = { textContent: '' };
   const context = {
     module: { exports: {} },
+    queueMicrotask,
     AbortController,
     EventTarget,
     Event,
@@ -140,6 +141,49 @@ async function bootPanel(f) {
   assert.ok(bridge, 'the actual panel boot must configure its host bridge');
   return bridge;
 }
+
+test('login flags share one snapshot without reusing a pending read on refocus', async () => {
+  const first = deferred();
+  let reads = 0;
+  const f = fixture({
+    dispatch({ data }) {
+      if (data?.op === 'login')
+        return ++reads === 1 ? first.promise : response({ enabled: false, admin: true });
+    },
+  });
+  const bridge = await bootPanel(f);
+  const initial = Promise.all([bridge.getStartup(), bridge.getAdminStartup()]);
+  assert.equal(reads, 1);
+  await Promise.resolve();
+  const next = await Promise.all([bridge.getAdminStartup(), bridge.getStartup()]);
+  assert.equal(reads, 2);
+  assert.deepEqual(next.map(v => v.enabled), [true, false]);
+  first.resolve(response({ enabled: true, admin: false }));
+  assert.deepEqual((await initial).map(v => v.enabled), [true, false]);
+});
+
+test('login writes split snapshots and failed reads can be retried', async () => {
+  const ops = [];
+  let enabled = false;
+  const f = fixture({
+    dispatch({ data }) {
+      if (data?.action !== 'native') return;
+      ops.push(data.op);
+      if (ops.length === 1) return response({ error: 'unavailable' }, false);
+      if (data.op === 'set-login') enabled = data.data;
+      return response({ enabled, admin: false });
+    },
+  });
+  const bridge = await bootPanel(f);
+  const failed = await Promise.all([bridge.getAdminStartup(), bridge.getStartup()]);
+  assert.ok(failed.every(v => v.enabled === null && v.error));
+  const calls = await Promise.all([
+    bridge.getStartup(), bridge.setStartup(true), bridge.getStartup(),
+    bridge.getAdminStartup(), bridge.setStartup(false), bridge.getStartup(),
+  ]);
+  assert.deepEqual(calls.map(v => v.enabled), [false, true, true, false, false, false]);
+  assert.deepEqual(ops, ['login', 'login', 'set-login', 'login', 'set-login', 'login']);
+});
 
 test('fresh view follows system default language without auto-persisting a preference', async (t) => {
   for (const [language, expectZh, expectCancel] of [

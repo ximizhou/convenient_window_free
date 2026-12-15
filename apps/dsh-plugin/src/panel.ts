@@ -88,9 +88,22 @@ async function boot() {
         ? INTERACTION_TIMEOUT_MS
         : undefined,
     );
+  // A refresh asks for both flags synchronously. A later focus needs a fresh
+  // snapshot even if the previous request is still in flight.
+  let loginSnapshot: ReturnType<typeof native> | undefined;
+  const readLogin = () => {
+    if (loginSnapshot) return loginSnapshot;
+    const snapshot = native('login');
+    loginSnapshot = snapshot;
+    queueMicrotask(() => {
+      if (loginSnapshot === snapshot) loginSnapshot = undefined;
+    });
+    return snapshot;
+  };
   const login = async (op: string, admin = false, value?: boolean) => {
     try {
-      const v = await native(op, value);
+      if (op !== 'login') loginSnapshot = undefined;
+      const v = await (op === 'login' ? readLogin() : native(op, value));
       return { enabled: admin ? v.admin : v.enabled };
     } catch (e) {
       return { enabled: null, error: (e as Error).message };
