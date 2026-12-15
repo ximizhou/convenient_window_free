@@ -24,6 +24,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use supervisor::{HelperProcess, StartResult, StopResult};
+use tauri::async_runtime::Mutex as AsyncMutex;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WindowEvent};
@@ -88,10 +89,11 @@ impl DesktopPaths {
 struct DesktopState {
     paths: DesktopPaths,
     helper: Arc<Mutex<HelperProcess>>,
-    settings_write_lock: Mutex<()>,
+    settings_write_lock: Arc<AsyncMutex<()>>,
     shutdown_started: AtomicBool,
     login_start_pending: AtomicBool,
     startup_lock: Arc<Mutex<()>>,
+    config_sync_lock: Arc<AsyncMutex<()>>,
 }
 
 #[derive(Serialize)]
@@ -338,9 +340,28 @@ async fn stop_helper(state: State<'_, DesktopState>) -> Result<StopResult, Strin
     .map_err(|error| format!("helper 停止任务失败：{error}"))?
 }
 
+// Reserve the FIFO slot asynchronously, then keep it with the blocking job.
+// Dropping a caller's future must not release the slot while its disk write runs.
+async fn settings_io<T: Send + 'static>(
+    queue: Arc<AsyncMutex<()>>,
+    operation: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    let guard = queue.lock_owned().await;
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = guard;
+        operation()
+    })
+    .await
+    .map_err(|_| "storageFailed".to_string())?
+}
+
 #[tauri::command]
-fn load_config(state: State<'_, DesktopState>) -> Result<Option<Value>, String> {
-    storage::read_json_with_backup(&state.paths.settings_path)
+async fn load_config(state: State<'_, DesktopState>) -> Result<Option<Value>, String> {
+    let path = state.paths.settings_path.clone();
+    settings_io(Arc::clone(&state.settings_write_lock), move || {
+        storage::read_json_with_backup(&path)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -358,21 +379,21 @@ async fn startup_items(request: Value, state: State<'_, DesktopState>) -> Result
 }
 
 #[tauri::command]
-fn save_config(settings: Value, state: State<'_, DesktopState>) -> Result<(), String> {
-    let _guard = state
-        .settings_write_lock
-        .lock()
-        .map_err(|_| "配置写入锁已损坏".to_string())?;
-    storage::write_json_with_backup(&state.paths.settings_path, &settings)
+async fn save_config(settings: Value, state: State<'_, DesktopState>) -> Result<(), String> {
+    let path = state.paths.settings_path.clone();
+    settings_io(Arc::clone(&state.settings_write_lock), move || {
+        storage::write_json_with_backup(&path, &settings)
+    })
+    .await
 }
 
 #[tauri::command]
 async fn config_sync(request: Value, state: State<'_, DesktopState>) -> Result<Value, String> {
     let payload = state.paths.helper_payload_dir.clone();
     let profile = state.paths.app_data_dir.join("webdav");
-    let lock = state.startup_lock.clone();
+    let guard = Arc::clone(&state.config_sync_lock).lock_owned().await;
     tauri::async_runtime::spawn_blocking(move || {
-        let _guard = lock.lock().map_err(|_| "busy")?;
+        let _guard = guard;
         let helper = supervisor::validate_payload(&payload).map_err(|_| "needsHelper")?;
         config_sync_bridge::request(helper, profile, request)
     })
@@ -380,73 +401,93 @@ async fn config_sync(request: Value, state: State<'_, DesktopState>) -> Result<V
     .map_err(|_| "unavailable")?
 }
 #[tauri::command]
-fn sync_read(state: State<'_, DesktopState>) -> Result<Value, String> {
-    let _guard = state.settings_write_lock.lock().map_err(|_| "busy")?;
-    config_sync_store::read(&state.paths.settings_path)
+async fn sync_read(state: State<'_, DesktopState>) -> Result<Value, String> {
+    let path = state.paths.settings_path.clone();
+    settings_io(Arc::clone(&state.settings_write_lock), move || {
+        config_sync_store::read(&path)
+    })
+    .await
 }
 #[tauri::command]
-fn sync_commit(
+async fn sync_commit(
     settings: Value,
     expected: String,
     preferences: Value,
     fallback: Value,
     state: State<'_, DesktopState>,
 ) -> Result<Value, String> {
-    let _guard = state.settings_write_lock.lock().map_err(|_| "busy")?;
-    config_sync_store::commit(
-        &state.paths.settings_path,
-        &state.paths.app_data_dir.join("webdav-import-backup.json"),
-        settings,
-        &expected,
-        preferences,
-        fallback,
-    )
-}
-#[tauri::command]
-fn sync_restore(expected: String, state: State<'_, DesktopState>) -> Result<Value, String> {
-    let _guard = state.settings_write_lock.lock().map_err(|_| "busy")?;
-    config_sync_store::restore(
-        &state.paths.settings_path,
-        &state.paths.app_data_dir.join("webdav-import-backup.json"),
-        &expected,
-    )
-}
-
-#[tauri::command]
-fn read_config_file(path: String) -> Result<String, String> {
-    storage::read_config_file(Path::new(&path))
-}
-
-#[tauri::command]
-fn write_config_file(path: String, content: String) -> Result<(), String> {
-    storage::write_config_file(Path::new(&path), &content)
-}
-
-#[tauri::command]
-fn diagnostics(state: State<'_, DesktopState>) -> Result<DesktopDiagnostics, String> {
-    let mut helper = state
-        .helper
-        .lock()
-        .map_err(|_| "helper 进程状态锁已损坏".to_string())?;
-    let running = helper.running();
-    let helper_path = state
-        .paths
-        .helper_payload_dir
-        .join(supervisor::helper_executable_name());
-    Ok(DesktopDiagnostics {
-        app_data_dir: path_string(&state.paths.app_data_dir),
-        settings_path: path_string(&state.paths.settings_path),
-        helper_data_dir: path_string(&state.paths.helper_data_dir),
-        helper_path: path_string(&helper_path),
-        helper_running: running,
-        helper_payload_bytes: supervisor::payload_size(&state.paths.helper_payload_dir),
-        last_exit_code: helper.last_exit_code(),
-        last_error: helper.last_error(),
-        log_tail: supervisor::log_tail(
-            &state.paths.helper_data_dir.join("magic-corners-helper.log"),
-            80,
-        ),
+    let path = state.paths.settings_path.clone();
+    let backup = state.paths.app_data_dir.join("webdav-import-backup.json");
+    settings_io(Arc::clone(&state.settings_write_lock), move || {
+        config_sync_store::commit(&path, &backup, settings, &expected, preferences, fallback)
     })
+    .await
+}
+#[tauri::command]
+async fn sync_restore(expected: String, state: State<'_, DesktopState>) -> Result<Value, String> {
+    let path = state.paths.settings_path.clone();
+    let backup = state.paths.app_data_dir.join("webdav-import-backup.json");
+    settings_io(Arc::clone(&state.settings_write_lock), move || {
+        config_sync_store::restore(&path, &backup, &expected)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn read_config_file(path: String, state: State<'_, DesktopState>) -> Result<String, String> {
+    settings_io(Arc::clone(&state.settings_write_lock), move || {
+        storage::read_config_file(Path::new(&path))
+    })
+    .await
+}
+
+#[tauri::command]
+async fn write_config_file(
+    path: String,
+    content: String,
+    state: State<'_, DesktopState>,
+) -> Result<(), String> {
+    settings_io(Arc::clone(&state.settings_write_lock), move || {
+        storage::write_config_file(Path::new(&path), &content)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn diagnostics(state: State<'_, DesktopState>) -> Result<DesktopDiagnostics, String> {
+    let paths = state.paths.clone();
+    let process = Arc::clone(&state.helper);
+    tauri::async_runtime::spawn_blocking(move || {
+        let (running, last_exit_code, last_error) = {
+            let mut helper = process
+                .lock()
+                .map_err(|_| "helper 进程状态锁已损坏".to_string())?;
+            (
+                helper.running(),
+                helper.last_exit_code(),
+                helper.last_error(),
+            )
+        };
+        let helper_path = paths
+            .helper_payload_dir
+            .join(supervisor::helper_executable_name());
+        Ok(DesktopDiagnostics {
+            app_data_dir: path_string(&paths.app_data_dir),
+            settings_path: path_string(&paths.settings_path),
+            helper_data_dir: path_string(&paths.helper_data_dir),
+            helper_path: path_string(&helper_path),
+            helper_running: running,
+            helper_payload_bytes: supervisor::payload_size(&paths.helper_payload_dir),
+            last_exit_code,
+            last_error,
+            log_tail: supervisor::log_tail(
+                &paths.helper_data_dir.join("magic-corners-helper.log"),
+                80,
+            ),
+        })
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 fn resolve_helper_payload_dir(app: &AppHandle) -> Result<PathBuf, String> {
@@ -682,10 +723,11 @@ pub fn run() {
             app.manage(DesktopState {
                 paths,
                 helper: Arc::new(Mutex::new(HelperProcess::default())),
-                settings_write_lock: Mutex::new(()),
+                settings_write_lock: Arc::new(AsyncMutex::new(())),
                 shutdown_started: AtomicBool::new(false),
                 login_start_pending: AtomicBool::new(login_requests_admin(std::env::args())),
                 startup_lock: Arc::new(Mutex::new(())),
+                config_sync_lock: Arc::new(AsyncMutex::new(())),
             });
             adjustment_hud::start(app.handle())?;
             #[cfg(windows)]
@@ -757,6 +799,9 @@ pub fn run() {
         }
     });
 }
+
+#[cfg(test)]
+mod command_io_tests;
 
 #[cfg(test)]
 mod tests {

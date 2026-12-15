@@ -15,6 +15,7 @@ mod windows_lifecycle;
 #[allow(dead_code)]
 #[path = "../../../../shared/windows_process.rs"]
 mod windows_process;
+mod work_queue;
 #[allow(dead_code)]
 mod supervisor {
     include!("../../../desktop/src-tauri/src/supervisor.rs");
@@ -30,12 +31,13 @@ mod login {
 }
 use serde_json::{json, Value};
 use std::{
+    collections::HashMap,
     fs,
     io::{self, BufRead, Write},
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, Ordering},
-        Mutex,
+        Arc, Mutex,
     },
     time::{Duration, Instant},
 };
@@ -115,8 +117,16 @@ fn hud_language(state: tauri::State<'_, DesktopState>) -> String {
         .map(|x| x.clone())
         .unwrap_or("en-US".into())
 }
-fn run_request(app: &AppHandle, op: &str, v: &Value) -> Result<Value, String> {
+fn run_request(
+    app: &AppHandle,
+    op: &str,
+    v: &Value,
+    is_cancelled: &dyn Fn() -> bool,
+) -> Result<Value, String> {
     let s = app.state::<DesktopState>();
+    if is_cancelled() || s.shutdown_started.load(Ordering::Acquire) {
+        return Err("cancelled".into());
+    }
     let en = english(&s);
     let label = if en {
         "Convenient Window · DSH"
@@ -128,10 +138,18 @@ fn run_request(app: &AppHandle, op: &str, v: &Value) -> Result<Value, String> {
     match op {
         "config-sync" => {
             let exe = supervisor::validate_payload(payload)?;
-            config_sync_bridge::request(exe, data()?.join("webdav"), v.clone())
+            config_sync_bridge::request_cancellable(
+                exe,
+                data()?.join("webdav"),
+                v.clone(),
+                is_cancelled,
+            )
         }
         "start" | "elevation" => {
             let mut helper = s.helper.lock().map_err(|_| "busy")?;
+            if is_cancelled() || s.shutdown_started.load(Ordering::Acquire) {
+                return Err("cancelled".into());
+            }
             let r = if op == "start" {
                 helper.start(payload, dir)
             } else {
@@ -283,7 +301,7 @@ fn run_request(app: &AppHandle, op: &str, v: &Value) -> Result<Value, String> {
                 (_, false, false) => "关闭登录时的管理员权限请求吗？",
             };
             if !msg(app, label, format!("{desired}\n\nConvenient Window (DSH)")) {
-                return run_request(app, "login", &Value::Null);
+                return run_request(app, "login", &Value::Null, is_cancelled);
             }
             if on {
                 let profile = installed_profile().map_err(|e| e.to_string())?;
@@ -312,7 +330,7 @@ fn run_request(app: &AppHandle, op: &str, v: &Value) -> Result<Value, String> {
                 login::disable()
             }
             .map_err(|e| e.to_string())?;
-            run_request(app, "login", &Value::Null)
+            run_request(app, "login", &Value::Null, is_cancelled)
         }
         _ => Err("invalid-command".into()),
     }
@@ -358,36 +376,106 @@ fn login_launch() -> Result<(), String> {
     Ok(())
 }
 fn service(app: AppHandle) {
-    let (tx, rx) = std::sync::mpsc::sync_channel(16);
-    let close = app.clone();
-    std::thread::spawn(move || {
-        let input = io::stdin();
-        for line in input.lock().lines() {
-            let Ok(line) = line else { break };
-            if line.len() > 1024 * 1024 || tx.send(line).is_err() {
-                break;
+    struct Request {
+        value: Value,
+        cancelled: Arc<AtomicBool>,
+    }
+    let stopped = Arc::new(AtomicBool::new(false));
+    let pending = Arc::new(Mutex::new(HashMap::<String, Arc<AtomicBool>>::new()));
+    let worker = || {
+        let app = app.clone();
+        let stopped = stopped.clone();
+        let pending = pending.clone();
+        move |request: Request| {
+            let v = request.value;
+            let cancelled =
+                || stopped.load(Ordering::Acquire) || request.cancelled.load(Ordering::Acquire);
+            let result = run_request(&app, v["op"].as_str().unwrap_or(""), &v["data"], &cancelled);
+            if v["op"] == "config-sync" {
+                if let Ok(mut requests) = pending.lock() {
+                    requests.remove(v["id"].as_str().unwrap_or(""));
+                }
+            }
+            if !stopped.load(Ordering::Acquire) && !write_response(&v["id"], result) {
+                stopped.store(true, Ordering::Release);
+                app.exit(0);
             }
         }
-        close.exit(0);
-    });
-    for line in rx {
+    };
+    let (control, _control_worker) = work_queue::lane(16, stopped.clone(), worker());
+    let (sync, sync_worker) = work_queue::lane(4, stopped.clone(), worker());
+    let input = io::stdin();
+    let mut input = input.lock();
+    loop {
+        let mut line = String::new();
+        // Bound allocation before parsing, including a line without a newline.
+        let read = std::io::Read::take(&mut input, 1024 * 1024 + 1).read_line(&mut line);
+        if !matches!(read, Ok(n) if n > 0 && n <= 1024 * 1024) {
+            break;
+        }
         let Ok(v) = serde_json::from_str::<Value>(&line) else {
             break;
         };
-        let result = run_request(&app, v["op"].as_str().unwrap_or(""), &v["data"]);
-        let response = match result {
-            Ok(data) => json!({"id":v["id"],"ok":true,"data":data}),
-            Err(e) => json!({"id":v["id"],"ok":false,"error":e}),
-        };
-        let mut out = io::stdout().lock();
-        if writeln!(out, "{response}")
-            .and_then(|_| out.flush())
-            .is_err()
-        {
+        let Some(id) = v["id"].as_str().filter(|id| id.len() <= 128) else {
             break;
+        };
+        if v["op"] == "cancel-config-sync" {
+            if let Some(target) = v["data"]["id"].as_str() {
+                if let Ok(requests) = pending.lock() {
+                    if let Some(cancelled) = requests.get(target) {
+                        cancelled.store(true, Ordering::Release);
+                    }
+                }
+            }
+            continue;
+        }
+        let is_sync = v["op"] == "config-sync";
+        let cancelled = Arc::new(AtomicBool::new(false));
+        if is_sync {
+            let Ok(mut requests) = pending.lock() else {
+                break;
+            };
+            if requests.contains_key(id) {
+                break;
+            }
+            requests.insert(id.to_owned(), cancelled.clone());
+        }
+        let queue = if is_sync { &sync } else { &control };
+        if let Err(error) = queue.try_send(Request {
+            value: v,
+            cancelled,
+        }) {
+            let request = match error {
+                std::sync::mpsc::TrySendError::Full(request)
+                | std::sync::mpsc::TrySendError::Disconnected(request) => request,
+            };
+            if is_sync {
+                if let Ok(mut requests) = pending.lock() {
+                    requests.remove(request.value["id"].as_str().unwrap_or(""));
+                }
+            }
+            if !write_response(&request.value["id"], Err("native-busy".into())) {
+                break;
+            }
         }
     }
+    stopped.store(true, Ordering::Release);
+    drop(sync);
+    drop(control);
+    // The sync worker cancels and reaps its short process. Do not join a control
+    // worker waiting in a native dialog; exiting the app closes that surface.
+    let _ = sync_worker.join();
     app.exit(0);
+}
+fn write_response(id: &Value, result: Result<Value, String>) -> bool {
+    let response = match result {
+        Ok(data) => json!({"id":id,"ok":true,"data":data}),
+        Err(error) => json!({"id":id,"ok":false,"error":error}),
+    };
+    let mut out = io::stdout().lock();
+    writeln!(out, "{response}")
+        .and_then(|_| out.flush())
+        .is_ok()
 }
 fn main() {
     if windows_process::current_elevated().unwrap_or(true) {

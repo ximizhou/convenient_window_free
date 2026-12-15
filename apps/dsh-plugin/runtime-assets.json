@@ -1,14 +1,13 @@
 {
-  "version": "0.6.14",
+  "version": "0.6.15",
   "sourceRepository": "https://github.com/ximizhou/convenient_window_free",
-  "sourceCommit": "fb02745a69098b90758c871eb6182a7844b42c23",
-  "release": "https://github.com/ximizhou/convenient-window-helper-releases/releases/tag/v0.6.14",
+  "sourceCommit": "ac17ae975faea2ad2036ed493ea14c6deb528a98",
   "platform": "win32-x64",
   "files": [
     {
-      "name": "magic-corners-helper.exe",
-      "bytes": 5980672,
-      "sha256": "65fef3f8db7c78ff2526ed6222b4e97ba23ce45d5f31868389b25ebdaadd6bf6"
+      "name": "HELPER-LICENSE.txt",
+      "bytes": 4763,
+      "sha256": "dca8d91b9ec4cca210d13aa0eb66a03aaa996197b031c65177f2430193523f17"
     },
     {
       "name": "libunwind.dll",
@@ -16,14 +15,15 @@
       "sha256": "13bf4e99b0193634ebdeb0bbdeff9753b39f1d04799183f664111014aabf4c2c"
     },
     {
+      "name": "magic-corners-helper.exe",
+      "bytes": 5983744,
+      "sha256": "d052614320eb3d02d3cceef25b31a9a65716323fc87b336722d11139200d79b1"
+    },
+    {
       "name": "std-1439d7de5ba07eaa.dll",
       "bytes": 5323776,
       "sha256": "c7f190b9237e136ff73501f70aa4fb97feafa4914b37d362bab3dc9f9e30ebba"
-    },
-    {
-      "name": "HELPER-LICENSE.txt",
-      "bytes": 4763,
-      "sha256": "dca8d91b9ec4cca210d13aa0eb66a03aaa996197b031c65177f2430193523f17"
     }
-  ]
+  ],
+  "development": true
 }

@@ -4,13 +4,15 @@ use sha2::{Digest, Sha256};
 use std::{
     io::{Read, Write},
     path::PathBuf,
-    process::{Command, Stdio},
+    process::{Child, Command, Stdio},
     time::{Duration, Instant},
 };
 const CAPABILITY: &str = "CW_CONFIG_SYNC_PROTOCOL_V1";
 const LIMIT: usize = 1024 * 1024 + 16 * 1024;
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
     fn native_bridge_retains_exact_gesture_coordinates() {
         let values = [
@@ -23,6 +25,58 @@ mod tests {
         for (expected, actual) in values.iter().zip(decoded.iter()) {
             assert_eq!(expected.to_bits(), actual.to_bits());
         }
+    }
+
+    #[test]
+    fn cancellation_before_validation_never_starts_a_process() {
+        let result = request_cancellable(
+            PathBuf::from("missing-config-sync-helper"),
+            PathBuf::new(),
+            json!({"action":"status"}),
+            || true,
+        )
+        .unwrap();
+        assert_eq!(result["error"]["code"], "unavailable");
+    }
+
+    #[test]
+    fn cancellable_bridge_child_fixture() {
+        // Invoked only by the cancellation test below. Keeping stdin unread
+        // also proves that cancellation releases a blocked request writer.
+        if std::env::var_os("CW_SYNC_CANCEL_FIXTURE").is_some() {
+            std::thread::sleep(Duration::from_secs(60));
+        }
+    }
+
+    #[test]
+    fn cancelling_active_request_reaps_child_and_preserves_uncertain_write() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        let mut command = Command::new(std::env::current_exe().unwrap());
+        command
+            .args([
+                "--exact",
+                "config_sync_bridge::tests::cancellable_bridge_child_fixture",
+            ])
+            .env("CW_SYNC_CANCEL_FIXTURE", "1")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            command.creation_flags(0x08000000);
+        }
+        let mut child = command.spawn().unwrap();
+        let polls = AtomicUsize::new(0);
+        let started = Instant::now();
+        let result = run_child(&mut child, vec![b' '; LIMIT], || {
+            polls.fetch_add(1, Ordering::SeqCst) > 0
+        })
+        .unwrap();
+        assert_eq!(result["error"]["code"], "writeUncertain");
+        assert!(child.try_wait().unwrap().is_some(), "child must be reaped");
+        assert!(started.elapsed() < Duration::from_secs(3));
     }
 }
 fn failure(code: &str) -> Value {
@@ -87,12 +141,29 @@ pub fn verify_helper(helper: &std::path::Path) -> Result<(), String> {
     Ok(())
 }
 pub fn request(helper: PathBuf, profile: PathBuf, request: Value) -> Result<Value, String> {
+    request_cancellable(helper, profile, request, || false)
+}
+
+/// Cancellation after spawn does not prove that a remote write was undone.
+/// Preserve the existing uncertain-write result and reap the short-lived child.
+pub fn request_cancellable(
+    helper: PathBuf,
+    profile: PathBuf,
+    request: Value,
+    is_cancelled: impl Fn() -> bool,
+) -> Result<Value, String> {
+    if is_cancelled() {
+        return Ok(failure("unavailable"));
+    }
     let input = serde_json::to_vec(&request).map_err(|_| "invalidRequest")?;
     if input.len() > LIMIT {
         return Ok(failure("tooLarge"));
     }
     if verify_helper(&helper).is_err() {
         return Ok(failure("needsHelper"));
+    }
+    if is_cancelled() {
+        return Ok(failure("unavailable"));
     }
     let mut command = Command::new(helper);
     command
@@ -110,8 +181,30 @@ pub fn request(helper: PathBuf, profile: PathBuf, request: Value) -> Result<Valu
         Ok(c) => c,
         Err(_) => return Ok(failure("unavailable")),
     };
-    let mut stdin = child.stdin.take().ok_or("unavailable")?;
-    let stdout = child.stdout.take().ok_or("unavailable")?;
+    run_child(&mut child, input, is_cancelled)
+}
+
+fn run_child(
+    child: &mut Child,
+    input: Vec<u8>,
+    is_cancelled: impl Fn() -> bool,
+) -> Result<Value, String> {
+    // Bind the short process before sending any request. Closing the host's
+    // handles (including a forced host exit) must not leave remote IO running.
+    #[cfg(windows)]
+    let _job = match crate::windows_lifecycle::ChildJob::assign(child) {
+        Ok(job) => job,
+        Err(_) => {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Ok(failure("unavailable"));
+        }
+    };
+    let (Some(mut stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Ok(failure("unavailable"));
+    };
     let writer = std::thread::spawn(move || stdin.write_all(&input));
     let reader = std::thread::spawn(move || {
         let mut b = Vec::new();
@@ -122,6 +215,13 @@ pub fn request(helper: PathBuf, profile: PathBuf, request: Value) -> Result<Valu
     });
     let start = Instant::now();
     let status = loop {
+        if is_cancelled() {
+            let _ = child.kill();
+            let _ = child.wait();
+            let _ = writer.join();
+            let _ = reader.join();
+            return Ok(failure("writeUncertain"));
+        }
         match child.try_wait() {
             Ok(Some(s)) => break s,
             Ok(None) if start.elapsed() < Duration::from_secs(55) => {

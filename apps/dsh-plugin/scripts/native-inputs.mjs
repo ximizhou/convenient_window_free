@@ -11,6 +11,7 @@ export async function nativeInputs() {
     'native/Cargo.lock',
     'native/build.rs',
     'native/src/main.rs',
+    'native/src/work_queue.rs',
     'native/rust-toolchain.toml',
     'native/tauri.conf.json',
     'native/capabilities/adjustment-hud.json',

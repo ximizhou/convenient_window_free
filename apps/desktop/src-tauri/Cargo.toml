@@ -25,6 +25,9 @@ tauri-plugin-opener = "2"
 tungstenite = "0.26"
 uuid = { version = "1", features = ["v4"] }
 
+[dev-dependencies]
+tauri = { version = "2", features = ["test"] }
+
 [target.'cfg(windows)'.dependencies]
 winreg = "0.55"
 windows = { version = "0.58", features = [

@@ -29,6 +29,7 @@ fn main() {
         "../../desktop/src-tauri/src/windows_lifecycle.rs",
         "../../desktop/src-tauri/src/supervisor.rs",
         "../../../shared/windows_process.rs",
+        "../../../shared/config_sync_bridge.rs",
     ] {
         println!("cargo:rerun-if-changed={shared}");
     }
