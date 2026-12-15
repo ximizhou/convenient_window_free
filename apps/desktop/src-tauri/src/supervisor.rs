@@ -16,6 +16,7 @@ const TOKEN_FILE: &str = "auth-token";
 const INSTANCE_CONFLICT: &str = "HELPER_INSTANCE_CONFLICT";
 const HELPER_ADDRESS: &str = "127.0.0.1:56873";
 const START_TIMEOUT: Duration = Duration::from_secs(6);
+const CONNECT_TIMEOUT: Duration = Duration::from_millis(350);
 const STOP_TIMEOUT: Duration = Duration::from_secs(3);
 
 #[derive(Debug, Serialize)]
@@ -244,7 +245,8 @@ impl HelperProcess {
         self.last_error = None;
         self.last_exit_code = None;
 
-        let deadline = Instant::now() + START_TIMEOUT;
+        let started = Instant::now();
+        let deadline = started + START_TIMEOUT;
         loop {
             self.refresh();
             if self.child.is_none() {
@@ -264,9 +266,17 @@ impl HelperProcess {
                 return Err(message);
             }
 
+            // A previous session's token can exist before the new listener does.
+            // Bound early TCP probes only; authentication keeps its full timeout.
+            let probing = cfg!(windows) && started.elapsed() < Duration::from_millis(400);
+            let timeout = if probing {
+                Duration::from_millis(35)
+            } else {
+                CONNECT_TIMEOUT
+            };
             if let Ok(token) = read_valid_token(&data_dir.join(TOKEN_FILE)) {
                 let pid = self.child.as_ref().ok_or("Helper exited")?.id();
-                if let Ok(socket) = ready_socket(&token, pid) {
+                if let Ok(socket) = ready_socket_with_timeout(&token, pid, timeout) {
                     self.broker = Some(crate::command_broker::CommandBroker::start(
                         socket,
                         token.clone(),
@@ -291,7 +301,7 @@ impl HelperProcess {
                 self.last_error = Some(message.clone());
                 return Err(message);
             }
-            std::thread::sleep(Duration::from_millis(80));
+            std::thread::sleep(Duration::from_millis(if probing { 20 } else { 80 }));
         }
     }
 
@@ -542,7 +552,15 @@ pub(crate) fn ready_socket(
     token: &str,
     pid: u32,
 ) -> Result<tungstenite::WebSocket<TcpStream>, String> {
-    let mut socket = connect_authenticated(token)?;
+    ready_socket_with_timeout(token, pid, CONNECT_TIMEOUT)
+}
+
+fn ready_socket_with_timeout(
+    token: &str,
+    pid: u32,
+    timeout: Duration,
+) -> Result<tungstenite::WebSocket<TcpStream>, String> {
+    let mut socket = connect_authenticated_with_timeout(token, timeout)?;
     let message = socket
         .read()
         .map_err(|error| format!("helper 就绪消息读取失败：{error}"))?;
@@ -606,10 +624,17 @@ fn send_helper_stop(mut socket: tungstenite::WebSocket<TcpStream>) -> Result<(),
 pub(crate) fn connect_authenticated(
     token: &str,
 ) -> Result<tungstenite::WebSocket<TcpStream>, String> {
+    connect_authenticated_with_timeout(token, CONNECT_TIMEOUT)
+}
+
+fn connect_authenticated_with_timeout(
+    token: &str,
+    timeout: Duration,
+) -> Result<tungstenite::WebSocket<TcpStream>, String> {
     let address: SocketAddr = HELPER_ADDRESS
         .parse()
         .map_err(|error| format!("helper 地址无效：{error}"))?;
-    let stream = TcpStream::connect_timeout(&address, Duration::from_millis(350))
+    let stream = TcpStream::connect_timeout(&address, timeout)
         .map_err(|error| format!("helper IPC 连接失败：{error}"))?;
     stream
         .set_read_timeout(Some(Duration::from_millis(750)))
