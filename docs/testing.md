@@ -1,5 +1,9 @@
 # Testing
 
+## DSH 0.3.4 on Windows x64
+
+On December 15, 2026, the [GitHub archive](release-notes/dsh-0.3.4.md) passed both a clean install and an upgrade from 0.3.3 in isolated DSH `0.3.0-rc.2` profiles. All 27 installed files matched the archive. Checks covered the sidebar, language switching, the separate move/resize and edge hiding controls, import preview, minimizing the host, restart and removal. These checks used the downloaded archive, not the community catalog.
+
 ## DSH 0.3.3 on Windows x64
 
 On December 14, 2026, we tested the [0.3.3 archive](release-notes/dsh-0.3.3.md) in two isolated desktop profiles without version exemptions:

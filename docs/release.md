@@ -1,8 +1,8 @@
 # Release Process
 
-[Desktop 0.6.14](release-notes/0.6.14.md) for Windows 11 x64 is the current stable release. On December 14, 2026 the original desktop and helper releases were promoted in place after acceptance. Anonymous downloads matched the accepted files by size and SHA-256. The desktop was built from `f021e029dc7f17350649fa083cbc42b8cf55c61e` with the helper from `fb02745a69098b90758c871eb6182a7844b42c23`.
+[Desktop 0.6.15](release-notes/0.6.15.md) is the current stable release for Windows 11 x64. On December 15, 2026, the desktop and helper releases were promoted in place. Anonymous downloads matched the accepted files by size and SHA-256. Desktop and DSH were built from `474040c456da3f5bf1e8b3d5c6a9ad8d6fad6dc5` with the helper from `80b7d91470360637df683d4b8c81d943c41f48e7`.
 
-[Version 0.6.13](release-notes/0.6.13.md) is the previous stable release. Its desktop build and helper runtime are pinned to `94743e2b386ccefaa2140c48d5d79433976afc28`.
+[Version 0.6.14](release-notes/0.6.14.md) is the previous stable release. Its desktop build came from `f021e029dc7f17350649fa083cbc42b8cf55c61e` and its helper from `fb02745a69098b90758c871eb6182a7844b42c23`. [Version 0.6.13](release-notes/0.6.13.md) used `94743e2b386ccefaa2140c48d5d79433976afc28` for both.
 
 Give each major feature its own heading in the versioned notes, with an entry point, defaults and a concrete use case. Check the rendered “What's new” section and both homepages. Correct copy in the notes and existing release body only; compare tag, Latest status, asset IDs, sizes and SHA-256 digests before and after. Never rebuild a release for documentation changes.
 
@@ -15,7 +15,9 @@ DSH packages follow an independent [release process](#dsh-plugin-releases). The 
 
 ## DSH plugin releases
 
-[DSH plugin 0.3.3](release-notes/dsh-0.3.3.md) adds support for DeepSeek Harness `0.3.0-rc.2` with the same `0.6.14` engine. The [GitHub release](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.3) points to `8b48a1b0ca4b87b3f7aeb5cce0da0e7126413d0b`. Its 7,253,010-byte archive has SHA-256 `9e16dd53f36cb7e910858d8f0f58e9c20f253309c472fa68ac1d5cd3f02b1e87`. [Fresh installation and upgrade from 0.3.2 on rc.1](testing.md#dsh-033-on-windows-x64) passed without a version exemption. Desktop `v0.6.14` remains Latest.
+[DSH plugin 0.3.4](release-notes/dsh-0.3.4.md) is available on [GitHub](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.4). The 7,296,198-byte archive has SHA-256 `3414a3281b030b8aaf3b22f0fec3c951f50f00998c0f9f967c8453bae68df47d`. [Fresh installation and upgrade](testing.md#dsh-034-on-windows-x64) passed on DSH `0.3.0-rc.2`. Desktop `v0.6.15` remains Latest. As of December 15, npm still provides 0.3.3.
+
+[DSH plugin 0.3.3](release-notes/dsh-0.3.3.md) adds support for DeepSeek Harness `0.3.0-rc.2` with the same `0.6.14` engine. The [GitHub release](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.3) points to `8b48a1b0ca4b87b3f7aeb5cce0da0e7126413d0b`. Its 7,253,010-byte archive has SHA-256 `9e16dd53f36cb7e910858d8f0f58e9c20f253309c472fa68ac1d5cd3f02b1e87`. [Fresh installation and upgrade from 0.3.2 on rc.1](testing.md#dsh-033-on-windows-x64) passed without a version exemption. Desktop `v0.6.14` remained Latest at that time.
 
 On December 14, 2026 at 11:36:36 UTC, [npm 0.3.3](https://www.npmjs.com/package/dsh-convenient-window/v/0.3.3) became `latest` via [Trusted Publishing](https://github.com/ximizhou/convenient_window_free/actions/runs/49276383082). The [provenance record](https://registry.npmjs.org/-/npm/v1/attestations/dsh-convenient-window@0.3.3) identifies the publishing workflow at `c266ce593ebac1f53ce805c249b66744e65399f6`. The upload succeeded, but the initial download check timed out. A [read-only check](https://github.com/ximizhou/convenient_window_free/actions/runs/49278177462) confirmed the same archive without another upload. At 11:37 UTC all five community catalog sources still listed `0.3.1`. Use the versioned install command in the release notes until the catalog refreshes.
 

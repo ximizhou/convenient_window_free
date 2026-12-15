@@ -2,7 +2,7 @@
 
 在 DeepSeek Harness 侧栏集中管理 Windows 窗口：把暂时不用的窗口藏到屏幕边缘，鼠标移近即可唤回；为屏幕边角设置快捷动作，用鼠标手势执行常用操作，并保存和恢复窗口布局。还支持窗口置顶、拖拽缩放、区域截图、截图贴图与文字识别。
 
-**0.3.4 开发候选（尚未发布）**：升级至 0.6.15 窗口引擎与共享设置页。网络同步在独立、有界的顺序队列执行，等待 WebDAV 时仍可查询和关闭窗口助手；超时只取消该次同步。沿用当前宿主兼容范围，正式安装入口仍以已发布的 0.3.3 为准。
+**0.3.4 正式版**：使用 0.6.15 窗口引擎。拖拽缩放有了独立设置页；等待 WebDAV 同步时，仍可查看状态、开启或关闭窗口助手。请从下方 GitHub 发布页下载 0.3.4，npm 目前提供 0.3.3。
 
 **0.3.3 兼容性更新**：支持 DSH `0.3.0-rc.2`，保留原有三个宿主版本。已使用 0.3.2 的用户可直接升级，无需卸载或重新配置。窗口引擎仍为 0.6.14。
 
@@ -34,30 +34,31 @@
 
 | 插件 | 内置窗口引擎 | Windows x64 上声明兼容的 DSH 版本 |
 | --- | --- | --- |
-| **0.3.3** | **0.6.14** | **0.3.0-rc.2**、**0.3.0-rc.1**、**0.2.2-rc.5**、**0.2.2-rc.1** |
+| **0.3.4** | **0.6.15** | 0.3.0-rc.2、0.3.0-rc.1、0.2.2-rc.5、0.2.2-rc.1 |
+| 0.3.3 | 0.6.14 | **0.3.0-rc.2**、**0.3.0-rc.1**、**0.2.2-rc.5**、**0.2.2-rc.1** |
 | 0.3.2 | 0.6.14 | **0.3.0-rc.1**、**0.2.2-rc.5**、**0.2.2-rc.1** |
 | **0.3.1** | **0.6.13** | **0.3.0-rc.1**、**0.2.2-rc.5**、**0.2.2-rc.1** |
 | **0.3.0** | **0.6.13** | **0.2.2-rc.1**、**0.2.2-rc.5**；声明范围不等于两个版本均完成新版实装验收 |
 | [0.2.1（历史版）](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.2.1) | 0.6.12 | 0.2.2-rc.5（Windows 11 x64 已验收）、0.2.2-rc.1（社区适配验证） |
 
-[查看 0.3.3 发布与下载](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.3) · [项目首页](https://github.com/ximizhou/convenient_window_free/blob/main/README.zh-CN.md) · [反馈问题](https://github.com/ximizhou/convenient_window_free/issues/new/choose)
+[查看 0.3.4 发布与下载](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.4) · [项目首页](https://github.com/ximizhou/convenient_window_free/blob/main/README.zh-CN.md) · [反馈问题](https://github.com/ximizhou/convenient_window_free/issues/new/choose)
 
 ## 安装
 
-使用 DSH `0.3.0-rc.2` 时，请安装插件 **0.3.3**。若旧版插件因宿主升级而停用，直接执行下方任一安装命令即可，无需添加版本豁免。
+DSH `0.3.0-rc.2` 支持下方两个版本。要使用本次更新，请选择 GitHub 版 0.3.4。升级时沿用原配置，无需卸载或添加版本豁免。
 
 首次安装先打开一次 DSH，让它创建 `desktop` 配置。安装或升级前，从系统托盘**退出 DSH**。
 
 ### 从 GitHub 下载并安装
 
-从 [0.3.3 GitHub Release](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.3) 下载 `dsh-convenient-window-0.3.3.tgz`，在下载目录执行：
+从 [0.3.4 GitHub Release](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.4) 下载 `dsh-convenient-window-0.3.4.tgz`，在下载目录执行：
 
 ```powershell
-$pkg = (Resolve-Path -LiteralPath '.\dsh-convenient-window-0.3.3.tgz').Path
+$pkg = (Resolve-Path -LiteralPath '.\dsh-convenient-window-0.3.4.tgz').Path
 dsh plugin --profile desktop add "file:$pkg" --ignore-scripts
 ```
 
-### 从 npm 安装
+### 从 npm 安装 0.3.3
 
 ```powershell
 dsh plugin --profile desktop add dsh-convenient-window@0.3.3 --ignore-scripts --registry=https://registry.npmjs.org/
@@ -77,7 +78,7 @@ dsh plugin --profile desktop add dsh-convenient-window@0.3.3 --ignore-scripts --
 找到 DSH 的安装目录，再打开其中的 `resources\runtime\cli\bin` 文件夹，找到 `dsh.cmd`。在 PowerShell 中用其完整路径替换命令开头的 `dsh`。下面的路径是占位示例，需要换成你自己的安装位置：
 
 ```powershell
-$pkg = (Resolve-Path -LiteralPath '.\dsh-convenient-window-0.3.3.tgz').Path
+$pkg = (Resolve-Path -LiteralPath '.\dsh-convenient-window-0.3.4.tgz').Path
 & "你的 DSH 安装目录\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "file:$pkg" --ignore-scripts
 ```
 
@@ -152,7 +153,7 @@ DSH 侧栏 → 独立文档内的桌面 App.svelte + styles.css（同一份源�
 
 - `src/client.js` 只注册 DSH 插槽；隔离文档避免桌面样式、事件和主题污染 DSH。`src/panel.ts` 接宿主功能；`src/globals.js` 仅对本次构建注入传输和偏好适配，不替换 DSH 的全局对象。构建检查桌面组件确实进入成品，拒绝打入 Tauri 渲染 API。
 - `host/panel-controller.js` 复用构建自桌面源码的模型，对写入核对 session/revision，确认回执才显示已应用。同一 Node 进程中、规范化路径相同的 profile 共用写入队列；命令确认后重新读取磁盘 revision，卸载后的异步续体在提交前终止。这不是跨进程锁，外部不协作写入者在最终检查与 rename 之间仍有竞争窗口；已经发起的系统 rename 也没有取消语义。明确损坏的现行或旧配置会尝试隔离，并停止正在运行的助手；停止失败时保留真实运行态与故障信息。旧设置仅用于首次迁移。不向页面发助手 token，不开放计算任意命令或访问任意文件的接口。DSH 与桌面版共用 Rust 窗口引擎；仅更新适配包无需重发桌面版或 uTools。
-- DSH 开发候选 **0.3.4** 需要产品/助手 **0.6.15**；声明兼容 Windows x64 上的 DSH **`0.2.2-rc.1 || 0.2.2-rc.5 || 0.3.0-rc.1 || 0.3.0-rc.2`**。适配包独立版本化，不覆盖已发布的包、标签或资产。
+- DSH 插件 **0.3.4** 需要产品/助手 **0.6.15**；声明兼容 Windows x64 上的 DSH **`0.2.2-rc.1 || 0.2.2-rc.5 || 0.3.0-rc.1 || 0.3.0-rc.2`**。适配包独立版本化，不覆盖已发布的包、标签或资产。
 - 原生常规操作保持单线程 FIFO，WebDAV 使用独立的单线程队列（最多 4 个等待请求）；队列满立即返回 busy，不阻塞路由。Node 侧同时限制 4 个在途同步，保留常规操作容量。响应按请求 ID 对应，取消只作用于指定同步；退出丢弃排队工作并取消、回收在途短进程。已启动的云端写入被取消时仍报告写入结果不确定，不能承诺远端未改变。
 - **每次更新、转测和发布前**在本目录运行 `npm run check:compat`，对照 [DSH Releases](https://github.com/deepseek-ai/deepseek-harness/releases)（包括 RC）。CI 和 `prepack` 在线核对 Windows x64 稳定更新源、`@deepseek-ai/dsh` 的 `latest` 和存在的 `next`，不可只看本机或 npm `latest`。来源不可用或缺少版本即停止。先验证新宿主，再同步 `engines.dsh`、锁文件、兼容测试、版本表和发布说明；不得用通配范围代替适配。
 - 在 `apps/dsh-plugin` 按锁文件准备依赖并运行 `npm test`。按 `runtime-assets.json` 准备固定助手后执行 `npm run stage:helper -- <解压目录>`。需要重建原生宿主时，执行 `npm run build:native -- <与桌面 Cargo.lock 对应的 THIRD-PARTY-NOTICES.txt>`；复用已验收原生宿主时，仍须验证当前输入、二进制和 notices 的哈希。执行 `npm pack` 生成单包，不跳过 `prepack`。运行 `node --test scripts/ci-package.test.mjs`，将最终 TGZ 安装到隔离目录（禁用安装脚本），再用 `node scripts/ci-package.mjs verify <TGZ> <已安装包目录> <产物目录>` 生成校验与来源证据。
