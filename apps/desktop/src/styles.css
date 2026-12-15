@@ -197,7 +197,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .connection i { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); transition: background var(--dur-base), box-shadow var(--dur-base); }
 .connection.connected { color: var(--green); }
 .connection.connected i { background: var(--green); box-shadow: 0 0 0 3px var(--green-bg); }
-.connection span { margin-left: 6px; color: var(--faint-text); font-size: var(--fs-xs); }
 .master { position: relative; margin-left: auto; display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: var(--fs-md); font-weight: 500; }
 .mini-switch { position: relative; display: block; flex: none; }
 .mini-switch::after { content: ""; position: absolute; inset: -5px 0; }

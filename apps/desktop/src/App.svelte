@@ -395,8 +395,6 @@
     ?? settings.mouseGestures.gestures[0];
   let gestureConflict = "";
   let foregroundApp = "";
-  let runtimeSummary = "";
-  $: runtimeSummary = displayReady ? formatCount(ui, displays.length, "displaysDetectedOne", "displaysDetectedMany") : "";
   let lastAction = "";
   let lastMessage: UiStatusKey | string = "waiting";
   let helperError = "";
@@ -510,6 +508,9 @@
     : runtimeState === "stopping" ? "runtimeStopping" : runtimeState === "switching" ? "runtimeSwitching"
     : runtimeState === "running" ? "runtimeRunning" : runtimeState === "starting" ? "runtimeStarting"
     : runtimeState === "disconnected" ? "runtimeDisconnected" : "runtimeOff";
+  $: connectionLabel = runtimeState === "running" ? ui("connected")
+    : runtimeState === "starting" ? ui("connecting") : ui(runtimeLabelKey);
+  $: detectingDisplays = runtimeState === "running" && !displayReady;
 
   onMount(() => {
     initTheme();
@@ -1615,7 +1616,7 @@
 <div class:app-disabled={!settings.enabled} class="app-shell">
   <header class="topbar">
     <div class="brand"><img src="app-icon.png" alt="" /><strong>{ui("brandName")}</strong></div>
-    <div class:connected={helperStatus === "connected"} class="connection"><i></i>{helperStatus === "connected" ? ui("connected") : helperStatus === "connecting" ? ui("connecting") : ui("disconnected")}<span>{displayReady ? (runtimeSummary || ui("statusRuntimeIdle")) : helperStatus === "connecting" ? ui("connecting") : ui("displayPreview")}</span></div>
+    <div class:connected={runtimeState === "running"} class="connection"><i></i>{connectionLabel}</div>
     <label class="master" class:busy={starting || stopping || switchingPrivilege || runtimeState === "starting"} aria-busy={starting || stopping || switchingPrivilege || runtimeState === "starting"}><small class="master-status" aria-live="polite" role="status">{switchingPrivilege ? ui("adminSwitching") : stopping ? ui("runtimeStopping") : starting || runtimeState === "starting" ? ui("runtimeStarting") : ""}</small>{ui("masterState")} <input aria-label={ui("masterState")} checked={settings.enabled} disabled={starting || stopping || switchingPrivilege} on:change={togglePower} type="checkbox" /><span><i aria-hidden="true"></i></span></label>
     <button aria-label={ui("settingsLabel")} title={ui("settingsLabel")} class="theme-toggle settings-toggle" class:active={mode === "more"} aria-expanded={mode === "more"} on:click={() => toggleMode("more")} type="button">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="m9.4 3-.5 2.1-1.8 1-2.1-.6-2.2 3.8 1.6 1.5v2.2l-1.6 1.5L5 18.3l2.1-.6 1.8 1 .5 2.1h4.4l.5-2.1 1.8-1 2.1.6 2.2-3.8-1.6-1.5v-2.2l1.6-1.5-2.2-3.8-2.1.6-1.8-1-.5-2.1z"/><circle cx="11.6" cy="12" r="3.1"/></svg>
@@ -1629,8 +1630,11 @@
   <main bind:this={workspaceElement} class:drawer-open={mode !== null} class:startup-open={mode === "startup"} class:gesture-open={mode === "gestures"} class="workspace">
     <section id="workspace-preview" class="scene" aria-label={ui("displayAndPreview")}>
       <div class="scene-tools">
-        <div class:ready={displayReady} class:pending={!displayReady && helperStatus === "connecting"} class="display-picker" role="status"><i aria-hidden="true" class:ready={displayReady} class:pending={!displayReady && helperStatus === "connecting"}></i><span class="display-status">{displayReady ? formatCount(ui, displays.length, "displayCountOne", "displayCountMany") : helperStatus === "connecting" ? ui("connecting") : ui("displayPreview")}</span></div>
-        {#if mode === "hotzones"}<p>{ui("chooseArea")}</p>{:else if mode === "edge-hide"}<p>{ui("chooseEdge")}</p>{:else if mode === "gestures"}<p>{ui("drawGesture")}</p>{:else}<p>{ui("chooseFeature")}</p>{/if}
+        <div class:ready={displayReady} class:pending={detectingDisplays} class="display-picker" role="status">
+          <i aria-hidden="true" class:ready={displayReady} class:pending={detectingDisplays}></i>
+          <span class="display-status">{displayReady ? formatCount(ui, displays.length, "displayCountOne", "displayCountMany") : detectingDisplays ? ui("detectingDisplays") : ui("displayPreview")}</span>
+        </div>
+        {#if mode === "hotzones"}<p>{ui("chooseArea")}</p>{:else if mode === "edge-hide"}<p>{ui("chooseEdge")}</p>{:else if mode === "gestures"}<p>{ui("drawGesture")}</p>{:else if mode === null}<p>{ui("chooseFeature")}</p>{/if}
       </div>
 
       {#if mode === "floating-stash"}
@@ -1759,9 +1763,9 @@
                 <div class="list-section"><div class="subhead"><div><h2>{ui("pausedApps")}</h2><p>{ui("foreground")}{foregroundApp || ui("noForeground")}</p></div><button class="quiet" on:click={() => addForeground("hotzones")} type="button">+ {ui("addCurrentApp")}</button></div><div class="app-list">{#each settings.pausedApps as app}<div><span>{app}</span><button aria-label={format(ui("removeApp"), { app })} on:click={() => removeApp("hotzones", app)} type="button">×</button></div>{:else}<p class="empty">{ui("noPausedApps")}</p>{/each}</div></div>
               </div>
             {:else if mode === "floating-stash"}
-              <FloatingStashPanel {english} config={settings.floatingStash} mouse={settings.mouseGestures}
+              <FloatingStashPanel {english} {saveFeedback} config={settings.floatingStash} mouse={settings.mouseGestures}
                 master={settings.enabled} supported={helperPlatform ? helperPlatform.capabilities.floatingStash === true : null}
-                connected={helperStatus === "connected"} onChange={(config) => { settings.floatingStash = config; persist(); }}
+                connected={runtimeState === "running"} onChange={(config) => { settings.floatingStash = config; persist(); }}
                 onBind={bindStashGesture} onEdit={editStashGesture} onHotzones={() => toggleMode("hotzones")}
                 onRestore={() => helper.restoreFloatingStash()} />
             {:else if mode === "edge-hide"}

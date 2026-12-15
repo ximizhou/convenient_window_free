@@ -160,7 +160,7 @@
   {/each}
 
   <p class="stage-caption">
-    {!displayReady ? ui("stageWaitingDisplays") : mode === "hotzones" ? ui("stageChooseCorner") : mode === "edge-hide" ? ui("stageOuterEdgesHint") : displays.length > 1 ? ui("stageFocusOneDisplay") : ui("chooseFeature")}
+    {!displayReady ? ui("stageWaitingDisplays") : mode === "hotzones" ? ui("stageChooseCorner") : mode === "edge-hide" ? ui("stageOuterEdgesHint") : displays.length > 1 ? ui("stageFocusOneDisplay") : ""}
   </p>
 </div>
 

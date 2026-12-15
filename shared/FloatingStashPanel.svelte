@@ -3,12 +3,14 @@
   import { gestureDisplayName } from '../apps/desktop/src/gesture-names';
   import { translator } from '../apps/desktop/src/i18n';
   import { circleBinding, floatingDefaults, stashGesture, type FloatingStashSettings, type RestoreResult } from './floating-stash';
+  import type { SaveState } from './save-feedback';
   import FloatingStashPreview from './FloatingStashPreview.svelte';
 
   export let english: boolean;
   export let master: boolean;
   export let connected: boolean;
   export let supported: boolean | null;
+  export let saveFeedback: SaveState = 'idle';
   export let config: FloatingStashSettings;
   export let mouse: MouseGestureSettings;
   export let onChange: (next: FloatingStashSettings) => void;
@@ -27,11 +29,22 @@
   $: gesture = circle ? (english ? 'Draw a circle' : '画圆') : gestureDisplayName(bound!.gesture, ui);
   $: modifiers = (bound?.modifiers ?? ['shift']).map(k => k.charAt(0).toUpperCase() + k.slice(1));
   $: occupied = !bound && (binding === 'occupied' || binding === 'unavailable');
+  $: hasBinding = !!bound || binding === 'paused';
   $: enabled = !!bound && mouse.enabled;
   $: status = supported === false ? (english ? 'This helper does not support floating stash.' : '当前助手不支持悬浮收纳，请使用配套的 Windows 助手。')
     : !config.enabled ? (english ? 'Stash is off. Stashed windows are restored.' : '悬浮收纳已关闭，已收纳的窗口会恢复。')
-    : !master ? (english ? 'Turn on the master switch to use this on your desktop.' : '打开顶部功能总开关后，即可在桌面使用。')
-    : !connected ? (english ? 'Waiting for the helper to connect.' : '等待助手连接，当前可体验预览。') : '';
+    : !master ? (english ? 'The master switch is off.' : '功能总开关已关闭。')
+    : !connected ? (english ? 'Preview only while the helper is offline.' : '助手未就绪，当前仅可预览。')
+    : supported === null ? (english ? 'Checking helper support…' : '正在检查助手支持情况…') : '';
+  $: applied = enabled && !status && saveFeedback === 'applied';
+  $: bindingState = !mouse.enabled ? (english ? 'Mouse gestures off' : '鼠标手势已关闭')
+    : !bound ? (english ? 'Gesture off' : '此手势已关闭')
+    : status ? (english ? 'Inactive' : '未启用')
+    : saveFeedback === 'error' || saveFeedback === 'rejected' ? (english ? 'Save failed' : '保存失败')
+    : saveFeedback === 'saving' ? (english ? 'Saving…' : '正在保存')
+    : saveFeedback === 'waiting' || saveFeedback === 'saved' ? (english ? 'Awaiting confirmation' : '等待助手确认')
+    : applied ? (english ? 'Applied' : '已应用')
+    : english ? 'Switches on' : '开关均已开启';
   $: speeds = [
     ...(config.hoverToOpen ? [{ key: 'hoverDelayMs' as const, label: english ? 'Hover delay' : '悬停延迟', max: 1000 }] : []),
     { key: 'leaveDelayMs' as const, label: english ? 'Leave to hide' : '移开收起', max: 2000 }
@@ -61,13 +74,14 @@
       {#if occupied}
         <p class="attention">{binding === 'occupied' ? (english ? 'Shift + circle is already assigned. Choose another gesture.' : 'Shift + 画圆已有绑定，请在手势中另选。') : (english ? 'Record or select a gesture first.' : '请先录制或选择一个可用的手势。')}</p>
       {:else}
-        <p>{english ? 'Repeat on the expanded window to unstash it.' : '在普通窗口内触发收纳，展开后再次触发即可退出。'}</p>
+        <p>{english ? 'Repeat on the expanded window to unstash.' : '展开后重复手势可解除收纳。'}</p>
+      {/if}
+      {#if hasBinding}
+        <p class="bound" class:applied role="status">{english ? 'Bound' : '已绑定'} · {bindingState}</p>
       {/if}
       <div class="actions">
         {#if !enabled && !occupied}
-          <button class="bind" type="button" disabled={supported === false || !config.enabled} on:click={onBind}>{bound ? (english ? 'Enable gestures' : '开启鼠标手势') : mouse.enabled ? (english ? 'Bind gesture' : '绑定此手势') : (english ? 'Enable & bind' : '开启手势并绑定')}</button>
-        {:else if enabled}
-          <span class="bound">{english ? 'Bound' : '已绑定'}</span>
+          <button class="bind" type="button" disabled={supported === false || !config.enabled} on:click={onBind}>{binding === 'paused' && mouse.enabled ? (english ? 'Enable gesture' : '启用此手势') : hasBinding ? (english ? 'Enable gestures' : '开启鼠标手势') : mouse.enabled ? (english ? 'Bind gesture' : '绑定此手势') : (english ? 'Enable & bind' : '开启手势并绑定')}</button>
         {/if}
         <button class="link" type="button" on:click={onEdit}>{english ? 'Edit gesture' : '编辑手势'}</button>
         <button class="link" type="button" on:click={onHotzones}>{english ? 'Hot corners' : '改用触发角'}</button>
@@ -168,8 +182,10 @@
   .link { font-size: var(--fs-xs); color: var(--accent-soft); padding-block: 4px; }
   .link:hover { text-decoration: underline; text-underline-offset: 3px; }
   .attention { color: var(--amber); }
-  .bound { display: inline-flex; align-items: center; gap: 6px; color: var(--green); }
-  .bound::before { content: ''; width: 6px; height: 6px; border-radius: 100%; background: currentColor; }
+  .shortcut p { text-wrap: balance; }
+  .bound { display: flex; align-items: center; gap: 6px; font-size: var(--fs-xs); }
+  .bound.applied { color: var(--green); }
+  .bound::before { content: ''; flex: 0 0 6px; height: 6px; border-radius: 100%; background: currentColor; }
   .delay, .opacity-row { display: grid; align-items: center; grid-template-columns: minmax(66px, auto) minmax(48px, 1fr) 58px; gap: 8px; min-height: 36px; }
   output { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; text-align: right; }
   small { color: var(--muted); font-size: var(--fs-xs); }

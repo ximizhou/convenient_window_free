@@ -88,7 +88,7 @@ describe("window enhancement UI wiring", () => {
     expect(styles).toContain(".display-picker i.ready");
     expect(monitorStage).toContain("class:preview-monitor={!displayReady}");
     expect(monitorStage).toContain('ui("stageWaitingDisplays")');
-    expect(i18n.zh.stageWaitingDisplays).toBe("等待后台助手识别显示器");
+    expect(i18n.zh.stageWaitingDisplays).toBe("当前仅显示示意图");
   });
 
   it("keeps paused settings editable and preserves a persistent error rail", () => {
