@@ -164,7 +164,15 @@ Push-Location $tauriDir
 try {
   $exitCode = Invoke-Native @("rustup", "run", $desktopToolchain, "cargo", "fmt", "--check")
   if ($exitCode -ne 0) { throw "desktop rustfmt failed with exit code $exitCode" }
-  $exitCode = Invoke-Native @("rustup", "run", $desktopToolchain, "cargo", "test")
+  $previousRunner = $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUNNER
+  try {
+    if (-not $previousRunner) {
+      $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUNNER = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File ../../../scripts/run-desktop-test.ps1'
+    }
+    $exitCode = Invoke-Native @("rustup", "run", $desktopToolchain, "cargo", "test")
+  } finally {
+    $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUNNER = $previousRunner
+  }
   if ($exitCode -ne 0) { throw "desktop Rust tests failed with exit code $exitCode" }
 } finally {
   Pop-Location

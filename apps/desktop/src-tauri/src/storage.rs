@@ -164,6 +164,10 @@ fn replace_file(target: &Path, replacement: &Path, backup: &Path) -> Result<(), 
 #[cfg(not(windows))]
 fn replace_file(target: &Path, replacement: &Path, backup: &Path) -> Result<(), String> {
     if target.exists() {
+        // Unix rename can move a directory aside, destroying the backup contract.
+        if !target.is_file() {
+            return Err(format!("not a settings file: {}", target.display()));
+        }
         let _ = fs::remove_file(backup);
         fs::rename(target, backup)
             .map_err(|error| format!("cannot back up {}: {error}", target.display()))?;

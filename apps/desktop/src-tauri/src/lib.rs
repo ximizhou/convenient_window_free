@@ -499,17 +499,17 @@ fn resolve_helper_payload_dir(app: &AppHandle) -> Result<PathBuf, String> {
         .resource_dir()
         .map_err(|error| format!("无法定位应用资源目录：{error}"))?;
     let packaged = resource_dir.join("helper");
-    if packaged
+    #[cfg(debug_assertions)]
+    if !packaged
         .join(supervisor::helper_executable_name())
         .is_file()
     {
-        return Ok(packaged);
-    }
-    let development = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("resources")
-        .join("helper");
-    if development.exists() {
-        return Ok(development);
+        let development = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("resources")
+            .join("helper");
+        if development.exists() {
+            return Ok(development);
+        }
     }
     Ok(packaged)
 }
