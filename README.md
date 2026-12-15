@@ -28,6 +28,12 @@
 
 </div>
 
+## Preview: 0.6.15
+
+**Move and resize** now has its own panel. Open Settings → Feature entries → Spare entries → Drag. Keep up to six tabs, including Center. **Floating Stash** now responds throughout the inner square, leaving the outer rim for dragging.
+
+[Desktop changes](docs/release-notes/0.6.15.md) · [DSH 0.3.4](docs/release-notes/dsh-0.3.4.md)
+
 ## What's new in 0.6.14
 
 - **Floating Stash** — Numbered icons distinguish windows from the same app. Docked icons fade until you hover. Automatic placement moves only the new or dragged icon when overlap reaches 70%.
