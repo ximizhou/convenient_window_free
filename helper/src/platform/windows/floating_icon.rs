@@ -5,6 +5,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ffi::c_void;
 use std::mem::size_of;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 use windows::core::{w, PCWSTR, PWSTR};
@@ -119,23 +120,15 @@ struct UiState {
     tooltip: Option<TitleTip>,
 }
 
-// The hover poller and the icon's mouse handler share the same painted shape.
+// Click and hover share a setting, never a per-pixel mask of the app artwork.
 #[derive(Clone, Default)]
-pub(super) struct IconHit(Arc<Mutex<HitRegion>>);
-
-#[derive(Default)]
-struct HitRegion {
-    whole_tile: bool,
-    artwork: Vec<bool>,
+pub(super) struct IconHit {
+    whole_tile: Arc<AtomicBool>,
 }
 
 impl IconHit {
     pub fn set_center_only(&self, enabled: bool) {
-        self.0.lock().unwrap_or_else(|e| e.into_inner()).whole_tile = !enabled;
-    }
-
-    fn replace_artwork(&self, artwork: Vec<bool>) {
-        self.0.lock().unwrap_or_else(|e| e.into_inner()).artwork = artwork;
+        self.whole_tile.store(!enabled, Ordering::Relaxed);
     }
 
     pub fn opens(&self, point: Point, size: i32) -> bool {
@@ -143,28 +136,17 @@ impl IconHit {
         {
             return false;
         }
-        let region = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        region.whole_tile || region.artwork_at(point, size)
+        self.whole_tile.load(Ordering::Relaxed) || tile_distance(point, size) < -rim_width(size)
     }
 
     fn title_at(&self, point: Point, size: i32) -> bool {
-        tile_distance(point, size) <= 0.0
-            && !close_hit(point, size)
-            && !self
-                .0
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .artwork_at(point, size)
+        (-rim_width(size)..=0.0).contains(&tile_distance(point, size)) && !close_hit(point, size)
     }
 }
 
-impl HitRegion {
-    fn artwork_at(&self, point: Point, size: i32) -> bool {
-        (0..size).contains(&point.x)
-            && (0..size).contains(&point.y)
-            && self.artwork.len() == (size * size) as usize
-            && self.artwork[(point.y * size + point.x) as usize]
-    }
+// The painted tile occupies 86% of the bitmap. Reserve 7% of its face per side.
+fn rim_width(size: i32) -> f32 {
+    size as f32 * 0.86 * 0.07
 }
 
 struct Icon {
@@ -540,7 +522,7 @@ fn create_icon(
             GetModuleHandleW(None)?,
             None,
         )?;
-        match paint_icon(
+        if let Err(error) = paint_icon(
             icon,
             rect,
             image.hicon,
@@ -551,11 +533,8 @@ fn create_icon(
                 alpha: config.free,
             },
         ) {
-            Ok(artwork) => hit.replace_artwork(artwork),
-            Err(error) => {
-                let _ = DestroyWindow(icon);
-                return Err(error);
-            }
+            let _ = DestroyWindow(icon);
+            return Err(error);
         }
         UI.with(|ui| {
             ui.borrow_mut().icons.insert(
@@ -1234,7 +1213,7 @@ fn place_existing(
         return Ok(());
     }
     if previous.width() != rect.width() || old_dock.is_some() || dock.is_some() {
-        let artwork = paint_icon(
+        paint_icon(
             hwnd(icon),
             rect,
             image,
@@ -1245,7 +1224,6 @@ fn place_existing(
                 alpha,
             },
         )?;
-        with_icon(icon, |item| item.hit.replace_artwork(artwork));
     } else if previous != rect {
         unsafe {
             SetWindowPos(
@@ -1548,7 +1526,7 @@ fn refresh_badges(app: &AppIdentity) {
     }
 }
 
-fn paint_icon(window: HWND, rect: Rect, icon: HICON, look: Appearance) -> Result<Vec<bool>> {
+fn paint_icon(window: HWND, rect: Rect, icon: HICON, look: Appearance) -> Result<()> {
     unsafe {
         let screen = GetDC(HWND::default());
         let result = paint_with_screen_dc(window, rect, icon, screen, look);
@@ -1563,7 +1541,7 @@ unsafe fn paint_with_screen_dc(
     icon: HICON,
     screen: HDC,
     look: Appearance,
-) -> Result<Vec<bool>> {
+) -> Result<()> {
     let memory = CreateCompatibleDC(screen);
     anyhow::ensure!(!memory.0.is_null(), "create floating icon drawing surface");
     let size = rect.width();
@@ -1628,7 +1606,7 @@ unsafe fn paint_with_screen_dc(
     );
     let _ = GdiFlush();
     let light = pixels.to_vec();
-    let artwork = draw_badge(pixels, &dark, &light, size);
+    draw_badge(pixels, &dark, &light, size);
     if let Some(ordinal) = look.badge {
         draw_number(pixels, size, look.dock, ordinal);
     }
@@ -1666,7 +1644,7 @@ unsafe fn paint_with_screen_dc(
     let _ = DeleteObject(bitmap);
     let _ = DeleteDC(memory);
     result?;
-    Ok(artwork)
+    Ok(())
 }
 
 // Keep the HWND in its work area. Alpha-zero pixels pass through to the desktop,
@@ -1805,8 +1783,7 @@ fn draw_number(pixels: &mut [u32], size: i32, edge: Option<Edge>, ordinal: u32) 
     }
 }
 
-fn draw_badge(pixels: &mut [u32], dark: &[u32], light: &[u32], size: i32) -> Vec<bool> {
-    let mut artwork = Vec::with_capacity(pixels.len());
+fn draw_badge(pixels: &mut [u32], dark: &[u32], light: &[u32], size: i32) {
     let half = size as f32 / 2.0;
     for (index, output) in pixels.iter_mut().enumerate() {
         let x = index as i32 % size;
@@ -1825,8 +1802,6 @@ fn draw_badge(pixels: &mut [u32], dark: &[u32], light: &[u32], size: i32) -> Vec
             / 255.0;
         let icon_coverage =
             255 - ((light[index] & 255) as i32 - (dark[index] & 255) as i32).clamp(0, 255);
-        // Test opacity before adding the white tile. A white logo is still artwork.
-        artwork.push(icon_coverage >= 64);
         let behind = (255 - icon_coverage) as f32 / 255.0;
         let alpha = (icon_coverage as f32 + behind * background_alpha).round() as u32;
         let mut premultiplied = alpha.min(255) << 24;
@@ -1837,7 +1812,6 @@ fn draw_badge(pixels: &mut [u32], dark: &[u32], light: &[u32], size: i32) -> Vec
         }
         *output = premultiplied;
     }
-    artwork
 }
 
 #[cfg(test)]
@@ -2142,6 +2116,33 @@ mod tests {
     }
 
     #[test]
+    fn tile_interior_opens_without_artwork_and_the_rim_is_reserved() {
+        let hit = IconHit::default();
+        for size in [32, 44, 55, 64, 88] {
+            let mid = size / 2;
+            for n in size / 6..size - size / 6 {
+                for point in [Point { x: n, y: mid }, Point { x: mid, y: n }] {
+                    assert!(hit.opens(point, size));
+                    assert!(!hit.title_at(point, size));
+                }
+            }
+            for n in [size / 10, size - 1 - size / 10] {
+                for point in [Point { x: n, y: mid }, Point { x: mid, y: n }] {
+                    assert!(!hit.opens(point, size));
+                    assert!(hit.title_at(point, size));
+                }
+            }
+            assert!(!hit.opens(close_center(size), size));
+        }
+        hit.set_center_only(false);
+        assert!(hit.opens(Point { x: 5, y: 22 }, 44));
+        assert!(!hit.opens(close_center(44), 44));
+        assert!(!hit.opens(Point { x: -1, y: 22 }, 44));
+        assert!(!hit.title_at(Point { x: 0, y: 0 }, 44));
+        assert!(!hit.title_at(close_center(44), 44));
+    }
+
+    #[test]
     fn layered_pixels_keep_premultiplied_alpha_and_real_icon_color() {
         let size = 44;
         let length = (size * size) as usize;
@@ -2152,23 +2153,7 @@ mod tests {
         white[center] = black[center];
         let mut rendered = vec![0; length];
         black[center + 1] = 0x00FF_FFFF;
-        let hit = IconHit::default();
-        hit.replace_artwork(draw_badge(&mut rendered, &black, &white, size));
-        assert!(hit.opens(Point { x: 22, y: 22 }, size));
-        assert!(hit.opens(Point { x: 23, y: 22 }, size), "white artwork");
-        assert!(!hit.opens(Point { x: 5, y: 22 }, size), "white tile");
-        assert!(hit.title_at(Point { x: 5, y: 22 }, size));
-        assert!(!hit.title_at(Point { x: 22, y: 22 }, size));
-        assert!(!hit.title_at(Point { x: 0, y: 0 }, size));
-        assert!(!hit.title_at(close_center(size), size));
-        assert!(
-            !hit.opens(Point { x: 20, y: 22 }, size),
-            "transparent margin"
-        );
-        hit.set_center_only(false);
-        assert!(hit.opens(Point { x: 5, y: 22 }, size));
-        assert!(!hit.opens(close_center(size), size));
-        assert!(!hit.opens(Point { x: -1, y: 22 }, size));
+        draw_badge(&mut rendered, &black, &white, size);
         draw_close(&mut rendered, size);
         assert_eq!(rendered[center], 0xFF00_AA22);
         assert_eq!(rendered[0], 0);
