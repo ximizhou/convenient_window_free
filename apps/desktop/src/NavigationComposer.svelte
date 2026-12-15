@@ -397,7 +397,7 @@
   .composer-bubble:has(.composer-bubble-button:focus-visible) { z-index: 30; }
   .composer-stage.measured .composer-bubble { transition: transform var(--dur-mid) var(--ease-out), opacity var(--dur-base) ease; }
   .composer-stage.measured .composer-bubble.dragging { z-index: 8; opacity: 1; transition: none; }
-  .composer-bubble.dragging .composer-bubble-button { background: linear-gradient(180deg, var(--chip-a), var(--chip-b)); --glyph-cutout: var(--chip-b); }
+  .composer-bubble.dragging .composer-bubble-button { background: linear-gradient(180deg, var(--chip-a), var(--chip-b)); }
   .composer-bubble.dim:not(:hover, :focus-within, .dragging) { opacity: .88; }
   .composer-bubble-button {
     position: relative;
@@ -410,7 +410,6 @@
     border-radius: 50%;
     background: linear-gradient(180deg, var(--chip-a), var(--chip-b));
     color: var(--muted);
-    --glyph-cutout: var(--chip-b);
     cursor: grab;
     touch-action: none;
     user-select: none;
@@ -420,12 +419,10 @@
   .composer-bubble-button:hover, .composer-bubble-button:focus-visible { color: var(--accent-soft); border-color: color-mix(in srgb, var(--accent-line) 72%, var(--line)); box-shadow: 0 8px 20px rgba(15, 23, 42, .12), 0 0 0 3px color-mix(in srgb, var(--accent-line) 20%, transparent), inset 0 1px 0 rgba(255, 255, 255, .55); outline: none; }
   .composer-bubble.dragging .composer-bubble-button { cursor: grabbing; color: var(--accent-soft); transform: scale(1.06); box-shadow: 0 18px 34px rgba(15, 23, 42, .22), 0 0 0 1px color-mix(in srgb, var(--accent-line) 42%, transparent), inset 0 1px 0 rgba(255, 255, 255, .55); }
   .composer-bubble.rejected .composer-bubble-button { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 58%, transparent); box-shadow: 0 18px 34px rgba(15, 23, 42, .2), 0 0 0 2px color-mix(in srgb, var(--danger) 52%, transparent), 0 0 24px color-mix(in srgb, var(--danger) 30%, transparent), inset 0 1px 0 rgba(255, 255, 255, .4); }
-  .composer-bubble.dim .composer-bubble-button { background: linear-gradient(180deg, var(--chip-dim-a), var(--chip-dim-b)); box-shadow: 0 1px 1px rgba(15, 23, 42, .03), inset 0 1px 0 rgba(255, 255, 255, .3); --glyph-cutout: var(--chip-dim-b); }
+  .composer-bubble.dim .composer-bubble-button { background: linear-gradient(180deg, var(--chip-dim-a), var(--chip-dim-b)); box-shadow: 0 1px 1px rgba(15, 23, 42, .03), inset 0 1px 0 rgba(255, 255, 255, .3); }
 
   /* 图标与左下角底部页签共用同一份 NavGlyph；这里只按 46px 气泡等比放大，形状不变。 */
-  .composer-bubble-button :global(.nav-icon) { width: 18px; height: 18px; }
   .composer-bubble-button :global(.nav-icon-svg) { width: 20px; height: 20px; }
-  .composer-bubble-button :global(.nav-beauty) { width: 23px; height: 23px; }
 
   .composer-placeholder { z-index: 1; border: 1.5px dashed color-mix(in srgb, var(--accent) 68%, transparent); background: color-mix(in srgb, var(--accent-bg) 62%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-line) 46%, transparent), 0 0 0 4px color-mix(in srgb, var(--accent-line) 10%, transparent); pointer-events: none; transition: transform var(--dur-mid) var(--ease-out); }
 

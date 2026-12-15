@@ -301,16 +301,14 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .mode-nav b { min-width: 0; overflow: hidden; font-size: var(--fs-md); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .mode-nav:has(> button:nth-child(6)) { width: min(680px, 97%); }
 @container (max-width: 665px) {
-  .mode-nav:has(> button:nth-child(6)) button { flex-direction: column; gap: 3px; padding: 2px 0; }
-  .mode-nav:has(> button:nth-child(6)) b { max-width: 100%; flex: none; font-size: var(--fs-2xs); line-height: 1.2; }
-  .mode-nav:has(> button:nth-child(6)) button > :is(.nav-icon, .nav-icon-svg, .nav-beauty) { flex: none; width: 16px; height: 16px; }
+  .mode-nav:has(> button:nth-child(6)) button { flex-direction: column; gap: 2px; padding: 0 2px; }
+  .mode-nav:has(> button:nth-child(6)) b { max-width: 100%; flex: none; font-size: var(--fs-xs); line-height: 14px; }
 }
 /* 场景被抽屉挤窄时压缩间距与字号；再窄时只保留图标，名称仍由 aria-label、title 和焦点提示提供。 */
 @container (max-width: 620px) {
   .mode-nav { width: min(430px, 96%); height: 48px; padding: 3px; }
   .mode-nav button { gap: 4px; padding-inline: 2px; }
   .mode-nav b { font-size: var(--fs-xs); }
-  .mode-nav .nav-icon { width: 15px; height: 15px; }
 }
 @container (max-width: 400px) {
   .mode-nav { width: min(260px, 96%); }
@@ -318,16 +316,50 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
   .mode-nav b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .scene-tools p { display: none; }
 }
-.nav-icon { position: relative; display: block; width: 16px; height: 16px; color: currentColor; }
-.power-icon { border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; }
-.power-icon:after { content: ""; position: absolute; left: 5px; top: -4px; width: 2px; height: 9px; background: currentColor; border-radius: 2px; }
-.corner-icon { border: 2px solid currentColor; border-right: 0; border-bottom: 0; border-radius: 2px 0 0; }
-.corner-icon:after { content: ""; position: absolute; right: -2px; bottom: -2px; width: 6px; height: 6px; border: 2px solid currentColor; border-radius: 50%; }
-.edge-icon { border: 2px solid currentColor; border-radius: 2px; }
-.edge-icon:after { content: ""; position: absolute; left: 5px; top: 0; bottom: 0; border-left: 2px solid currentColor; }
-.gesture-icon:before { content: ""; position: absolute; inset: 2px 1px 1px 2px; border: 2px solid currentColor; border-left-color: transparent; border-radius: 50%; transform: rotate(-28deg); }
-.gesture-icon:after { content: ""; position: absolute; left: 0; bottom: 1px; width: 7px; height: 2px; background: currentColor; transform: rotate(42deg); transform-origin: left center; }
-.more-icon:before { content: ""; position: absolute; top: 50%; left: 50%; width: 4px; height: 4px; border-radius: 50%; background: currentColor; transform: translate(-50%, -50%); box-shadow: -6px 0 0 currentColor, 6px 0 0 currentColor; }
+/*! Lucide 1.92.0 — https://lucide.dev
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+---
+
+The power and move icons are derived from the Feather project.
+
+The MIT License (MIT) for those icons
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+.nav-icon-svg { display: block; flex: none; width: 18px; height: 18px; }
 
 .drawer {
   position: absolute;
@@ -869,7 +901,6 @@ input[type="number"][aria-invalid="true"] { border-color: var(--danger); }
   .scene-tools p { display: none; }
   .mode-nav { width: 100%; }
   .mode-nav button { gap: 5px; }
-  .nav-icon { width: 15px; height: 15px; }
   .gesture-drawer { min-width: 0; }
   .gesture-workbench { grid-template-columns: 1fr; }
   .gesture-library { max-height: 250px; }
@@ -937,9 +968,6 @@ body, .topbar, .drawer, .drawer-head, .mode-nav, .power-facts, .power-orb,
 .settings-toggle { margin-left: 12px; }
 .settings-toggle.active { color: var(--accent-soft); border-color: var(--accent); background: var(--accent-bg); box-shadow: var(--ring-accent), 0 2px 10px color-mix(in srgb, var(--accent) 22%, transparent); }
 .settings-toggle + .theme-toggle { margin-left: 9px; }
-.nav-beauty { width: 21px; height: 21px; flex: none; }
-.mode-nav:has(.nav-beauty) { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }
-.mode-nav:has(.nav-beauty) button { min-width: 0; padding-inline: 2px; }
 .beauty-panel { display: flex; flex-direction: column; gap: 8px; }
 .beauty-intro h2 { margin: 0; font-size: var(--fs-xl); line-height: 1.35; font-weight: 650; letter-spacing: -.02em; color: var(--ink); }
 .beauty-intro p { margin: 4px 0 0; color: var(--muted); line-height: 1.5; font-size: var(--fs-xs); }
@@ -1135,9 +1163,7 @@ body, .topbar, .drawer, .drawer-head, .mode-nav, .power-facts, .power-orb,
 .navigation-settings .navigation-row .navigation-bubble { flex: 1 1 48px; width: auto; max-width: 48px; min-width: 40px; height: 48px; min-height: 48px; }
 .navigation-settings .navigation-row .navigation-bubble-main { width: 100%; height: 100%; min-height: 48px; padding: 0; }
 .navigation-settings .navigation-row .navigation-drop-placeholder { flex: 1 1 48px; width: auto; max-width: 48px; min-width: 40px; height: 48px; min-height: 48px; }
-.nav-icon-svg { display: block; flex: none; width: 18px; height: 18px; color: currentColor; }
 .navigation-row .navigation-bubble-main { position: relative; display: grid; place-items: center; width: 100%; height: 100%; min-height: 48px; padding: 0; text-align: center; }
-.navigation-row .navigation-bubble-main > .nav-icon, .navigation-row .navigation-bubble-main > .nav-icon-svg, .navigation-row .navigation-bubble-main > .nav-beauty { width: 18px; height: 18px; }
 .navigation-row .navigation-bubble-main > .navigation-tooltip { position: absolute; left: 50%; bottom: calc(100% + 9px); z-index: 30; display: grid; width: max-content; max-width: min(220px, calc(100vw - 28px)); gap: 3px; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: color-mix(in srgb, var(--panel) 94%, var(--raised)); box-shadow: 0 10px 26px rgba(27, 44, 78, .18), 0 1px 2px rgba(27, 44, 78, .08); color: var(--ink); text-align: left; opacity: 0; visibility: hidden; pointer-events: none; transform: translate(-50%, 5px) scale(.98); transform-origin: bottom center; transition: opacity var(--dur-fast), transform var(--dur-fast), visibility var(--dur-fast); }
 .navigation-row .navigation-bubble-main > .navigation-tooltip strong { overflow: visible; color: var(--ink); font-size: var(--fs-xs); font-weight: 650; white-space: nowrap; }
 .navigation-row .navigation-bubble-main > .navigation-tooltip small { overflow: visible; color: var(--muted); font-size: var(--fs-3xs); line-height: 1.35; white-space: normal; }
