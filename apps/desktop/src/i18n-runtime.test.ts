@@ -62,15 +62,13 @@ it("keeps every rendered label switchable between Chinese and English", async ()
           if (english) assert.deepEqual(cjk(), [], 'English feature descriptions and controls contain no Chinese');
         }
         navButtons()[2].click(); flushSync(); await settle();
-        assert.deepEqual([...document.querySelectorAll('.window-tab-item .mini-switch input')].map(input => input.getAttribute('aria-label')),
-          english ? ['Enable edge hide', 'Enable dragging'] : ['启用贴边隐藏', '启用拖拽与缩放'], 'both independent switch labels follow the language');
-        const tabs = [...document.querySelectorAll('.window-tabs button[role="tab"]')];
-        assert.deepEqual(tabs.map(tab => tab.textContent.trim()), english ? ['Edge hide', 'Move / resize'] : ['贴边隐藏', '拖拽与缩放']);
-        for (const tab of tabs) {
-          tab.click(); flushSync(); await settle();
-          assert.equal(document.querySelector('.feature-intro-copy h2'), null, 'window feature descriptions do not repeat tab headings');
-          if (english) assert.deepEqual(cjk(), [], 'both English window feature panels contain no Chinese');
-        }
+        assert.equal(document.querySelector('.drawer-title').textContent, english ? 'Edge hide' : '贴边隐藏');
+        assert.equal(document.querySelector('.feature-header-toggle input').getAttribute('aria-label'), english ? 'Enable edge hide' : '启用贴边隐藏');
+        openSettings(); await settle();
+        document.querySelector('.composer-bubble[data-feature-id="window-drag"] button').click(); flushSync(); await settle();
+        assert.equal(document.querySelector('.drawer-title').textContent, english ? 'Move and resize' : '拖拽缩放');
+        assert.equal(document.querySelector('.feature-header-toggle input').getAttribute('aria-label'), english ? 'Enable dragging' : '启用拖拽与缩放');
+        if (english) assert.deepEqual(cjk(), [], 'the drag panel and preview follow the language');
         openSettings(); await settle();
       };
 
@@ -115,7 +113,7 @@ it("keeps every rendered label switchable between Chinese and English", async ()
       localStorage.setItem('convenient-window-language', 'en-US');
       let component = mount(App, { target: document.body });
       flushSync(); await settle();
-      assert.deepEqual(nav(), ['Center', 'Corners', 'Windows', 'Gestures', 'Style', 'Stash'], 'stored English must apply to the bottom tabs');
+      assert.deepEqual(nav(), ['Center', 'Corners', 'Edge', 'Gestures', 'Style', 'Stash'], 'stored English must apply to the bottom tabs');
       // 页签用一词短标签，完整名称留在 title 里；长名称会挤爆抽屉打开后的窄场景。
       assert.ok(navTabs().every((tab) => !tab.text.includes(' ')), 'bottom tabs must use single-word labels: ' + JSON.stringify(navTabs()));
       assert.equal(navTabs().find((tab) => tab.text === 'Style')?.title, 'Appearance', 'the full feature name must stay in the tab title');
@@ -137,17 +135,17 @@ it("keeps every rendered label switchable between Chinese and English", async ()
       localStorage.setItem('convenient-window-language', 'zh-CN');
       component = mount(App, { target: document.body });
       flushSync(); await settle();
-      assert.deepEqual(nav(), ['运行中心', '触发角', '窗口增强', '鼠标手势', '窗口美化', '悬浮收纳'], 'Chinese startup must render Chinese tabs');
+      assert.deepEqual(nav(), ['运行中心', '触发角', '贴边隐藏', '鼠标手势', '窗口美化', '悬浮收纳'], 'Chinese startup must render Chinese tabs');
       openSettings(); await settle();
       assert.ok(composerLabels().includes('触发角'), 'feature entry labels must start in Chinese: ' + JSON.stringify(composerLabels()));
       await chooseLanguage('en-US');
       await assertFeatureControls('en-US');
-      assert.deepEqual(nav(), ['Center', 'Corners', 'Windows', 'Gestures', 'Style', 'Stash'], 'bottom tabs must follow a live language switch');
+      assert.deepEqual(nav(), ['Center', 'Corners', 'Edge', 'Gestures', 'Style', 'Stash'], 'bottom tabs must follow a live language switch');
       assert.ok(composerLabels().includes('Corners'), 'feature entry labels must follow a live language switch: ' + JSON.stringify(composerLabels()));
       assert.deepEqual(cjk(), [], 'a live switch to English must not leave Chinese text: ' + cjk().join(' / '));
       await chooseLanguage('zh-CN');
       await assertFeatureControls('zh-CN');
-      assert.deepEqual(nav(), ['运行中心', '触发角', '窗口增强', '鼠标手势', '窗口美化', '悬浮收纳'], 'bottom tabs must switch back to Chinese');
+      assert.deepEqual(nav(), ['运行中心', '触发角', '贴边隐藏', '鼠标手势', '窗口美化', '悬浮收纳'], 'bottom tabs must switch back to Chinese');
 
       const openPower = () => { navButtons()[0].click(); flushSync(); };
       const emitOcr = async (characters) => {

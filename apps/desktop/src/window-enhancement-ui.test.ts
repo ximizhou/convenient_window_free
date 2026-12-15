@@ -15,7 +15,7 @@ describe("window enhancement UI wiring", () => {
     expect(Object.keys(i18n.en).sort()).toEqual(Object.keys(i18n.zh).sort());
     expect(i18n.zh.power).toBe("运行中心");
     expect(i18n.en.power).toBe("Center");
-    expect(i18n.translator("en-US")("edgeHide")).toBe("Windows");
+    expect(i18n.translator("en-US")("edgeHide")).toBe("Edge hide");
     expect(i18n.format(i18n.zh.sampleCount, { count: 3 })).toBe("3 个样本");
     // 没有保存过选择时跟随系统：zh* 中文，其余英文；已保存的选择优先。
     expect(i18n.resolveInitialLanguage(null, "zh-Hans")).toBe("zh-CN");
@@ -159,7 +159,7 @@ describe("window enhancement UI wiring", () => {
     expect(source).toContain('class="advanced-settings"');
     expect(source).toContain('ui("advancedSettings")');
     expect(source).toContain('role="tablist"');
-    expect(source).toContain('aria-selected={windowEnhancementTab === "edge"}');
+    expect(source).toContain('mode === "window-drag"');
     expect(source).toContain("function handleTabKeydown");
     expect(source).toContain("function handleDrawerKeydown");
     expect(source).toContain("restoreFocus?.isConnected");

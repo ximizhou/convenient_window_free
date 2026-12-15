@@ -10,11 +10,12 @@ export const NAVIGATION_FEATURES = [
   "beautification",
   "floating-stash",
   "window-layouts",
-  "startup"
+  "startup",
+  "window-drag"
 ] as const;
 
-/** 第一行（底部页签）最多显示 5 个功能入口，另保留固定的运行中心。 */
-export const MAX_ACTIVE_NAVIGATION = 5;
+export const MAX_BOTTOM_TABS = 6;
+export const MAX_ACTIVE_NAVIGATION = MAX_BOTTOM_TABS - 1; // 运行中心固定显示
 
 export type NavigationFeatureId = typeof NAVIGATION_FEATURES[number];
 

@@ -10,7 +10,7 @@
 
   const STORAGE_KEY = "convenient-window-pane-widths";
   const WIDTH_PROPERTY = "--user-drawer-width";
-  const MODES = ["power", "hotzones", "edge-hide", "gestures", "beautification", "window-layouts", "startup", "floating-stash", "more"];
+  const MODES = ["power", "hotzones", "edge-hide", "window-drag", "gestures", "beautification", "window-layouts", "startup", "floating-stash", "more"];
   const PREVIEW_MIN = 180;
   const STEP = 16;
 

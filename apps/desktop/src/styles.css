@@ -389,7 +389,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 /* Paused features remain editable; muted color communicates runtime state. */
 .feature-settings-body.off, .gesture-workbench.off, .gesture-advanced.off, .gesture-paused-apps.off,
 .app-disabled .feature-settings-body, .app-disabled .gesture-workbench, .app-disabled .gesture-advanced, .app-disabled .gesture-paused-apps { filter: grayscale(1); opacity: .7; }
-.app-disabled :is(.mode-nav, .feature-header-toggle, .window-tab-item .mini-switch, .beauty-check),
+.app-disabled :is(.mode-nav, .feature-header-toggle, .beauty-check),
 .edge-motion-settings:has(input:disabled), .edge-trigger-method.off,
 .gesture-editor:has(.gesture-enable input:not(:checked)) :is(.gesture-action, .screenshot-panel, .gesture-canvas-wrap) { filter: grayscale(1); }
 .edge-trigger-method h3 { margin: 0; color: var(--ink); font-size: var(--fs-md); font-weight: 620; }
@@ -402,9 +402,9 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .mini-switch > span { --track-width: 36px; --track-height: 20px; }
 /* 分段控件统一规范：容器 4px 内边距 + 4px 间距 + 8px 圆角，按钮 6px 圆角，激活态统一用 accent 底色 + 内描边 */
 .trigger-tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 16px; padding: 4px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-inset); }
-.trigger-tabs button, .direction-tabs button, .window-tabs button, .result-modes button { position: relative; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted); font-size: var(--fs-sm); transition: color var(--dur-fast), background var(--dur-fast), box-shadow var(--dur-fast); }
+.trigger-tabs button, .direction-tabs button, .result-modes button { position: relative; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted); font-size: var(--fs-sm); transition: color var(--dur-fast), background var(--dur-fast), box-shadow var(--dur-fast); }
 .trigger-tabs button { padding: 7px 3px; }
-.trigger-tabs button:hover, .direction-tabs button:hover, .window-tabs button:hover, .result-modes button:hover { color: var(--ink); }
+.trigger-tabs button:hover, .direction-tabs button:hover, .result-modes button:hover { color: var(--ink); }
 .trigger-tabs button.active, .direction-tabs button.active { color: var(--accent-soft); background: var(--accent-bg); box-shadow: var(--ring-accent); }
 .trigger-tabs button:disabled { opacity: .35; cursor: not-allowed; }
 .direction-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; padding: 4px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-inset); }
@@ -831,13 +831,11 @@ input[type="number"][aria-invalid="true"] { border-color: var(--danger); }
 .variant-delete { width: 30px; height: 30px; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); background: transparent; color: var(--muted); font-size: var(--fs-xl); transition: border-color var(--dur-fast), color var(--dur-fast), background var(--dur-fast); }
 .variant-delete:hover { border-color: var(--danger); color: var(--danger); background: var(--danger-bg); }
 .gesture-variants { margin-bottom: 8px; }
-.window-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin-bottom: 16px; padding: 4px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-inset); }
-.window-tab-item { display: flex; align-items: center; gap: 4px; min-width: 0; padding-right: 6px; border-radius: var(--radius-sm); transition: background var(--dur-fast), box-shadow var(--dur-fast); }
-.window-tab-item.active { background: var(--accent-bg); box-shadow: var(--ring-accent); }
-.window-tab-item > button { flex: 1; min-width: 0; min-height: 36px; padding: 6px; line-height: 1.3; overflow-wrap: anywhere; }
-.window-tab-item.active > button { color: var(--accent-soft); font-weight: 600; }
-.window-tab-item > button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.window-tab-item .mini-switch > span { --track-width: 32px; --track-height: 18px; }
+.drag-entry { display: flex; align-items: center; gap: 8px; width: 100%; background: none; padding: 12px 2px; margin-top: 14px; border: 0; border-top: 1px solid var(--line); color: var(--muted); font-size: var(--fs-sm); }
+.drag-entry > span { margin-left: auto; font-size: var(--fs-lg); }
+.drag-entry:hover, .drag-entry:focus-visible { color: var(--accent-soft); }
+.drag-inline-preview { display: none; }
+@media (max-width: 700px) { .drag-inline-preview { display: block; margin-bottom: 16px; } .scene > .drag-preview { display: none; } }
 .drag-bindings { display: grid; gap: 8px; margin-top: 0; }
 .drag-bindings > div { display: grid; grid-template-columns: minmax(0,1fr) 86px; gap: 8px; align-items: center; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--raised); box-shadow: var(--highlight); }
 .drag-bindings > div > span { grid-column: 1 / -1; }

@@ -526,6 +526,8 @@ try {
     'login launcher resolves this installed profile',
   );
   const feature = (id) => frame.locator(`.mode-nav [data-feature-id="${id}"]`);
+  assert.equal(await frame.locator('.mode-nav [data-feature-id]').count(), 6);
+  assert.equal(await feature('window-drag').count(), 0);
   for (const id of [
     'power',
     'hotzones',
@@ -547,6 +549,32 @@ try {
         (await frame.locator('body').innerText()).replace(/简体中文|中文/g, ''),
       ),
   );
+  const { edgeHide, windowDrag } = (await state()).settings;
+  await frame
+    .locator('.composer-bubble.dim[data-feature-id="window-drag"] button')
+    .click();
+  const featureToggle = frame.locator('.drawer-head .feature-header-toggle');
+  const dragBindings = frame.locator('.drawer .drag-bindings');
+  await dragBindings.waitFor();
+  assert.equal(
+    await featureToggle.locator('input').isChecked(),
+    windowDrag.enabled,
+  );
+  for (const enabled of [!windowDrag.enabled, windowDrag.enabled]) {
+    await featureToggle.click();
+    await lookup(async () => {
+      const { settings } = await state();
+      assert.equal(settings.edgeHide.enabled, edgeHide.enabled);
+      return settings.windowDrag.enabled === enabled;
+    });
+  }
+  await feature('edge-hide').click();
+  assert.equal(await feature('edge-hide').getAttribute('aria-current'), 'page');
+  assert.equal(await featureToggle.locator('input').isChecked(), edgeHide.enabled);
+  await frame.locator('.drawer .drag-entry').click();
+  await dragBindings.waitFor();
+  await frame.locator('.theme-toggle.settings-toggle').click();
+  console.log('Verified spare move/resize entry and independent edge hide switch.');
   for (const id of ['window-layouts', 'startup']) {
     await frame.locator(`.drawer [data-feature-id="${id}"]`).first().click();
     await frame

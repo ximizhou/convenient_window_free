@@ -1,7 +1,7 @@
 <script lang="ts">
   import NavGlyph from "./NavGlyph.svelte";
   import { format, type UiKey } from "./i18n";
-  import { MAX_ACTIVE_NAVIGATION as MAX_ACTIVE, type NavigationFeatureId, type NavigationPreferences } from "./navigation-preferences";
+  import { MAX_BOTTOM_TABS, MAX_ACTIVE_NAVIGATION as MAX_ACTIVE, type NavigationFeatureId, type NavigationPreferences } from "./navigation-preferences";
 
   interface Props {
     preferences: NavigationPreferences;
@@ -46,7 +46,7 @@
   let settledRows = $derived<RowSet>({ active: activeItems, hidden: hiddenItems });
   let renderedRows = $derived(dragging ? previewRows : settledRows);
   // If all optional entries are hidden, the spare row still needs to fit.
-  let sizingSlots = $derived(Math.max(5, hiddenItems.length + (dragging && pointerSource && activeItems.includes(pointerSource) ? 1 : 0)));
+  let sizingSlots = $derived(Math.max(MAX_ACTIVE, hiddenItems.length + (dragging && pointerSource && activeItems.includes(pointerSource) ? 1 : 0)));
   let layoutWidth = $derived(Math.max(clientWidth, 220));
   let bubbleSize = $derived(Math.min(46, Math.max(23, (layoutWidth - 5 * (sizingSlots - 1) - 10) / sizingSlots)));
   let slotGap = $derived(Math.min(10, Math.max(5, (layoutWidth - bubbleSize * sizingSlots - 10) / (sizingSlots - 1))));
@@ -293,7 +293,7 @@
   }
 
   function capacityLabel(): string {
-    return format(ui("navigationCapacityAria"), { used: activeItems.length, max: MAX_ACTIVE });
+    return format(ui("navigationCapacityAria"), { used: activeItems.length + 1, max: MAX_BOTTOM_TABS });
   }
 
   function rowLimitLabel(): string {
@@ -307,9 +307,9 @@
   <header class="composer-head">
     <div class="composer-head-copy">
       <span>{ui("navigationSettings")}</span>
-      <p>{format(ui("navigationSettingsDescription"), { count: MAX_ACTIVE })}</p>
+      <p>{format(ui("navigationSettingsDescription"), { count: MAX_BOTTOM_TABS })}</p>
     </div>
-    <span aria-label={capacityLabel()} class:full={activeFull} class="composer-capacity"><b>{activeItems.length}</b><i>/{MAX_ACTIVE}</i></span>
+    <span aria-label={capacityLabel()} class:full={activeFull} class="composer-capacity"><b>{activeItems.length + 1}</b><i>/{MAX_BOTTOM_TABS}</i></span>
   </header>
 
   <div class:measured class:dragging class="composer-stage" bind:this={stage} bind:clientWidth style={`--row-height:${ROW_HEIGHT}px; --row-caption:${ROW_CAPTION}px; --row-gap:${ROW_GROUP_GAP}px; --bubble-size:${bubbleSize}px; --stage-height:${stageHeight}px;`}>
@@ -398,8 +398,7 @@
   .composer-stage.measured .composer-bubble { transition: transform var(--dur-mid) var(--ease-out), opacity var(--dur-base) ease; }
   .composer-stage.measured .composer-bubble.dragging { z-index: 8; opacity: 1; transition: none; }
   .composer-bubble.dragging .composer-bubble-button { background: linear-gradient(180deg, var(--chip-a), var(--chip-b)); --glyph-cutout: var(--chip-b); }
-  .composer-bubble.dim { opacity: .6; }
-  .composer-bubble.dim:hover { opacity: .92; }
+  .composer-bubble.dim:not(:hover, :focus-within, .dragging) { opacity: .88; }
   .composer-bubble-button {
     position: relative;
     display: grid;

@@ -132,49 +132,21 @@ it("preserves feature controls and exercises aligned runtime cards and settings 
         assert.equal(document.querySelectorAll('.feature-intro-copy .feature-summary').length, 1, 'keep the feature summary');
         assert.equal(document.querySelectorAll('.feature-intro-copy .feature-details > summary').length, 1, 'keep expandable feature information');
       };
-      const windowTabs = () => [...document.querySelectorAll('.window-tabs button[role="tab"]')];
-      const edgeSwitch = () => document.querySelector('.window-tab-item input[aria-label="Enable edge hide"]');
-      const dragSwitch = () => document.querySelector('.window-tab-item input[aria-label="Enable dragging"]');
-      const selectedWindowTab = () => windowTabs().findIndex(tab => tab.getAttribute('aria-selected') === 'true');
-      assert.equal(windowTabs().length, 2);
-      assert.equal(selectedWindowTab(), 0, 'Windows enhancement must initially show the edge tab');
-      assertFeatureIntro('Windows');
-      assert.equal(document.querySelectorAll('.window-tabs .mini-switch input').length, 2, 'both independent feature switches stay visible');
-      for (const input of [edgeSwitch(), dragSwitch()]) {
-        assert.ok(input, 'each window enhancement feature keeps its own switch');
-        assert.equal(input.closest('button'), null, 'a switch must not be nested inside its tab button');
-        assert.ok(input.closest('.window-tab-item').querySelector('button[role="tab"]'), 'the switch shares its row with the corresponding tab');
-      }
+      const edgeSwitch = () => document.querySelector('.feature-header-toggle input[aria-label="Enable edge hide"]');
+      const dragSwitch = () => document.querySelector('.feature-header-toggle input[aria-label="Enable dragging"]');
+      assertFeatureIntro('Edge hide');
       assert.equal(edgeSwitch().checked, true);
-      assert.equal(dragSwitch().checked, false);
-      for (const enabled of [true, false]) {
-        dragSwitch().click(); await settle();
-        assert.equal(stored.windowDrag.enabled, enabled, 'the unselected drag switch persists independently');
-        assert.equal(stored.edgeHide.enabled, true, 'changing drag does not alter edge hide');
-        assert.equal(selectedWindowTab(), 0, 'toggling an unselected feature must not navigate');
-      }
+      assert.equal(dragSwitch(), null);
+      assert.equal(document.querySelector('.mode-nav [data-feature-id="window-drag"]'), null);
       const settingsBeforeTabChanges = structuredClone(stored);
       const savesBeforeTabChanges = saves;
-      for (const [index, key, selected] of [[0, 'ArrowRight', 1], [1, 'ArrowLeft', 0], [0, 'End', 1], [1, 'Home', 0]]) {
-        const tab = windowTabs()[index];
-        tab.focus();
-        tab.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
-        await settle();
-        assert.equal(selectedWindowTab(), selected, key + ' changes the active window tab');
-        assert.equal(document.activeElement, windowTabs()[selected], key + ' moves focus to the chosen tab');
-      }
-      for (const input of [edgeSwitch(), dragSwitch()]) {
-        input.focus();
-        for (const key of ['ArrowLeft', 'ArrowRight', 'Home', 'End']) {
-          const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
-          input.dispatchEvent(event); await settle();
-          assert.equal(event.defaultPrevented, false, 'tab navigation must not consume keys from a switch');
-          assert.equal(document.activeElement, input, 'arrow keys on a switch keep focus there');
-          assert.equal(selectedWindowTab(), 0, 'arrow keys on a switch do not navigate');
-        }
-      }
-      windowTabs()[1].click(); await settle();
-      windowTabs()[0].click(); await settle();
+      document.querySelector('.drag-entry').click(); await settle();
+      assertFeatureIntro('Move and resize');
+      assert.equal(edgeSwitch(), null);
+      assert.equal(dragSwitch().checked, false);
+      assert.ok(document.querySelector('.scene .drag-window'));
+      assert.equal(document.querySelector('.scene .window-demo'), null, 'drag preview cannot change edge hide');
+      open(2); await settle();
       assert.deepEqual(stored, settingsBeforeTabChanges, 'tab navigation does not change saved configuration');
       assert.equal(saves, savesBeforeTabChanges, 'tab navigation must not save unchanged settings');
       edgeSwitch().click(); await settle();
@@ -190,13 +162,16 @@ it("preserves feature controls and exercises aligned runtime cards and settings 
       }
       edgeSwitch().click(); await settle();
       noTopmostPin();
-      windowTabs()[1].click(); await settle();
-      assertFeatureIntro('Windows');
-      for (const enabled of [false, true]) {
-        edgeSwitch().click(); await settle();
-        assert.equal(stored.edgeHide.enabled, enabled, 'the unselected edge switch persists independently');
-        assert.equal(stored.windowDrag.enabled, false, 'changing edge hide does not enable dragging');
-        assert.equal(selectedWindowTab(), 1, 'toggling the other feature preserves the selected drag tab');
+      assert.equal(stored.windowDrag.enabled, false, 'changing edge hide does not enable dragging');
+      document.querySelector('.settings-toggle').click(); await settle();
+      assert.equal(document.querySelector('.composer-capacity').textContent.trim(), '6/6');
+      document.querySelector('.composer-bubble[data-feature-id="window-drag"] button').click(); await settle();
+      assertFeatureIntro('Move and resize');
+      const edgeBeforeDrag = structuredClone(stored.edgeHide);
+      for (const enabled of [true, false]) {
+        dragSwitch().click(); await settle();
+        assert.equal(stored.windowDrag.enabled, enabled);
+        assert.deepEqual(stored.edgeHide, edgeBeforeDrag, 'drag changes must never write to edge hide');
       }
       assert.equal(document.querySelector('input[aria-label="Enable dragging"]').checked, false, 'window drag is disabled in this scenario');
       assert.equal(document.querySelector('.feature-settings-body').hasAttribute('inert'), false, 'paused drag settings must remain editable');

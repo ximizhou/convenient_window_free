@@ -2,6 +2,7 @@
   import TaskbarAppearance from "./TaskbarAppearance.svelte";
   import FloatingStashPanel from "../../../shared/FloatingStashPanel.svelte";
   import FloatingStashPreview from "../../../shared/FloatingStashPreview.svelte";
+  import WindowDragPreview from "../../../shared/WindowDragPreview.svelte";
   import { enableStashGesture, stashEditorTarget, STASH_ACTION } from "../../../shared/floating-stash";
   import ConfigSafety from '../../../shared/ConfigSafety.svelte';
   import UndoBar from '../../../shared/UndoBar.svelte';
@@ -351,7 +352,6 @@
   // 录制结果的响应式镜像：currentAction() 返回的对象不保证被 Svelte 追踪，
   // 直接读它的 .value 在录制后不会刷新界面，用独立状态驱动显示。
   let shortcutDraft = "";
-  let windowEnhancementTab: "edge" | "drag" = "edge";
   let activeFeatureTutorial: FeatureTutorial | null = null;
   let rejectedDragBinding = false;
   $: windowDragBindingConflict = rejectedDragBinding || settings.windowDrag.moveButton === settings.windowDrag.resizeButton
@@ -972,12 +972,12 @@
   // 模板里调用读取 `ui`/`english` 的普通函数时，Svelte 旧模式会把它整体 untrack，
   // 语言切换后标签不会重算（0.6.6/0.6.7 两次中英混排的根因）。这里把函数本身做成
   // 响应式变量：语言变化 → 函数引用变化 → 模板表达式与子组件 prop 都重新求值。
-  const navigationLabelKeys: Record<NavigationFeatureId, UiKey> = { power: "power", hotzones: "hotzones", "edge-hide": "edgeHide", "floating-stash": "floatingStash", gestures: "gestures", beautification: "beautification", "window-layouts": "windowLayouts", startup: "startupTitle" };
-  const navigationDescriptionKeys: Record<NavigationFeatureId, UiKey> = { power: "navigationTipPower", hotzones: "navigationTipHotzones", "edge-hide": "navigationTipEdgeHide", "floating-stash": "navigationTipFloating", gestures: "navigationTipGestures", beautification: "navigationTipBeautification", "window-layouts": "navigationTipWindowLayouts", startup: "startupDescription" };
+  const navigationLabelKeys: Record<NavigationFeatureId, UiKey> = { power: "power", hotzones: "hotzones", "edge-hide": "edgeHide", "window-drag": "dragTitle", "floating-stash": "floatingStash", gestures: "gestures", beautification: "beautification", "window-layouts": "windowLayouts", startup: "startupTitle" };
+  const navigationDescriptionKeys: Record<NavigationFeatureId, UiKey> = { power: "navigationTipPower", hotzones: "navigationTipHotzones", "edge-hide": "navigationTipEdgeHide", "window-drag": "dragSummary", "floating-stash": "navigationTipFloating", gestures: "navigationTipGestures", beautification: "navigationTipBeautification", "window-layouts": "navigationTipWindowLayouts", startup: "startupDescription" };
   $: navigationLabel = (id: NavigationFeatureId): string => ui(navigationLabelKeys[id]);
   $: navigationDescription = (id: NavigationFeatureId): string => ui(navigationDescriptionKeys[id]);
   // 底部页签用一词短标签，保证抽屉挤窄场景也不溢出；完整名称保留在 aria-label/title 和功能入口气泡里。
-  const navigationTabLabelKeys: Record<NavigationFeatureId, UiKey> = { power: "navTabPower", hotzones: "navTabHotzones", "edge-hide": "navTabEdgeHide", "floating-stash": "navTabFloating", gestures: "navTabGestures", beautification: "navTabBeautification", "window-layouts": "navTabWindowLayouts", startup: "startupTab" };
+  const navigationTabLabelKeys: Record<NavigationFeatureId, UiKey> = { power: "navTabPower", hotzones: "navTabHotzones", "edge-hide": "navTabEdgeHide", "window-drag": "navTabDrag", "floating-stash": "navTabFloating", gestures: "navTabGestures", beautification: "navTabBeautification", "window-layouts": "navTabWindowLayouts", startup: "startupTab" };
   $: navigationTabLabel = (id: NavigationFeatureId): string => ui(navigationTabLabelKeys[id]);
   function applyNavigationPreferences(value: NavigationPreferences): void {
     navigation = normalizeNavigationPreferences(value);
@@ -1639,6 +1639,8 @@
 
       {#if mode === "floating-stash"}
         <FloatingStashPreview {english} config={settings.floatingStash} />
+      {:else if mode === "window-drag"}
+        <WindowDragPreview {english} config={settings.windowDrag} />
       {:else}
       <MonitorStage
         {english}
@@ -1674,16 +1676,20 @@
     {#if mode !== null}
       <aside aria-label={mode === "more" ? ui("settingsLabel") : navigationLabel(mode)} bind:this={drawerElement} class:gesture-drawer={mode === "gestures"} class="drawer" in:fly={{ x: 16, duration: reducedMotion ? 0 : 180 }}>
         <header class="drawer-head">
-          <div class="drawer-heading"><h2 class="drawer-title">{mode === "power" ? ui("power") : mode === "hotzones" ? ui("hotzoneTitle") : mode === "edge-hide" ? ui("edgeHide") : mode === "floating-stash" ? ui("floatingStash") : mode === "gestures" ? ui("gestureHeading") : mode === "beautification" ? ui("beautification") : mode === "window-layouts" ? ui("windowLayouts") : mode === "startup" ? ui("startupTitle") : ui("settingsLabel")}</h2>
+          <div class="drawer-heading"><h2 class="drawer-title">{mode === "more" ? ui("settingsLabel") : mode === "hotzones" ? ui("hotzoneTitle") : mode === "gestures" ? ui("gestureHeading") : navigationLabel(mode)}</h2>
             {#if saveFeedbackKey}
               <div class="save-feedback" class:error={saveFeedback === 'error' || saveFeedback === 'rejected'} class:applied={saveFeedback === 'applied'} role="status">
                 {ui(saveFeedbackKey)}
                 {#if saveFeedback === 'error'}<button type="button" on:click={() => persist()}>{ui('saveRetry')}</button>{/if}
               </div>
-            {:else}{#if mode !== "edge-hide" && mode !== "floating-stash"}<p>{mode === "hotzones" ? `${zoneLabel(selectedZone)} · S${Math.max(0, displays.findIndex((item) => item.id === selectedDisplayId)) + 1}` : mode === "gestures" ? ui("gestureSubtitle") : mode === "more" ? ui("moreSubtitle") : mode === "beautification" ? ui("beautificationSubtitle") : mode === "window-layouts" ? ui("windowLayoutsSubtitle") : mode === "startup" ? ui("startupDescription") : ui("powerSubtitle")}</p>{/if}{/if}
+            {:else}{#if mode !== "edge-hide" && mode !== "window-drag" && mode !== "floating-stash"}<p>{mode === "hotzones" ? `${zoneLabel(selectedZone)} · S${Math.max(0, displays.findIndex((item) => item.id === selectedDisplayId)) + 1}` : mode === "gestures" ? ui("gestureSubtitle") : mode === "more" ? ui("moreSubtitle") : mode === "beautification" ? ui("beautificationSubtitle") : mode === "window-layouts" ? ui("windowLayoutsSubtitle") : mode === "startup" ? ui("startupDescription") : ui("powerSubtitle")}</p>{/if}{/if}
           </div>
           <div class="drawer-head-actions">
-            {#if mode === "hotzones"}
+            {#if mode === "edge-hide"}
+              <label class="mini-switch feature-header-toggle"><input aria-label={ui("enableEdge")} bind:checked={settings.edgeHide.enabled} on:change={() => persist()} type="checkbox" /><span></span></label>
+            {:else if mode === "window-drag"}
+              <label class="mini-switch feature-header-toggle"><input aria-label={ui("enableDrag")} bind:checked={settings.windowDrag.enabled} on:change={() => persist()} type="checkbox" /><span></span></label>
+            {:else if mode === "hotzones"}
               <label class="mini-switch feature-header-toggle"><input aria-label={ui("enableHotzones")} bind:checked={settings.hotzonesEnabled} on:change={() => persist()} type="checkbox" /><span></span></label>
             {:else if mode === "floating-stash"}
               <label class="mini-switch feature-header-toggle"><input aria-label={ui("enableFloating")} bind:checked={settings.floatingStash.enabled} on:change={() => persist()} type="checkbox" /><span></span></label>
@@ -1769,17 +1775,6 @@
                 onBind={bindStashGesture} onEdit={editStashGesture} onHotzones={() => toggleMode("hotzones")}
                 onRestore={() => helper.restoreFloatingStash()} />
             {:else if mode === "edge-hide"}
-              <div aria-label={ui("edgeHide")} class="window-tabs" on:keydown={handleTabKeydown} role="tablist" tabindex="-1">
-                <div class="window-tab-item" class:active={windowEnhancementTab === "edge"} role="presentation">
-                  <button aria-selected={windowEnhancementTab === "edge"} role="tab" tabindex={windowEnhancementTab === "edge" ? 0 : -1} on:click={() => { windowEnhancementTab = "edge"; }} type="button">{ui("edgeTab")}</button>
-                  <label class="mini-switch"><input aria-label={ui("enableEdge")} bind:checked={settings.edgeHide.enabled} on:change={() => persist()} type="checkbox" /><span></span></label>
-                </div>
-                <div class="window-tab-item" class:active={windowEnhancementTab === "drag"} role="presentation">
-                  <button aria-selected={windowEnhancementTab === "drag"} role="tab" tabindex={windowEnhancementTab === "drag" ? 0 : -1} on:click={() => { windowEnhancementTab = "drag"; }} type="button">{ui("dragTab")}</button>
-                  <label class="mini-switch"><input aria-label={ui("enableDrag")} bind:checked={settings.windowDrag.enabled} on:change={() => persist()} type="checkbox" /><span></span></label>
-                </div>
-              </div>
-              {#if windowEnhancementTab === "edge"}
                 <div class="feature-intro edge-master-intro" on:mouseleave={(event) => handleFeatureTutorialMouseLeave("edge-hide", event)} on:focusout={(event) => handleFeatureTutorialFocusOut("edge-hide", event)} role="group">
                   <FeatureIntroCopy summary={ui("edgeSummary")} description={ui("edgeDescription")} detailsLabel={ui("featureDetails")}><div class="feature-help" on:mouseenter={() => showFeatureTutorial("edge-hide")} on:focusin={() => showFeatureTutorial("edge-hide")} role="group"><button aria-controls="edge-hide-tutorial" aria-describedby={activeFeatureTutorial === "edge-hide" ? "edge-hide-tutorial" : undefined} aria-expanded={activeFeatureTutorial === "edge-hide"} aria-label={ui("viewEdgeHideTutorial")} class="feature-help-button" on:click={() => showFeatureTutorial("edge-hide")} type="button">?</button>{#if activeFeatureTutorial === "edge-hide"}<section class="feature-help-card" id="edge-hide-tutorial" role="tooltip"><strong>{ui("edgeHideTutorial")}</strong><div aria-hidden="true" class="tutorial-demo"><div class="tutorial-screen"><div class="tutorial-edge-window"><i></i><span></span></div><div class="tutorial-cursor"><i></i></div></div></div><p>{ui("edgeHideTutorialBody")}</p></section>{/if}</div></FeatureIntroCopy>
                 </div>
@@ -1817,11 +1812,17 @@
                 </section>
                 </section></div></details>
                 </div>
-              {:else}
+              {#if !navigation.visible.includes("window-drag")}
+                <button type="button" class="drag-entry" on:click={() => openNavigationFeature("window-drag")}>
+                  <NavGlyph id="window-drag" />{ui("dragTitle")}<span aria-hidden="true">›</span>
+                </button>
+              {/if}
+            {:else if mode === "window-drag"}
                 <div class="feature-intro drag-master-intro">
                   <FeatureIntroCopy summary={ui("dragSummary")} description={ui("dragDescription")} detailsLabel={ui("featureDetails")} />
                 </div>
 
+              <div class="drag-inline-preview"><WindowDragPreview {english} config={settings.windowDrag} compact /></div>
               <div class="feature-settings-body" class:off={!settings.windowDrag.enabled}>
                 <div class="drag-bindings">
                   <div><span><b>{ui("moveWindow")}</b><small>{ui("defaultAltLeft")}</small></span><ModifierRecorder english={english} label={ui("recordMoveModifiers")} value={settings.windowDrag.moveModifiers} onChange={(value) => changeDragBinding({ moveModifiers: value })} /><select aria-label={ui("moveWindowButton")} value={settings.windowDrag.moveButton} on:change={event => changeDragBinding({ moveButton: event.currentTarget.value as AppSettings["windowDrag"]["moveButton"] }, event.currentTarget)}><option value="left">{ui("leftButton")}</option><option value="right">{ui("rightButton")}</option><option value="middle">{ui("middleButton")}</option><option value="x1">{ui("sideButton1")}</option><option value="x2">{ui("sideButton2")}</option></select></div>
@@ -1835,7 +1836,6 @@
                 <div class="form-grid single"><label><span>{ui("customUpdateRate")}</span><div><input aria-label={ui("dragUpdateRate")} use:numberSetting={{ value: settings.windowDrag.updateHz, onChange: (value) => { settings.windowDrag.updateHz = value; persist(); } }} min="30" max="240" type="number" /><em>Hz</em></div></label></div>
                 </section></div></details>
                 </div>
-              {/if}
             {:else if mode === "gestures"}
               <div class="gesture-intro">
                 <FeatureIntroCopy summary={ui("gestureSummary")} description={ui("gestureDescription")} detailsLabel={ui("featureDetails")} />
