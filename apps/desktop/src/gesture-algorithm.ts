@@ -36,15 +36,24 @@ export function resampleGesture(
 }
 
 export function gestureSimilarity(left: GesturePoint[], right: GesturePoint[]): number {
-  const a = normalizedGesture(left);
-  const b = normalizedGesture(right);
-  if (!a.length || !b.length) return 0;
-  const distance = a.reduce(
-    (sum, point, index) => sum + Math.hypot(point.x - b[index].x, point.y - b[index].y),
-    0
-  ) / a.length;
-  const efficiencyPenalty = Math.abs(pathEfficiency(left) - pathEfficiency(right)) * 0.45;
-  return Math.min(1, Math.max(0, 1 - distance / Math.SQRT2 - efficiencyPenalty));
+  return createGestureMatcher(left)(right);
+}
+
+// A conflict scan compares the same recorded stroke with every library sample.
+// Prepare that stroke once for this scan; nothing outlives the caller's scan.
+export function createGestureMatcher(sample: GesturePoint[]): (other: GesturePoint[]) => number {
+  const a = normalizedGesture(sample);
+  const efficiency = pathEfficiency(sample);
+  return (other) => {
+    const b = normalizedGesture(other);
+    if (!a.length || !b.length) return 0;
+    const distance = a.reduce(
+      (sum, point, index) => sum + Math.hypot(point.x - b[index].x, point.y - b[index].y),
+      0
+    ) / a.length;
+    const efficiencyPenalty = Math.abs(efficiency - pathEfficiency(other)) * 0.45;
+    return Math.min(1, Math.max(0, 1 - distance / Math.SQRT2 - efficiencyPenalty));
+  };
 }
 
 function normalizedGesture(points: GesturePoint[]): GesturePoint[] {

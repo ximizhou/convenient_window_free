@@ -27,7 +27,7 @@
   import GestureCanvas from "./GestureCanvas.svelte";
   import ModifierRecorder from "./ModifierRecorder.svelte";
   import ShortcutRecorder from "./ShortcutRecorder.svelte";
-  import { gestureSimilarity, resampleGesture } from "./gesture-algorithm";
+  import { createGestureMatcher, resampleGesture } from "./gesture-algorithm";
   import { sameDisplaySnapshot } from "./monitor-topology";
   import { migrateMonitorProfileIds } from "./monitor-profile-migration";
   import { addModifierVariant, MAX_MODIFIER_VARIANTS } from "./modifier-variants";
@@ -1352,11 +1352,12 @@
   function findGestureConflict(target: GestureTemplate): string {
     const sample = target.samples.at(-1);
     if (!sample) return "";
+    const similarity = createGestureMatcher(sample);
     let best: { name: string; score: number } | null = null;
     for (const gesture of settings.mouseGestures.gestures) {
       if (gesture.id === target.id || !gesture.enabled) continue;
       for (const other of gesture.samples) {
-        const score = gestureSimilarity(sample, other);
+        const score = similarity(other);
         if (!best || score > best.score) best = { name: gestureName(gesture), score };
       }
     }

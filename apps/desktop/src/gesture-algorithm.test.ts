@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gestureSimilarity, resampleGesture } from "./gesture-algorithm";
+import { createGestureMatcher, gestureSimilarity, resampleGesture } from "./gesture-algorithm";
 
 describe("gesture algorithm", () => {
   it("resamples a stroke to the helper's fixed 64 point representation", () => {
@@ -25,5 +25,27 @@ describe("gesture algorithm", () => {
       { x: 0.5, y: 0 }
     ];
     expect(gestureSimilarity(straight, backtracking)).toBeLessThan(0.88);
+  });
+
+  it("keeps a conflict scan's target snapshot while comparing each candidate's current points", () => {
+    const target = [{ x: 0, y: 0 }, { x: 0.5, y: 0.5 }, { x: 1, y: 1 }];
+    const candidate = structuredClone(target);
+    const match = createGestureMatcher(target);
+    target[1].y = -1;
+    expect(match(candidate)).toBeGreaterThan(0.999);
+    expect(createGestureMatcher(target)(candidate)).toBeLessThan(0.88);
+    candidate[1].y = -1;
+    expect(match(candidate)).toBeLessThan(0.88);
+    expect(createGestureMatcher(target)(candidate)).toBeGreaterThan(0.999);
+  });
+
+  it("rejects empty, stationary and non-finite samples during repeated comparisons", () => {
+    const valid = [{ x: 0, y: 0 }, { x: 1, y: 1 }];
+    const match = createGestureMatcher(valid);
+    for (const invalid of [[], [{ x: 0, y: 0 }], [{ x: 0, y: 0 }, { x: 0, y: 0 }], [{ x: NaN, y: 0 }, { x: 1, y: 1 }]]) {
+      expect(match(invalid)).toBe(0);
+      expect(createGestureMatcher(invalid)(valid)).toBe(0);
+    }
+    expect(match(valid)).toBeGreaterThan(0.999);
   });
 });

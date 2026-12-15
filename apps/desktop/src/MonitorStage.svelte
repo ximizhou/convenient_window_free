@@ -49,6 +49,9 @@
   })) as Record<HotzoneId, number>;
 
   $: selectedDisplay = displays.find((display) => display.id === selectedDisplayId);
+  $: unavailableDisplayEdges = selectedDisplay ? unavailableEdges(selectedDisplay, displays) : [];
+  $: companionStyles = new Map(displays.filter((display) => display.id !== selectedDisplayId)
+    .map((display, slot) => [display.id, `--slot:${slot};--tilt:${slot % 2 === 0 ? -1.2 : 1.1}deg`]));
   $: selectedGeometry = hotzones.find((zone) => zone.id === selectedZone)?.geometry;
   $: footprint = selectedDisplay && displayReady
     ? hotzonePreviewRect(selectedZone, selectedDisplay.bounds, edgeSize, selectedGeometry) : null;
@@ -67,16 +70,6 @@
     }
   }
 
-  function inactiveIndex(id: string): number {
-    return displays.filter((display) => display.id !== selectedDisplayId).findIndex((display) => display.id === id);
-  }
-
-  function monitorStyle(display: DisplayInfo): string {
-    if (display.id === selectedDisplayId) return "--slot:0";
-    const slot = inactiveIndex(display.id);
-    return `--slot:${slot};--tilt:${slot % 2 === 0 ? -1.2 : 1.1}deg`;
-  }
-
   $: displayLabel = (display: DisplayInfo): string => {
     if (!displayReady) return ui("stagePreview");
     return display.primary ? ui("stagePrimary") : `${display.bounds.right - display.bounds.left} × ${display.bounds.bottom - display.bounds.top}`;
@@ -87,11 +80,6 @@
   $: edgeLabel = (edge: Edge): string => (english ? edgeLabelsEn[edge] : edgeLabels[edge]);
 
   $: edgeHideAria = (edge: Edge): string => format(ui("stageEdgeHideLabel"), { edge: ui(edgeNameKeys[edge]) });
-
-  function edgeUnavailable(edge: Edge): boolean {
-    const selected = displays.find((display) => display.id === selectedDisplayId);
-    return selected ? unavailableEdges(selected, displays).includes(edge) : false;
-  }
 
 </script>
 
@@ -112,7 +100,7 @@
       class:companion-monitor={display.id !== selectedDisplayId}
       class="physical-monitor"
       class:hotzone-layer={display.id === selectedDisplayId && mode === "hotzones"}
-      style={monitorStyle(display)}
+      style={companionStyles.get(display.id) ?? "--slot:0"}
     >
       <button
         aria-label={format(ui("stageSelectDisplay"), { index: index + 1 })}
@@ -154,13 +142,13 @@
             <button
               aria-label={edgeHideAria(edge as Edge)}
               aria-pressed={edgeHideEdges.includes(edge as Edge)}
-              class:active={edgeHideEnabled && !edgeUnavailable(edge as Edge) && edgeHideEdges.includes(edge as Edge)}
-              class:configured={!edgeUnavailable(edge as Edge) && edgeHideEdges.includes(edge as Edge)}
-              class:unavailable={edgeUnavailable(edge as Edge)}
+              class:active={edgeHideEnabled && !unavailableDisplayEdges.includes(edge as Edge) && edgeHideEdges.includes(edge as Edge)}
+              class:configured={!unavailableDisplayEdges.includes(edge as Edge) && edgeHideEdges.includes(edge as Edge)}
+              class:unavailable={unavailableDisplayEdges.includes(edge as Edge)}
               class={`edge-${edge}`}
-              disabled={edgeUnavailable(edge as Edge)}
+              disabled={unavailableDisplayEdges.includes(edge as Edge)}
               on:click={() => onToggleEdge(edge as Edge)}
-              title={edgeUnavailable(edge as Edge) ? ui("stageEdgeSeamTitle") : edgeHideAria(edge as Edge)}
+              title={unavailableDisplayEdges.includes(edge as Edge) ? ui("stageEdgeSeamTitle") : edgeHideAria(edge as Edge)}
               type="button"
             >{edgeLabel(edge as Edge)}</button>
           {/each}

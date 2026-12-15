@@ -5,7 +5,7 @@ use crate::core::edge_hide::{
     EdgeHideCommand, EdgeHideController, EdgeHideInput, EdgeHideLiveState,
 };
 use crate::core::floating_stash;
-use crate::core::gesture::{path_length_pixels, recognize};
+use crate::core::gesture::{path_length_pixels, GestureRecognizer};
 use crate::core::hotzone::{configured_hotzone_rect, detect_configured_hotzone};
 use crate::core::trigger::HotzoneTriggerController;
 use crate::core::window_drag::WindowDragController;
@@ -128,6 +128,7 @@ impl Engine {
         let dispatcher = ActionDispatcher::new(self.event_tx.clone());
         let mut config_rx = self.config_rx.clone();
         let mut config = config_rx.borrow_and_update().clone();
+        let mut gesture_recognizer = GestureRecognizer::new(config.mouse_gestures.clone());
         let taskbar = platform::TaskbarAppearanceWorker::new(taskbar_status);
         taskbar.configure(
             config.enabled && config.taskbar_appearance.enabled,
@@ -289,10 +290,13 @@ impl Engine {
                         );
                         let (gesture_points, gesture_modifiers) = platform::active_gesture_trail();
                         if config.mouse_gestures.show_trail && !gesture_points.is_empty() {
-                            let label = recognize(&gesture_points, &config.mouse_gestures)
-                                .and_then(|result| {
-                                    config.routed_gesture_label(result.gesture, gesture_modifiers)
-                                });
+                            let label =
+                                gesture_recognizer
+                                    .recognize(&gesture_points)
+                                    .and_then(|result| {
+                                        config
+                                            .routed_gesture_label(result.gesture, gesture_modifiers)
+                                    });
                             platform::update_gesture_overlay(&gesture_points, label);
                         } else {
                             platform::hide_gesture_overlay();
@@ -320,6 +324,7 @@ impl Engine {
                         );
                         self.handle_mouse_gestures(
                             &config,
+                            &gesture_recognizer,
                             &dispatcher,
                             config.mouse_gestures.enabled && !gestures_paused && !dragging,
                         );
@@ -458,7 +463,12 @@ impl Engine {
                             let _ = platform::set_window_rect(handle, rect);
                         }
                         platform::hide_gesture_overlay();
-                        self.handle_mouse_gestures(&config, &dispatcher, false);
+                        self.handle_mouse_gestures(
+                            &config,
+                            &gesture_recognizer,
+                            &dispatcher,
+                            false,
+                        );
                         hotzone_triggers.suspend(now);
                         previous_cursor = None;
                         platform::hide_hotzone_hints();
@@ -487,7 +497,7 @@ impl Engine {
                 }
                 capture_settings.configure_gesture(false, config.mouse_gestures.trigger_button);
                 platform::hide_gesture_overlay();
-                self.handle_mouse_gestures(&config, &dispatcher, false);
+                self.handle_mouse_gestures(&config, &gesture_recognizer, &dispatcher, false);
                 hotzone_triggers.suspend(now);
                 previous_cursor = None;
                 foreground_tracker.reset();
@@ -571,6 +581,7 @@ impl Engine {
                 changed = config_rx.changed() => {
                     if changed.is_ok() {
                         config = config_rx.borrow_and_update().clone();
+                        gesture_recognizer = GestureRecognizer::new(config.mouse_gestures.clone());
                         taskbar.configure(config.enabled && config.taskbar_appearance.enabled, &config.taskbar_appearance);
                     }
                 }
@@ -751,6 +762,7 @@ impl Engine {
     fn handle_mouse_gestures(
         &self,
         config: &AppConfig,
+        gesture_recognizer: &GestureRecognizer,
         dispatcher: &ActionDispatcher,
         allow_execution: bool,
     ) {
@@ -765,7 +777,7 @@ impl Engine {
             if !allow_execution {
                 continue;
             }
-            let Some(result) = recognize(&capture.points, &config.mouse_gestures) else {
+            let Some(result) = gesture_recognizer.recognize(&capture.points) else {
                 let _ = self.event_tx.send(HelperMessage::new(
                     "runtime.status",
                     json!({ "code": "gesture_not_recognized" }),

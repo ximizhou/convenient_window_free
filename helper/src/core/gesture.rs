@@ -10,58 +10,86 @@ pub struct GestureMatch<'a> {
     pub region: Option<Rect>,
 }
 
-pub fn recognize<'a>(points: &[Point], config: &'a MouseGestureConfig) -> Option<GestureMatch<'a>> {
-    if points.len() < 2 || path_length_pixels(points) < config.min_distance as f32 {
-        return None;
-    }
+// The immutable configuration snapshot and its prepared samples stay together.
+// Rebuild only after receiving a new configuration, never during a pointer frame.
+pub struct GestureRecognizer {
+    config: MouseGestureConfig,
+    samples: Vec<PreparedSample>,
+}
 
-    if let Some(region) = rectangle_region(points) {
-        if let Some(gesture) = config
-            .gestures
-            .iter()
-            .find(|gesture| gesture.enabled && gesture.mode == GestureMode::RegionScreenshot)
-        {
-            return Some(GestureMatch {
-                gesture,
-                score: 1.0,
-                region: Some(region),
-            });
-        }
-    }
+struct PreparedSample {
+    gesture_index: usize,
+    points: Vec<GesturePoint>,
+    efficiency: f32,
+}
 
-    if is_circle(points) {
-        if let Some(gesture) = config
-            .gestures
-            .iter()
-            .find(|gesture| gesture.enabled && gesture.id == "gesture-circle")
-        {
-            return Some(GestureMatch {
-                gesture,
-                score: 0.98,
-                region: None,
-            });
-        }
-    }
-
-    let candidate_points = points
-        .iter()
-        .map(|point| GesturePoint {
-            x: point.x as f32,
-            y: point.y as f32,
-        })
-        .collect::<Vec<_>>();
-    let candidate = normalize(&candidate_points)?;
-    let candidate_efficiency = path_efficiency(&candidate_points);
-    let mut best: Option<GestureMatch<'a>> = None;
-    for gesture in config
-        .gestures
-        .iter()
-        .filter(|gesture| gesture.enabled && gesture.mode == GestureMode::Action)
-    {
-        for sample in &gesture.samples {
-            let Some(template) = normalize(sample) else {
+impl GestureRecognizer {
+    pub fn new(config: MouseGestureConfig) -> Self {
+        let mut samples = Vec::new();
+        for (gesture_index, gesture) in config.gestures.iter().enumerate() {
+            if !gesture.enabled || gesture.mode != GestureMode::Action {
                 continue;
-            };
+            }
+            for sample in &gesture.samples {
+                if let Some(points) = normalize(sample) {
+                    samples.push(PreparedSample {
+                        gesture_index,
+                        points,
+                        efficiency: path_efficiency(sample),
+                    });
+                }
+            }
+        }
+        Self { config, samples }
+    }
+
+    pub fn recognize(&self, points: &[Point]) -> Option<GestureMatch<'_>> {
+        let config = &self.config;
+        if points.len() < 2 || path_length_pixels(points) < config.min_distance as f32 {
+            return None;
+        }
+
+        if let Some(region) = rectangle_region(points) {
+            if let Some(gesture) = config
+                .gestures
+                .iter()
+                .find(|gesture| gesture.enabled && gesture.mode == GestureMode::RegionScreenshot)
+            {
+                return Some(GestureMatch {
+                    gesture,
+                    score: 1.0,
+                    region: Some(region),
+                });
+            }
+        }
+
+        if is_circle(points) {
+            if let Some(gesture) = config
+                .gestures
+                .iter()
+                .find(|gesture| gesture.enabled && gesture.id == "gesture-circle")
+            {
+                return Some(GestureMatch {
+                    gesture,
+                    score: 0.98,
+                    region: None,
+                });
+            }
+        }
+
+        let candidate_points = points
+            .iter()
+            .map(|point| GesturePoint {
+                x: point.x as f32,
+                y: point.y as f32,
+            })
+            .collect::<Vec<_>>();
+        let candidate = normalize(&candidate_points)?;
+        let candidate_efficiency = path_efficiency(&candidate_points);
+        let mut best: Option<GestureMatch<'_>> = None;
+        for sample in &self.samples {
+            let gesture = &config.gestures[sample.gesture_index];
+            let template = &sample.points;
             let distance = candidate
                 .iter()
                 .zip(template.iter())
@@ -70,7 +98,7 @@ pub fn recognize<'a>(points: &[Point], config: &'a MouseGestureConfig) -> Option
                 })
                 .sum::<f32>()
                 / SAMPLE_COUNT as f32;
-            let efficiency_penalty = (candidate_efficiency - path_efficiency(sample)).abs() * 0.45;
+            let efficiency_penalty = (candidate_efficiency - sample.efficiency).abs() * 0.45;
             let score =
                 (1.0 - distance / std::f32::consts::SQRT_2 - efficiency_penalty).clamp(0.0, 1.0);
             if best.as_ref().is_none_or(|current| score > current.score) {
@@ -81,11 +109,11 @@ pub fn recognize<'a>(points: &[Point], config: &'a MouseGestureConfig) -> Option
                 });
             }
         }
+        // UI sensitivity maps to a deliberately conservative similarity floor. The
+        // default 72 therefore requires 0.86, leaving unknown strokes cancelled.
+        let threshold = 0.5 + config.sensitivity as f32 / 200.0;
+        best.filter(|result| result.score >= threshold)
     }
-    // UI sensitivity maps to a deliberately conservative similarity floor. The
-    // default 72 therefore requires 0.86, leaving unknown strokes cancelled.
-    let threshold = 0.5 + config.sensitivity as f32 / 200.0;
-    best.filter(|result| result.score >= threshold)
 }
 
 pub fn path_length_pixels(points: &[Point]) -> f32 {
@@ -265,6 +293,242 @@ mod tests {
     use crate::config::MouseGestureConfig;
 
     #[test]
+    fn prepared_templates_preserve_exact_results_across_configuration_changes() {
+        let base = MouseGestureConfig::default();
+        let mut traces: Vec<Vec<Point>> = vec![vec![], vec![Point { x: 0, y: 0 }]];
+        for gesture in &base.gestures {
+            for sample in &gesture.samples {
+                traces.push(
+                    sample
+                        .iter()
+                        .map(|p| Point {
+                            x: (p.x * 400.0) as i32 - 600,
+                            y: (p.y * 400.0) as i32 + 100,
+                        })
+                        .collect(),
+                );
+            }
+        }
+        traces.push(vec![
+            Point { x: -800, y: 100 },
+            Point { x: -200, y: 102 },
+            Point { x: -198, y: 500 },
+            Point { x: -802, y: 498 },
+            Point { x: -800, y: 100 },
+        ]);
+        traces.push(
+            (0..=40)
+                .map(|i| {
+                    let angle = std::f32::consts::TAU * i as f32 / 40.0;
+                    Point {
+                        x: (300.0 + angle.cos() * 100.0) as i32,
+                        y: (300.0 + angle.sin() * 100.0) as i32,
+                    }
+                })
+                .collect(),
+        );
+        for seed in 0..160 {
+            traces.push(
+                (0..(2 + seed % 63))
+                    .map(|i| Point {
+                        x: i * (3 + seed % 17) - 250,
+                        y: (i * (11 + seed) % 71) * (seed % 5) - i * 9,
+                    })
+                    .collect(),
+            );
+        }
+        for revision in 0..16 {
+            let mut config = base.clone();
+            config.sensitivity = [0, 20, 50, 72, 100][revision % 5];
+            config.min_distance = [5, 30, 100, 400][revision % 4];
+            if revision & 1 != 0 {
+                config.gestures.reverse();
+            }
+            if revision & 2 != 0 {
+                for (i, gesture) in config.gestures.iter_mut().enumerate() {
+                    gesture.enabled = i % 2 == 0;
+                }
+            }
+            if revision & 4 != 0 {
+                for gesture in &mut config.gestures {
+                    gesture.samples.extend([
+                        vec![],
+                        vec![GesturePoint { x: 0.0, y: 0.0 }; 3],
+                        vec![
+                            GesturePoint {
+                                x: f32::NAN,
+                                y: 1.0
+                            };
+                            2
+                        ],
+                        vec![
+                            GesturePoint {
+                                x: f32::INFINITY,
+                                y: 1.0
+                            };
+                            2
+                        ],
+                    ]);
+                }
+            }
+            if revision & 8 != 0 {
+                let mut tied = config.gestures[0].clone();
+                tied.id = "same-sample-later".into();
+                tied.name = "Tie must keep the first configured gesture".into();
+                config.gestures.push(tied);
+            }
+            let recognizer = GestureRecognizer::new(config.clone());
+            for trace in &traces {
+                let expected = recognize_reference(trace, &config);
+                let actual = recognizer.recognize(trace);
+                assert_eq!(
+                    actual
+                        .as_ref()
+                        .map(|m| (&m.gesture.id, m.score.to_bits(), m.region)),
+                    expected
+                        .as_ref()
+                        .map(|m| (&m.gesture.id, m.score.to_bits(), m.region)),
+                    "revision={revision}, trace={trace:?}"
+                );
+                if let (Some(actual), Some(expected)) = (actual, expected) {
+                    assert_eq!(
+                        serde_json::to_value(actual.gesture).unwrap(),
+                        serde_json::to_value(expected.gesture).unwrap()
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn rebuilding_snapshot_applies_sample_order_threshold_enablement_and_actions() {
+        let mut config = MouseGestureConfig::default();
+        let up = [Point { x: 400, y: 500 }, Point { x: 400, y: 260 }];
+        let old = GestureRecognizer::new(config.clone());
+        let original = old.recognize(&up).unwrap();
+        let mut updated = original.gesture.clone();
+        updated.id = "replacement".into();
+        updated.name = "Updated action".into();
+        updated.action.kind = crate::config::ActionKind::ToggleFloatingStash;
+        config.gestures = vec![updated];
+        let changed = GestureRecognizer::new(config.clone());
+        assert_eq!(changed.recognize(&up).unwrap().gesture.id, "replacement");
+        assert_eq!(
+            changed.recognize(&up).unwrap().gesture.action.kind,
+            crate::config::ActionKind::ToggleFloatingStash
+        );
+        assert_eq!(old.recognize(&up).unwrap().gesture.id, "gesture-up");
+        config.gestures[0].enabled = false;
+        assert!(GestureRecognizer::new(config.clone())
+            .recognize(&up)
+            .is_none());
+        config.gestures[0].enabled = true;
+        config.gestures[0].samples = vec![vec![
+            GesturePoint { x: 0.0, y: 0.0 },
+            GesturePoint { x: 0.0, y: 1.0 },
+        ]];
+        assert!(GestureRecognizer::new(config.clone())
+            .recognize(&up)
+            .is_none());
+        config.gestures = MouseGestureConfig::default().gestures;
+        config.min_distance = 500;
+        assert!(GestureRecognizer::new(config).recognize(&up).is_none());
+    }
+
+    // Frozen uncached algorithm: differential coverage protects exact scoring,
+    // precedence and tie-breaking while the production path prepares templates.
+    fn recognize_reference<'a>(
+        points: &[Point],
+        config: &'a MouseGestureConfig,
+    ) -> Option<GestureMatch<'a>> {
+        if points.len() < 2 || path_length_pixels(points) < config.min_distance as f32 {
+            return None;
+        }
+
+        if let Some(region) = rectangle_region(points) {
+            if let Some(gesture) = config
+                .gestures
+                .iter()
+                .find(|gesture| gesture.enabled && gesture.mode == GestureMode::RegionScreenshot)
+            {
+                return Some(GestureMatch {
+                    gesture,
+                    score: 1.0,
+                    region: Some(region),
+                });
+            }
+        }
+
+        if is_circle(points) {
+            if let Some(gesture) = config
+                .gestures
+                .iter()
+                .find(|gesture| gesture.enabled && gesture.id == "gesture-circle")
+            {
+                return Some(GestureMatch {
+                    gesture,
+                    score: 0.98,
+                    region: None,
+                });
+            }
+        }
+
+        let candidate_points = points
+            .iter()
+            .map(|point| GesturePoint {
+                x: point.x as f32,
+                y: point.y as f32,
+            })
+            .collect::<Vec<_>>();
+        let candidate = normalize(&candidate_points)?;
+        let candidate_efficiency = path_efficiency(&candidate_points);
+        let mut best: Option<GestureMatch<'a>> = None;
+        for gesture in config
+            .gestures
+            .iter()
+            .filter(|gesture| gesture.enabled && gesture.mode == GestureMode::Action)
+        {
+            for sample in &gesture.samples {
+                let Some(template) = normalize(sample) else {
+                    continue;
+                };
+                let distance = candidate
+                    .iter()
+                    .zip(template.iter())
+                    .map(|(left, right)| {
+                        ((left.x - right.x).powi(2) + (left.y - right.y).powi(2)).sqrt()
+                    })
+                    .sum::<f32>()
+                    / SAMPLE_COUNT as f32;
+                let efficiency_penalty =
+                    (candidate_efficiency - path_efficiency(sample)).abs() * 0.45;
+                let score = (1.0 - distance / std::f32::consts::SQRT_2 - efficiency_penalty)
+                    .clamp(0.0, 1.0);
+                if best.as_ref().is_none_or(|current| score > current.score) {
+                    best = Some(GestureMatch {
+                        gesture,
+                        score,
+                        region: None,
+                    });
+                }
+            }
+        }
+        // UI sensitivity maps to a deliberately conservative similarity floor. The
+        // default 72 therefore requires 0.86, leaving unknown strokes cancelled.
+        let threshold = 0.5 + config.sensitivity as f32 / 200.0;
+        best.filter(|result| result.score >= threshold)
+    }
+
+    fn recognize(
+        points: &[Point],
+        config: &MouseGestureConfig,
+    ) -> Option<(String, f32, Option<Rect>)> {
+        GestureRecognizer::new(config.clone())
+            .recognize(points)
+            .map(|m| (m.gesture.id.clone(), m.score, m.region))
+    }
+
+    #[test]
     fn directional_templates_keep_their_direction() {
         let config = MouseGestureConfig::default();
         let up = [
@@ -277,11 +541,8 @@ mod tests {
             Point { x: 398, y: 390 },
             Point { x: 401, y: 500 },
         ];
-        assert_eq!(recognize(&up, &config).unwrap().gesture.id, "gesture-up");
-        assert_eq!(
-            recognize(&down, &config).unwrap().gesture.id,
-            "gesture-down"
-        );
+        assert_eq!(recognize(&up, &config).unwrap().0, "gesture-up");
+        assert_eq!(recognize(&down, &config).unwrap().0, "gesture-down");
     }
 
     #[test]
@@ -325,7 +586,8 @@ mod tests {
             })
         );
         let config = MouseGestureConfig::default();
-        let result = recognize(&points, &config).unwrap();
+        let recognizer = GestureRecognizer::new(config);
+        let result = recognizer.recognize(&points).unwrap();
         assert_eq!(result.gesture.mode, GestureMode::RegionScreenshot);
         assert!(result.region.is_some());
     }
@@ -345,8 +607,7 @@ mod tests {
         assert_eq!(
             recognize(&points, &MouseGestureConfig::default())
                 .unwrap()
-                .gesture
-                .id,
+                .0,
             "gesture-circle"
         );
     }
