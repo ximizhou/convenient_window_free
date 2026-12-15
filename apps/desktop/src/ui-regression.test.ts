@@ -698,7 +698,7 @@ it("preserves feature controls and exercises aligned runtime cards and settings 
       const beforeSlowStart = startCalls;
       on.click(); await settle();
       assert.equal(document.querySelector('.master').getAttribute('aria-busy'), 'true', 'the power switch exposes pending work before host startup');
-      assert.ok(document.querySelector('.master-status').textContent.trim(), 'pending work has visible text');
+      assert.ok(document.querySelector('.master-status').textContent.trim(), 'pending work is announced to screen readers');
       assert.equal(startCalls, beforeSlowStart, 'the visible UI gets a paint opportunity before starting native work');
       document.querySelector('.master input').dispatchEvent(new Event('change')); await settle();
       await new Promise(resolve => setTimeout(resolve, 150)); await settle();

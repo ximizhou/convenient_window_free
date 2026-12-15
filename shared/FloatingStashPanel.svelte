@@ -47,7 +47,7 @@
   }
 </script>
 
-<section class="stash-panel" aria-label={english ? 'Floating stash settings' : '悬浮收纳设置'}>
+<section class="stash-panel" class:off={!master || !config.enabled} aria-label={english ? 'Floating stash settings' : '悬浮收纳设置'}>
   <div class="inline-preview"><FloatingStashPreview {english} {config} compact /></div>
   <div class="intro">
     <h3>{english ? 'How to stash a window' : '收纳当前窗口'}</h3>
@@ -84,8 +84,8 @@
       <span class="mini-switch"><input type="checkbox" role="switch" checked={config.hoverToOpen}
         on:change={event => onChange({ ...config, hoverToOpen: event.currentTarget.checked })} /><span></span></span>
     </label>
-    <label class="center-toggle" title={english ? 'Ignore clicks and hovers on the white border' : '单击或悬停在白边上时不展开窗口'}>
-      <span>{english ? 'Trigger on icon only' : '仅图标中心触发'}</span>
+    <label class="center-toggle" title={english ? 'Drag from the rim. The entire interior opens the window, including gaps in the icon.' : '最外圈可拖动，内部包括图案空白处都能展开窗口'}>
+      <span>{english ? 'Ignore the outer rim' : '忽略最外圈'}</span>
       <span class="mini-switch"><input type="checkbox" role="switch" checked={config.centerOnly}
         on:change={event => onChange({ ...config, centerOnly: event.currentTarget.checked })} /><span></span></span>
     </label>
@@ -144,6 +144,7 @@
 </section>
 <style>
   .stash-panel { display: grid; gap: 17px; color: var(--ink); container-type: inline-size; font-size: var(--fs-sm); }
+  .stash-panel.off :is(.shortcut, .tune) { filter: grayscale(1); opacity: .7; }
   .inline-preview { display: none; }
   @media (max-width: 700px) { .inline-preview { display: block; } }
   .tune, .tips { padding-top: 16px; border-top: 1px solid var(--line); }

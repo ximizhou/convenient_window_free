@@ -60,7 +60,7 @@
   function clear() { clearTimeout(timer); timer = undefined; }
   onDestroy(clear);
   function opensHere(target: EventTarget | null) {
-    return !config.centerOnly || (target instanceof Element && target.matches('.note-icon path'));
+    return !config.centerOnly || (target instanceof Element && target.matches('.tile-interior'));
   }
   function enter(e: PointerEvent) {
     inside = true;
@@ -150,6 +150,7 @@
       on:pointerup={up} on:pointercancel={up} on:click={click} on:blur={blur}
       on:keydown={(e) => { if (e.key === 'Escape' && state !== 'released') { e.stopPropagation(); clear(); state = 'icon'; } else ignoreClick = false; }}>
       {#if state === 'icon'}
+        <span class="tile-interior" aria-hidden="true"></span>
         <svg viewBox="0 0 36 36" aria-hidden="true" class="note-icon"><path fill="#ffbf49" d="M4 8a4 4 0 0 1 4-4h20a4 4 0 0 1 4 4v14L22 32H8a4 4 0 0 1-4-4Z"/><path fill="#fff6cf" d="M4 12h28v10L22 32H8a4 4 0 0 1-4-4Z"/><path fill="#ef9d25" d="M22 32v-6a4 4 0 0 1 4-4h6Z"/><path d="M10 17h16m-16 5h8" stroke="#c68f40" stroke-width="1.8" stroke-linecap="round"/></svg>
         {#if !sibling.released}<span class="ordinal" aria-hidden="true">{number}</span>{/if}
       {:else}
@@ -185,12 +186,14 @@
   .unstash { position: absolute; top: 0; right: 0; width: 40%; aspect-ratio: 1; padding: 0; border: 1.5px solid white; border-radius: 50%; color: white; background: #425267; font: 600 13px/1 Arial, sans-serif; display: grid; place-items: center; cursor: pointer; }
   .unstash:hover, .unstash:focus-visible { background: #25384c; }
   .sample { padding: 0; border: 0; background: none; width: var(--size); height: var(--size); border-radius: 28%; display: grid; place-items: center; touch-action: none; user-select: none; }
-  .sample:not(.expanded) { background: #fffefb; box-shadow: 0 3px 8px #18335640, 0 1px 2px #1e305329, inset 0 0 0 1px #0000000b; cursor: grab; }
+  .sample:not(.expanded) { position: relative; background: #fffefb; box-shadow: 0 3px 8px #18335640, 0 1px 2px #1e305329, inset 0 0 0 1px #0000000b; cursor: grab; }
   .sample:not(.expanded):hover { box-shadow: 0 4px 12px #1833564f, 0 0 0 3px #ffffff5c; }
   .sample.moving { cursor: grabbing; }
   .sample:focus-visible { outline: 2px solid white; outline-offset: 3px; }
   .note-icon { width: 80%; height: 80%; animation: appear .11s ease-out; }
-  .note-icon path { pointer-events: visiblePainted; }
+  /* Match the native tile's 7% drag rim, including gaps in the artwork. */
+  .tile-interior { position: absolute; inset: 7%; border-radius: 14%; }
+  .note-icon { pointer-events: none; }
   .expanded { width: var(--w); height: var(--h); border-radius: 10px; }
   .note { width: 100%; height: 100%; background: var(--panel); border-radius: inherit; overflow: hidden; text-align: left; box-shadow: 0 7px 26px #122b4e42, 0 0 0 1px #0001; color: var(--ink); animation: appear .125s cubic-bezier(.15,.8,.25,1); }
   .using .note { outline: 2px solid var(--accent-soft); }

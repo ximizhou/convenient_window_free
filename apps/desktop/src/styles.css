@@ -206,10 +206,13 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .master input, .mini-switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; }
 .master input:focus-visible + span, .mini-switch input:focus-visible + span, .mini-switch input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 3px; }
 .master > span, .mini-switch > span {
+  --track-width: 40px;
+  --track-height: 22px;
+  --travel: calc(var(--track-width) - var(--track-height));
   display: block;
   position: relative;
-  width: 40px;
-  height: 22px;
+  width: var(--track-width);
+  height: var(--track-height);
   border: 1px solid var(--line-strong);
   border-radius: 11px;
   background: var(--raised);
@@ -221,8 +224,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
   position: absolute;
   left: 3px;
   top: 3px;
-  width: 14px;
-  height: 14px;
+  width: calc(var(--track-height) - 8px);
+  height: calc(var(--track-height) - 8px);
   border-radius: 50%;
   background: var(--faint);
   box-shadow: 0 1px 2px rgba(0, 0, 0, .3);
@@ -234,7 +237,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
   box-shadow: 0 1px 2px rgba(0, 0, 0, .22) inset, 0 2px 8px color-mix(in srgb, var(--accent) 34%, transparent);
 }
 .master input:checked + span:after, .mini-switch input:checked + span:after {
-  transform: translateX(18px);
+  transform: translateX(var(--travel));
   background: #fff;
   box-shadow: 0 1px 3px rgba(0, 0, 0, .34);
 }
@@ -300,8 +303,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .mode-nav:has(> button:nth-child(6)) { width: min(680px, 97%); }
 @container (max-width: 665px) {
   .mode-nav:has(> button:nth-child(6)) button { flex-direction: column; gap: 3px; padding: 2px 0; }
-  .mode-nav:has(> button:nth-child(6)) b { font-size: var(--fs-2xs); line-height: 1.2; }
-  .mode-nav:has(> button:nth-child(6)) .nav-beauty { width: 17px; height: 17px; }
+  .mode-nav:has(> button:nth-child(6)) b { max-width: 100%; flex: none; font-size: var(--fs-2xs); line-height: 1.2; }
+  .mode-nav:has(> button:nth-child(6)) button > :is(.nav-icon, .nav-icon-svg, .nav-beauty) { flex: none; width: 16px; height: 16px; }
 }
 /* 场景被抽屉挤窄时压缩间距与字号；再窄时只保留图标，名称仍由 aria-label、title 和焦点提示提供。 */
 @container (max-width: 620px) {
@@ -378,9 +381,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .feature-master-toggle { flex: none; min-width: 86px; display: grid; justify-items: end; gap: 8px; padding-top: 2px; }
 .feature-master-toggle b { color: var(--faint-text); font-size: var(--fs-xs); font-weight: 500; }
 .feature-master-toggle b.on { color: var(--green); }
-.feature-master-toggle .mini-switch > span { width: 40px; height: 22px; }
-.feature-master-toggle .mini-switch > span:after { width: 14px; height: 14px; }
-.feature-master-toggle .mini-switch input:checked + span:after { left: 21px; }
+.feature-master-toggle .mini-switch > span { --track-width: 40px; --track-height: 22px; }
 .feature-settings-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 14px 2px 10px; }
 .feature-settings-head span { color: var(--ink); font-size: var(--fs-md); font-weight: 620; }
 .feature-settings-head strong { color: var(--faint-text); font-size: var(--fs-xs); font-weight: 400; text-align: right; }
@@ -389,7 +390,9 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 /* Paused features remain editable; muted color communicates runtime state. */
 .feature-settings-body.off, .gesture-workbench.off, .gesture-advanced.off, .gesture-paused-apps.off,
 .app-disabled .feature-settings-body, .app-disabled .gesture-workbench, .app-disabled .gesture-advanced, .app-disabled .gesture-paused-apps { filter: grayscale(1); opacity: .7; }
-.app-disabled .mode-nav { filter: grayscale(1); }
+.app-disabled :is(.mode-nav, .feature-header-toggle, .window-tab-item .mini-switch, .beauty-check),
+.edge-motion-settings:has(input:disabled), .edge-trigger-method.off,
+.gesture-editor:has(.gesture-enable input:not(:checked)) :is(.gesture-action, .screenshot-panel, .gesture-canvas-wrap) { filter: grayscale(1); }
 .edge-trigger-method h3 { margin: 0; color: var(--ink); font-size: var(--fs-md); font-weight: 620; }
 .trigger-value { display: grid; gap: 6px; margin-top: 12px; color: var(--muted); font-size: var(--fs-sm); }
 .trigger-value div { position: relative; }
@@ -397,9 +400,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .trigger-value input:focus { border-color: var(--accent); box-shadow: var(--shadow-inset), 0 0 0 3px var(--accent-bg); }
 .trigger-value input:disabled { cursor: not-allowed; }
 .trigger-value em { position: absolute; right: 10px; top: 10px; color: var(--faint-text); font-style: normal; font-size: var(--fs-xs); }
-.mini-switch > span { width: 36px; height: 20px; }
-.mini-switch > span:after { width: 13px; height: 13px; }
-.mini-switch input:checked + span:after { left: 18px; }
+.mini-switch > span { --track-width: 36px; --track-height: 20px; }
 /* 分段控件统一规范：容器 4px 内边距 + 4px 间距 + 8px 圆角，按钮 6px 圆角，激活态统一用 accent 底色 + 内描边 */
 .trigger-tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 16px; padding: 4px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-inset); }
 .trigger-tabs button, .direction-tabs button, .window-tabs button, .result-modes button { position: relative; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted); font-size: var(--fs-sm); transition: color var(--dur-fast), background var(--dur-fast), box-shadow var(--dur-fast); }
@@ -837,9 +838,7 @@ input[type="number"][aria-invalid="true"] { border-color: var(--danger); }
 .window-tab-item > button { flex: 1; min-width: 0; min-height: 36px; padding: 6px; line-height: 1.3; overflow-wrap: anywhere; }
 .window-tab-item.active > button { color: var(--accent-soft); font-weight: 600; }
 .window-tab-item > button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.window-tab-item .mini-switch > span { width: 32px; height: 18px; }
-.window-tab-item .mini-switch > span:after { width: 10px; height: 10px; }
-.window-tab-item .mini-switch input:checked + span:after { left: 17px; }
+.window-tab-item .mini-switch > span { --track-width: 32px; --track-height: 18px; }
 .drag-bindings { display: grid; gap: 8px; margin-top: 0; }
 .drag-bindings > div { display: grid; grid-template-columns: minmax(0,1fr) 86px; gap: 8px; align-items: center; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--raised); box-shadow: var(--highlight); }
 .drag-bindings > div > span { grid-column: 1 / -1; }
@@ -1222,10 +1221,9 @@ body, .topbar, .drawer, .drawer-head, .mode-nav, .power-facts, .power-orb,
 .scene-tools p { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Keep lifecycle feedback local to the switch without moving adjacent controls. */
-.master-status { position: absolute; right: 0; top: calc(100% + 3px); max-width: 180px; color: var(--muted); font-size: var(--fs-xs); font-weight: 400; white-space: nowrap; pointer-events: none; }
-.master-status:empty { display: none; }
-.master > span > i { display: none; position: absolute; z-index: 1; inset: 5px auto auto 5px; width: 10px; height: 10px; box-sizing: border-box; border: 1.5px solid var(--accent); border-top-color: transparent; border-radius: 50%; transition: transform var(--dur-base) var(--ease-out); }
+.master-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; pointer-events: none; }
+.master > span > i { display: none; position: absolute; z-index: 1; inset: 5px auto auto 5px; width: 10px; height: 10px; box-sizing: border-box; border: 1.5px solid var(--accent); border-top-color: transparent; border-radius: 50%; transition: translate var(--dur-base) var(--ease-out); }
 .master.busy > span > i { display: block; animation: connection-spin .7s linear infinite; }
 .master.busy > span:after { opacity: .28; }
-.master input:checked + span > i { left: 23px; border-color: #fff; border-top-color: transparent; }
+.master input:checked + span > i { translate: var(--travel) 0; border-color: #fff; border-top-color: transparent; }
 @media (prefers-reduced-motion: reduce) { .master.busy > span > i { animation: none; } }
