@@ -170,7 +170,23 @@ try {
   Pop-Location
 }
 
-$exitCode = Invoke-Native @("npm", "--prefix", $desktopDir, "run", "tauri:build")
+# Keep machine-specific paths out of release diagnostics. Leave test builds
+# untouched and preserve explicit compiler settings supplied by the caller.
+$previousFlags = $env:CARGO_ENCODED_RUSTFLAGS
+try {
+  if (-not $previousFlags -and -not $env:RUSTFLAGS) {
+    $cargoRoot = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
+    $rustupRoot = if ($env:RUSTUP_HOME) { $env:RUSTUP_HOME } else { Join-Path $env:USERPROFILE '.rustup' }
+    $env:CARGO_ENCODED_RUSTFLAGS = @(
+      '--remap-path-prefix', "$repoRoot=/source",
+      '--remap-path-prefix', "$cargoRoot=/cargo",
+      '--remap-path-prefix', "$rustupRoot=/toolchain"
+    ) -join [char]31
+  }
+  $exitCode = Invoke-Native @("npm", "--prefix", $desktopDir, "run", "tauri:build")
+} finally {
+  $env:CARGO_ENCODED_RUSTFLAGS = $previousFlags
+}
 if ($exitCode -ne 0) { throw "Tauri NSIS build failed with exit code $exitCode" }
 
 $releaseDir = Join-Path $tauriDir "target\release"
