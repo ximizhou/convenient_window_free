@@ -191,7 +191,7 @@ DSH `0.3.0-rc.4` 和 `0.3.0-rc.3` 用户请[安装插件 0.3.5](https://github.c
 <p align="center">
   <strong>DSH 插件 v0.3.5 · 引擎 0.6.15</strong>（Windows 11 x64）<br />
   兼容宿主 <strong>DSH 0.3.0-rc.4 / 0.3.0-rc.3 / 0.3.0-rc.2 / 0.3.0-rc.1 / 0.2.2-rc.5 / 0.2.2-rc.1</strong><br />
-  <a href="https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.5">从 GitHub 下载 0.3.5</a> · <a href="apps/dsh-plugin/README.md#安装">安装与升级说明</a> · <a href="https://www.npmjs.com/package/dsh-convenient-window/v/0.3.3">npm 0.3.3（最高支持 rc.2）</a>
+  <a href="https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.5">从 GitHub 下载 0.3.5</a> · <a href="apps/dsh-plugin/README.md#安装">安装与升级说明</a> · <a href="https://www.npmjs.com/package/dsh-convenient-window/v/0.3.5">npm 0.3.5</a>
 </p>
 
 > 插件已内置助手，无需单独下载。桌面版与 DSH 的配置互相独立；如果同时安装，请只开启其中一个的后台助手。

@@ -193,7 +193,7 @@ For DSH `0.3.0-rc.4` or `0.3.0-rc.3`, [install plugin 0.3.5](https://github.com/
 <p align="center">
   <strong>DSH Plugin v0.3.5 · engine 0.6.15</strong> (Windows 11 x64)<br />
   Compatible with <strong>DSH 0.3.0-rc.4 / 0.3.0-rc.3 / 0.3.0-rc.2 / 0.3.0-rc.1 / 0.2.2-rc.5 / 0.2.2-rc.1</strong><br />
-  <a href="https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.5">Download 0.3.5 on GitHub</a> · <a href="apps/dsh-plugin/README.md#安装">Install & Upgrade Guide (中文)</a> · <a href="https://www.npmjs.com/package/dsh-convenient-window/v/0.3.3">npm 0.3.3 (through rc.2)</a>
+  <a href="https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.5">Download 0.3.5 on GitHub</a> · <a href="apps/dsh-plugin/README.md#安装">Install & Upgrade Guide (中文)</a> · <a href="https://www.npmjs.com/package/dsh-convenient-window/v/0.3.5">npm 0.3.5</a>
 </p>
 
 > The helper is bundled. Desktop and DSH keep separate settings—if both are installed, only turn on the helper in one of them at a time.
