@@ -293,6 +293,10 @@ try {
         `${metadata.name}-0.3.3.tgz`,
         '9e16dd53f36cb7e910858d8f0f58e9c20f253309c472fa68ac1d5cd3f02b1e87',
       ],
+      [
+        `${metadata.name}-0.3.4.tgz`,
+        '3414a3281b030b8aaf3b22f0fec3c951f50f00998c0f9f967c8453bae68df47d',
+      ],
     ]);
     assert.equal(
       known.get(basename(old)),

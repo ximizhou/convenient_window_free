@@ -182,7 +182,7 @@
 
 如果你已经在用 **DeepSeek Harness (DSH)**，可以直接在 DSH 侧栏中打开同一套便捷窗口设置界面；切页签或最小化 DSH 后，已开启的后台助手仍会继续工作。
 
-如果升级 DSH `0.3.0-rc.2` 后旧插件被停用，直接[升级到插件 0.3.4](docs/release-notes/dsh-0.3.4.md) 即可保留原有设置，无需添加版本豁免。
+DSH `0.3.0-rc.4` 和 `0.3.0-rc.3` 请使用 [0.3.5 测试包](docs/release-notes/dsh-0.3.5.md)。在原配置中直接升级即可保留设置。下方正式版支持的宿主最高为 `0.3.0-rc.2`。
 
 <p align="center">
   <img src="docs/images/dsh-panel.png" width="760" alt="DSH 侧栏中的便捷窗口" />

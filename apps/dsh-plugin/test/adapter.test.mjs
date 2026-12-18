@@ -928,25 +928,21 @@ test('package and native asset versions agree without install hooks', () => {
   for (const k of ['preinstall', 'install', 'postinstall', 'prepare'])
     assert.equal(metadata.scripts[k], undefined);
   assert.equal(metadata.name, 'dsh-convenient-window');
-  assert.equal(metadata.version, '0.3.4');
+  assert.equal(metadata.version, '0.3.5');
 });
-test('declares exactly the four supported DSH prereleases including 0.3.0-rc.2', () => {
-  const range = metadata.engines.dsh;
-  assert.equal(range, '0.2.2-rc.1 || 0.2.2-rc.5 || 0.3.0-rc.1 || 0.3.0-rc.2');
-  const exactVersions = new Set(range.split('||').map((v) => v.trim()));
-  for (const v of ['0.2.2-rc.1', '0.2.2-rc.5', '0.3.0-rc.1', '0.3.0-rc.2'])
-    assert.equal(exactVersions.has(v), true, v);
-  for (const v of [
-    '0.2.1',
-    '0.2.2-rc.0',
-    '0.2.2-rc.2',
-    '0.2.2',
-    '0.2.3-alpha.1',
-    '0.3.0-alpha.1',
+test('limits installation to the reviewed DSH prereleases', () => {
+  const supported = [
+    '0.2.2-rc.1',
+    '0.2.2-rc.5',
+    '0.3.0-rc.1',
+    '0.3.0-rc.2',
     '0.3.0-rc.3',
-    '0.3.0',
-  ])
-    assert.equal(exactVersions.has(v), false, v);
+    '0.3.0-rc.4',
+  ];
+  assert.deepEqual(
+    metadata.engines.dsh.split('||').map((v) => v.trim()),
+    supported,
+  );
 });
 
 test('publishes the same name in the lockfile, Cordis backend and compiled sidebar', async () => {

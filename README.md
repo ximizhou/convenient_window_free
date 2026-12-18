@@ -184,7 +184,7 @@ Closing the settings window keeps Convenient Window active in the tray. Use the 
 
 Already using **DeepSeek Harness (DSH)**? You can open the exact same settings interface directly inside the DSH sidebar—your active window helper keeps running even when you switch tabs or minimize DSH.
 
-If DSH `0.3.0-rc.2` disabled your old plugin, [upgrade to 0.3.4](docs/release-notes/dsh-0.3.4.md) in the same profile. Your settings stay in place. No version exemption is needed.
+For DSH `0.3.0-rc.4` or `0.3.0-rc.3`, use the [0.3.5 test package](docs/release-notes/dsh-0.3.5.md). Upgrade in the same profile to keep your settings. The stable downloads below support DSH through `0.3.0-rc.2`.
 
 <p align="center">
   <img src="docs/images/dsh-panel.png" width="760" alt="Convenient Window inside the DSH sidebar" />
