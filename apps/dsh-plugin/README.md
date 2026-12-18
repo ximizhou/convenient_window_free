@@ -2,7 +2,7 @@
 
 在 DeepSeek Harness 侧栏集中管理 Windows 窗口：把暂时不用的窗口藏到屏幕边缘，鼠标移近即可唤回；为屏幕边角设置快捷动作，用鼠标手势执行常用操作，并保存和恢复窗口布局。还支持窗口置顶、拖拽缩放、区域截图、截图贴图与文字识别。
 
-**0.3.5 兼容性更新** 支持 DSH `0.3.0-rc.4` 和 `0.3.0-rc.3`，继续使用 0.6.15 窗口引擎。升级时沿用原有的 `desktop` 配置，无需卸载或添加版本豁免。
+[**0.3.5 正式版**](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.5) 支持 DSH `0.3.0-rc.4` 和 `0.3.0-rc.3`，继续使用 0.6.15 窗口引擎。升级时沿用原有的 `desktop` 配置，无需卸载或添加版本豁免。
 
 **0.3.4** 使用 0.6.15 窗口引擎。拖拽缩放有了独立设置页；等待 WebDAV 同步时，仍可查看状态、开启或关闭窗口助手。
 
@@ -54,7 +54,7 @@
 
 ### 从本地安装包安装或升级
 
-在 `dsh-convenient-window-0.3.5.tgz` 所在目录打开 PowerShell，执行以下命令。
+从 [GitHub 下载 dsh-convenient-window-0.3.5.tgz](https://github.com/ximizhou/convenient_window_free/releases/download/dsh-v0.3.5/dsh-convenient-window-0.3.5.tgz)，在下载目录打开 PowerShell，执行以下命令。
 
 ```powershell
 $pkg = (Resolve-Path -LiteralPath '.\dsh-convenient-window-0.3.5.tgz').Path

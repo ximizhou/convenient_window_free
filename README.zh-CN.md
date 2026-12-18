@@ -32,7 +32,7 @@
 
 **拖拽缩放**已独立成页。从「设置 → 功能入口 → 备用入口」打开，底栏最多六项，含固定的运行中心。**悬浮收纳**的图标内部留白也可触发，最外圈留给拖动。
 
-[桌面版更新说明](docs/release-notes/0.6.15.md) · [DSH 0.3.4](docs/release-notes/dsh-0.3.4.md)
+[桌面版更新说明](docs/release-notes/0.6.15.md) · [DSH 0.3.5](docs/release-notes/dsh-0.3.5.md)
 
 ## 0.6.14 正式版更新
 
@@ -182,16 +182,16 @@
 
 如果你已经在用 **DeepSeek Harness (DSH)**，可以直接在 DSH 侧栏中打开同一套便捷窗口设置界面；切页签或最小化 DSH 后，已开启的后台助手仍会继续工作。
 
-DSH `0.3.0-rc.4` 和 `0.3.0-rc.3` 请使用 [0.3.5 测试包](docs/release-notes/dsh-0.3.5.md)。在原配置中直接升级即可保留设置。下方正式版支持的宿主最高为 `0.3.0-rc.2`。
+DSH `0.3.0-rc.4` 和 `0.3.0-rc.3` 用户请[安装插件 0.3.5](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.5)。沿用原配置直接升级即可保留设置。
 
 <p align="center">
   <img src="docs/images/dsh-panel.png" width="760" alt="DSH 侧栏中的便捷窗口" />
 </p>
 
 <p align="center">
-  <strong>DSH 插件 v0.3.4 · 引擎 0.6.15</strong>（Windows 11 x64）<br />
-  兼容宿主 <strong>DSH 0.3.0-rc.2 / 0.3.0-rc.1 / 0.2.2-rc.5 / 0.2.2-rc.1</strong><br />
-  <a href="https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.4">从 GitHub 下载 0.3.4</a> · <a href="apps/dsh-plugin/README.md#安装">安装与升级说明</a> · <a href="https://www.npmjs.com/package/dsh-convenient-window/v/0.3.3">npm 0.3.3</a>
+  <strong>DSH 插件 v0.3.5 · 引擎 0.6.15</strong>（Windows 11 x64）<br />
+  兼容宿主 <strong>DSH 0.3.0-rc.4 / 0.3.0-rc.3 / 0.3.0-rc.2 / 0.3.0-rc.1 / 0.2.2-rc.5 / 0.2.2-rc.1</strong><br />
+  <a href="https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.5">从 GitHub 下载 0.3.5</a> · <a href="apps/dsh-plugin/README.md#安装">安装与升级说明</a> · <a href="https://www.npmjs.com/package/dsh-convenient-window/v/0.3.3">npm 0.3.3（最高支持 rc.2）</a>
 </p>
 
 > 插件已内置助手，无需单独下载。桌面版与 DSH 的配置互相独立；如果同时安装，请只开启其中一个的后台助手。

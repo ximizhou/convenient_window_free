@@ -32,7 +32,7 @@
 
 **Move and resize** now has its own panel. Open Settings → Feature entries → Spare entries → Drag. Keep up to six tabs, including Center. **Floating Stash** now responds throughout the inner square, leaving the outer rim for dragging.
 
-[Desktop changes](docs/release-notes/0.6.15.md) · [DSH 0.3.4](docs/release-notes/dsh-0.3.4.md)
+[Desktop changes](docs/release-notes/0.6.15.md) · [DSH 0.3.5](docs/release-notes/dsh-0.3.5.md)
 
 ## What's new in 0.6.14
 
@@ -184,16 +184,16 @@ Closing the settings window keeps Convenient Window active in the tray. Use the 
 
 Already using **DeepSeek Harness (DSH)**? You can open the exact same settings interface directly inside the DSH sidebar—your active window helper keeps running even when you switch tabs or minimize DSH.
 
-For DSH `0.3.0-rc.4` or `0.3.0-rc.3`, use the [0.3.5 test package](docs/release-notes/dsh-0.3.5.md). Upgrade in the same profile to keep your settings. The stable downloads below support DSH through `0.3.0-rc.2`.
+For DSH `0.3.0-rc.4` or `0.3.0-rc.3`, [install plugin 0.3.5](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.5). Upgrade in the same profile to keep your settings.
 
 <p align="center">
   <img src="docs/images/dsh-panel.png" width="760" alt="Convenient Window inside the DSH sidebar" />
 </p>
 
 <p align="center">
-  <strong>DSH Plugin v0.3.4 · engine 0.6.15</strong> (Windows 11 x64)<br />
-  Compatible with <strong>DSH 0.3.0-rc.2 / 0.3.0-rc.1 / 0.2.2-rc.5 / 0.2.2-rc.1</strong><br />
-  <a href="https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.4">Download 0.3.4 on GitHub</a> · <a href="apps/dsh-plugin/README.md#安装">Install & Upgrade Guide (中文)</a> · <a href="https://www.npmjs.com/package/dsh-convenient-window/v/0.3.3">npm 0.3.3</a>
+  <strong>DSH Plugin v0.3.5 · engine 0.6.15</strong> (Windows 11 x64)<br />
+  Compatible with <strong>DSH 0.3.0-rc.4 / 0.3.0-rc.3 / 0.3.0-rc.2 / 0.3.0-rc.1 / 0.2.2-rc.5 / 0.2.2-rc.1</strong><br />
+  <a href="https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.5">Download 0.3.5 on GitHub</a> · <a href="apps/dsh-plugin/README.md#安装">Install & Upgrade Guide (中文)</a> · <a href="https://www.npmjs.com/package/dsh-convenient-window/v/0.3.3">npm 0.3.3 (through rc.2)</a>
 </p>
 
 > The helper is bundled. Desktop and DSH keep separate settings—if both are installed, only turn on the helper in one of them at a time.

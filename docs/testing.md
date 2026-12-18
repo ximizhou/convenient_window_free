@@ -2,7 +2,7 @@
 
 ## DSH 0.3.5 on Windows x64
 
-On December 18, 2026, the [0.3.5 candidate](release-notes/dsh-0.3.5.md) passed four isolated desktop runs. Both `0.3.0-rc.4` (Windows stable and npm next) and `0.3.0-rc.3` (npm latest) passed fresh installation. Two more profiles started on `0.3.0-rc.2`, one with plugin 0.3.4 and one with 0.3.3. Both upgraded directly to 0.3.5 on rc.4 and preserved settings and layout exclusions.
+On December 18, 2026, the [0.3.5 release archive](release-notes/dsh-0.3.5.md) passed four isolated desktop runs. Both `0.3.0-rc.4` (Windows stable and npm next) and `0.3.0-rc.3` (npm latest) passed fresh installation. Two more profiles started on `0.3.0-rc.2`, one with plugin 0.3.4 and one with 0.3.3. Both upgraded directly to 0.3.5 on rc.4 and preserved settings and layout exclusions.
 
 All 27 installed files matched the same archive in every run. Checks covered sidebar loading, navigation, language switching, import preview, helper startup, minimizing, restart and removal. The Windows listener kept the same process ID while minimized and after restore.
 
