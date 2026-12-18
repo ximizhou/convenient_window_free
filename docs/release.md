@@ -15,6 +15,8 @@ DSH packages follow an independent [release process](#dsh-plugin-releases). The 
 
 ## DSH plugin releases
 
+[DSH plugin 0.3.5](release-notes/dsh-0.3.5.md) is a local candidate for Harness `0.3.0-rc.4` and `0.3.0-rc.3`. The [tested archive](testing.md#dsh-035-on-windows-x64) came from `b3ef80ae501cd022746fdc18f7487da9558cf23f` and contains the 0.6.15 engine. Size is 7,296,245 bytes and SHA-256 is `9b2ae562cd7d11d0b03f488e0c9cb94656e52972f179be25ffb490d5712dc10a`.
+
 [DSH plugin 0.3.4](release-notes/dsh-0.3.4.md) is available on [GitHub](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.4). The 7,296,198-byte archive has SHA-256 `3414a3281b030b8aaf3b22f0fec3c951f50f00998c0f9f967c8453bae68df47d`. [Fresh installation and upgrade](testing.md#dsh-034-on-windows-x64) passed on DSH `0.3.0-rc.2`. Desktop `v0.6.15` remains Latest. As of December 15, npm still provides 0.3.3.
 
 [DSH plugin 0.3.3](release-notes/dsh-0.3.3.md) adds support for DeepSeek Harness `0.3.0-rc.2` with the same `0.6.14` engine. The [GitHub release](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.3) points to `8b48a1b0ca4b87b3f7aeb5cce0da0e7126413d0b`. Its 7,253,010-byte archive has SHA-256 `9e16dd53f36cb7e910858d8f0f58e9c20f253309c472fa68ac1d5cd3f02b1e87`. [Fresh installation and upgrade from 0.3.2 on rc.1](testing.md#dsh-033-on-windows-x64) passed without a version exemption. Desktop `v0.6.14` remained Latest at that time.

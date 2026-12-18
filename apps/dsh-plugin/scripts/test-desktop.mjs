@@ -11,6 +11,7 @@ import { promisify } from 'node:util';
 import { setTimeout as wait } from 'node:timers/promises';
 import { _electron } from 'playwright-core';
 import { assets, metadata, verifyPayload } from '../host/assets.js';
+import { listenerPids } from '../host/helper.js';
 import { afterNavigation } from './wait-for-shell.mjs';
 
 const [appPath, packagePath, oldPackagePath, oldAppPath] = process.argv.slice(2);
@@ -211,15 +212,34 @@ async function panelPage(app, label = metadata.name) {
     .locator('html[data-app-ready="true"] .app-shell')
     .waitFor({ timeout: 25000 });
   await dismissWelcome();
-  const state = () =>
-    page.evaluate(
-      async () => {
-        const response = await fetch('/convenient-window/control', { signal: AbortSignal.timeout(5000) });
+  const state = async () => {
+    const start = Date.now();
+    try {
+      return await page.evaluate(async () => {
+        // Use the panel's uncached GET and the same request deadline.
+        const response = await fetch('/convenient-window/control', {
+          cache: 'no-store',
+          signal: AbortSignal.timeout(15000),
+        });
         if (!response.ok) throw Error(`Panel status HTTP ${response.status}`);
         return response.json();
-      },
-    );
+      });
+    } finally {
+      const elapsed = Date.now() - start;
+      if (elapsed > 1000) console.log(`Panel status read took ${elapsed} ms.`);
+    }
+  };
   return { page, frame, sidebar, state };
+}
+async function helperOwner() {
+  const { stdout } = await run(
+    join(process.env.SystemRoot, 'System32', 'netstat.exe'),
+    ['-ano'],
+    { windowsHide: true, timeout: 9500, maxBuffer: 8 * 1024 * 1024 },
+  );
+  const pids = listenerPids(stdout);
+  assert.equal(pids.size, 1, 'Expected a single window helper listener');
+  return [...pids][0];
 }
 const claim = async () => {
   const s = createServer();
@@ -653,10 +673,21 @@ try {
   await sidebar.click();
   await connected.waitFor();
   const win = await app.browserWindow(page);
+  const pid = await helperOwner();
   await win.evaluate((w) => w.minimize());
-  await lookup(() => win.evaluate((w) => w.isMinimized()));
+  try {
+    await lookup(() => win.evaluate((w) => w.isMinimized()));
+    // A minimized renderer can stall a fetch. Observe the helper from Windows.
+    await wait(1000);
+    assert.equal(await helperOwner(), pid);
+    assert(await win.evaluate((w) => w.isMinimized()));
+  } finally {
+    await win.evaluate((w) => w.restore());
+  }
+  await lookup(async () => !(await win.evaluate((w) => w.isMinimized())));
   assert.equal((await state()).running, true);
-  await win.evaluate((w) => w.restore());
+  assert.equal(await helperOwner(), pid);
+  console.log('Same helper listener while minimized and after restore.');
   await other.click();
   await lookup(
     async () => !(await page.locator('[data-cw-panel]').isVisible()),

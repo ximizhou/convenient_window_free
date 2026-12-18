@@ -1,5 +1,13 @@
 # Testing
 
+## DSH 0.3.5 on Windows x64
+
+On December 18, 2026, the [0.3.5 candidate](release-notes/dsh-0.3.5.md) passed four isolated desktop runs. Both `0.3.0-rc.4` (Windows stable and npm next) and `0.3.0-rc.3` (npm latest) passed fresh installation. Two more profiles started on `0.3.0-rc.2`, one with plugin 0.3.4 and one with 0.3.3. Both upgraded directly to 0.3.5 on rc.4 and preserved settings and layout exclusions.
+
+All 27 installed files matched the same archive in every run. Checks covered sidebar loading, navigation, language switching, import preview, helper startup, minimizing, restart and removal. The Windows listener kept the same process ID while minimized and after restore.
+
+Two initial rc.4 runs hit the test's five-second status deadline. The desktop test now uses the panel's uncached GET and 15-second deadline, logs reads over one second and checks the helper independently while minimized. Fresh installs recorded reads of 5.259 seconds on rc.4 and 5.595 seconds on rc.3. The cause of the delay is unresolved.
+
 ## DSH 0.3.4 on Windows x64
 
 On December 15, 2026, the [GitHub archive](release-notes/dsh-0.3.4.md) passed both a clean install and an upgrade from 0.3.3 in isolated DSH `0.3.0-rc.2` profiles. All 27 installed files matched the archive. Checks covered the sidebar, language switching, the separate move/resize and edge hiding controls, import preview, minimizing the host, restart and removal. These checks used the downloaded archive, not the community catalog.
