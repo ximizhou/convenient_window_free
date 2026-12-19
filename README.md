@@ -28,6 +28,10 @@
 
 </div>
 
+## What's new in 0.6.16 (preview)
+
+**Usage Statistics** shows how often you use tools such as mouse gestures and window layouts, plus the estimated time saved. Open **Settings → Feature entries → Spare entries → Usage Statistics**. Choose your own estimates or view counts alone. [See how it works](docs/release-notes/0.6.16.md).
+
 ## What's new in 0.6.15
 
 **Move and resize** now has its own panel. Open Settings → Feature entries → Spare entries → Drag. Keep up to six tabs, including Center. **Floating Stash** now responds throughout the inner square, leaving the outer rim for dragging.

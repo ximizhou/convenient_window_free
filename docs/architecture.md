@@ -4,7 +4,9 @@
 
 The usage page reads lifetime totals from the helper's per-action counts, independently of daily retention. An authenticated client with the `usageHistory` capability can request `usage.history.get` for the lifetime breakdown and at most 180 local calendar days of history. The response echoes the request ID in `usage.history.data.requestId`. Changing the 7, 30 or 90 day range affects only the trend and its previous-period comparison.
 
-The dashboard counts completed drags, floating views, pin toggles, edge reveals, show desktop actions, shortcut dispatches and locks. A floating view or edge reveal counts once after 500 ms of continuous viewing or an explicit click. Stashing, automatic hiding and bulk restoration add no new triggers. Older stash toggles and edge restores remain in the counts, alongside their respective view categories. These historical actions and shortcut dispatches have no time estimate.
+The dashboard counts completed drags, floating views, pin toggles, edge reveals, mouse gestures, shortcut dispatches and layout restores. A successful gesture contributes one trigger, with its underlying action excluded. A layout restore contributes one trigger when at least one window is restored. Saving a layout contributes none. The dashboard excludes historical show desktop and lock screen actions.
+
+A floating view or edge reveal counts once after 500 ms of continuous viewing or an explicit click. Stashing, automatic hiding and bulk restoration add no new triggers. Older stash toggles and edge restores remain in the counts, alongside their respective view categories. These historical actions and shortcut dispatches have no time estimate.
 
 The default estimates of 2 seconds per floating view and 1 second per edge reveal represent the manual switching effort avoided. Users can adjust these values. The helper reports cumulative floating viewing time separately as `floatingViewMs` in both the snapshot and history. This duration contributes no additional savings. Each host retains its own counts and preferences.
 
