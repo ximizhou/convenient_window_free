@@ -1,4 +1,5 @@
 use crate::config::{Edge, EdgeHideConfig};
+use crate::core::view_usage::ViewSession;
 use crate::platform::{Monitor, Point, Rect, WindowHandle, WindowInfo};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::{Duration, Instant};
@@ -96,6 +97,8 @@ pub struct EdgeHideController {
     drag_intent: Option<DragIntent>,
     released_top_intent: Option<DragIntent>,
     released_side_intent: Option<DragIntent>,
+    pointer_expansion: Option<WindowHandle>,
+    views: HashMap<WindowHandle, ViewSession>,
 }
 
 #[derive(Clone, Debug)]
@@ -120,7 +123,33 @@ impl EdgeHideController {
             drag_intent: None,
             released_top_intent: None,
             released_side_intent: None,
+            pointer_expansion: None,
+            views: HashMap::new(),
         }
+    }
+
+    pub(crate) fn sample_views(
+        &mut self,
+        now: Instant,
+        mut visible: impl FnMut(WindowHandle, Rect) -> bool,
+        mut clicked: impl FnMut(WindowHandle) -> bool,
+    ) -> u64 {
+        let mut count = 0;
+        self.views.retain(|handle, view| {
+            let Some(EdgeHideState::Expanded { restore_rect, .. }) = self.states.get(handle) else {
+                return false;
+            };
+            count += view
+                .observe(now, visible(*handle, *restore_rect), clicked(*handle))
+                .views;
+            true
+        });
+        count
+    }
+
+    pub(crate) fn clear_views(&mut self) {
+        self.pointer_expansion = None;
+        self.views.clear();
     }
 
     /// Keep feedback for the complete move session, including stationary samples.
@@ -646,6 +675,7 @@ impl EdgeHideController {
     }
 
     pub fn prepare_restore_all(&mut self, monitors: &[Monitor], strip_size: i32) {
+        self.clear_views();
         if self.restore_queue.is_empty() {
             self.reconcile_for_restore(monitors, strip_size);
         }
@@ -663,6 +693,7 @@ impl EdgeHideController {
                 rect,
                 topmost,
             } => {
+                let pointer_expansion = self.pointer_expansion.take() == Some(handle);
                 match self.states.get(&handle).cloned() {
                     Some(EdgeHideState::CleaningUp {
                         rect: cleanup_rect,
@@ -686,6 +717,9 @@ impl EdgeHideController {
                         EdgeHideLiveState::Visible(actual)
                             if rects_roughly_equal(actual, restore_rect) =>
                         {
+                            if pointer_expansion {
+                                self.views.insert(handle, ViewSession::default());
+                            }
                             self.states.insert(
                                 handle,
                                 EdgeHideState::Expanded {
@@ -1089,6 +1123,7 @@ impl EdgeHideController {
         input: EdgeHideInput,
         mut window_state: impl FnMut(WindowHandle, Rect) -> EdgeHideLiveState,
     ) -> Option<EdgeHideCommand> {
+        self.pointer_expansion = None;
         if self.released_side_intent.as_ref().is_some_and(|intent| {
             intent.released_at.is_some_and(|at| {
                 now.saturating_duration_since(at)
@@ -1404,6 +1439,9 @@ impl EdgeHideController {
                 pointer_entered,
             },
         );
+        if target.is_some_and(|(pointer_target, ..)| pointer_target == handle) {
+            self.pointer_expansion = Some(handle);
+        }
         Some(EdgeHideCommand::Restore {
             handle,
             rect: restore_rect,
@@ -2262,6 +2300,85 @@ mod tests {
 
     fn window(rect: Rect) -> WindowInfo {
         window_with_handle(WindowHandle(42), rect)
+    }
+
+    #[test]
+    fn view_counts_repeated_pointer_expansions_but_not_short_or_cleanup_expansions() {
+        let start = Instant::now();
+        let at = |ms| start + Duration::from_millis(ms);
+        let monitors = [monitor()];
+        let config = EdgeHideConfig::default();
+        let target = WindowHandle(42);
+        let restore_rect = Rect {
+            left: 0,
+            top: 100,
+            right: 400,
+            bottom: 500,
+        };
+        let hidden_rect = hidden_rect_for(restore_rect, monitors[0].work_area, Edge::Left, 4);
+        let collapsed = || EdgeHideState::Collapsed {
+            edge: Edge::Left,
+            restore_rect,
+            hidden_rect,
+            original_topmost: false,
+            was_foreground: false,
+        };
+        let pointer = Point { x: 1, y: 200 };
+        let outside = Point { x: 800, y: 600 };
+        let mut controller = EdgeHideController::new();
+        let open =
+            |controller: &mut EdgeHideController, cursor, foreground: Option<&WindowInfo>| {
+                controller.states.insert(target, collapsed());
+                controller
+                    .handle_collapsed(
+                        cursor,
+                        &config,
+                        &monitors,
+                        foreground,
+                        true,
+                        &[target],
+                        &mut |_, _| EdgeHideLiveState::Visible(hidden_rect),
+                    )
+                    .unwrap()
+            };
+        let sample = |controller: &mut EdgeHideController, ms, clicked| {
+            controller.sample_views(at(ms), |_, _| true, |_| clicked)
+        };
+        let restore = open(&mut controller, pointer, None);
+        controller.command_succeeded(restore, EdgeHideLiveState::Visible(restore_rect), at(0));
+        assert_eq!(sample(&mut controller, 0, false), 0);
+        assert_eq!(sample(&mut controller, 100, false), 0);
+        let collapse = controller.handle_expanded(at(101), &config, outside, &monitors, None);
+        assert!(collapse.is_none());
+        let when = 102 + config.restore_delay_ms;
+        let collapse = controller
+            .handle_expanded(at(when), &config, outside, &monitors, None)
+            .unwrap();
+        controller.command_succeeded(collapse, EdgeHideLiveState::Visible(hidden_rect), at(when));
+        assert_eq!(sample(&mut controller, when, true), 0);
+
+        let restore = open(&mut controller, pointer, None);
+        controller.command_succeeded(restore, EdgeHideLiveState::Visible(restore_rect), at(2000));
+        assert_eq!(sample(&mut controller, 2000, false), 0);
+        assert_eq!(sample(&mut controller, 2250, false), 0);
+        assert_eq!(sample(&mut controller, 2500, false), 1);
+        assert_eq!(sample(&mut controller, 2501, true), 0);
+
+        let restore = open(&mut controller, pointer, None);
+        controller.command_succeeded(restore, EdgeHideLiveState::Visible(restore_rect), at(3000));
+        assert_eq!(sample(&mut controller, 3010, true), 1);
+        assert_eq!(sample(&mut controller, 3011, true), 0);
+
+        let foreground = window_with_handle(target, hidden_rect);
+        let restore = open(&mut controller, outside, Some(&foreground));
+        controller.command_succeeded(restore, EdgeHideLiveState::Visible(restore_rect), at(4000));
+        assert_eq!(sample(&mut controller, 4001, true), 0);
+
+        controller.states.insert(target, collapsed());
+        controller.prepare_restore_all(&monitors, config.strip_size);
+        let restore = controller.restore_if_needed().unwrap();
+        controller.command_succeeded(restore, EdgeHideLiveState::Visible(restore_rect), at(5000));
+        assert_eq!(sample(&mut controller, 5001, true), 0);
     }
 
     fn window_with_handle(handle: WindowHandle, rect: Rect) -> WindowInfo {

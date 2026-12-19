@@ -14,9 +14,10 @@ const USAGE_SCHEMA_VERSION: u32 = 1;
 const RETAIN_DAYS: usize = 400;
 const HISTORY_DAYS: u64 = 180;
 const FLUSH_INTERVAL: Duration = Duration::from_secs(12);
+const VIEW_STATUS_INTERVAL: Duration = Duration::from_secs(1);
 
 // Publish only the fixed categories used by the statistics page.
-const HISTORY_ACTIONS: [&str; 7] = [
+const HISTORY_ACTIONS: [&str; 9] = [
     "window-drag.commit",
     "edge-hide.restore",
     "show-desktop",
@@ -24,7 +25,24 @@ const HISTORY_ACTIONS: [&str; 7] = [
     "toggle-floating-stash",
     "lock-screen",
     "shortcut",
+    "floating-stash.view",
+    "edge-hide.view",
 ];
+
+#[derive(Clone, Copy)]
+pub(crate) enum WindowView {
+    FloatingStash,
+    EdgeHide,
+}
+
+impl WindowView {
+    fn action(self) -> &'static str {
+        match self {
+            Self::FloatingStash => "floating-stash.view",
+            Self::EdgeHide => "edge-hide.view",
+        }
+    }
+}
 
 #[derive(Clone)]
 pub struct UsageTracker {
@@ -36,6 +54,8 @@ struct UsageInner {
     stats: UsageStats,
     path: PathBuf,
     dirty: bool,
+    pending_view_status: bool,
+    floating_view_remainder: Duration,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -47,6 +67,8 @@ struct UsageStats {
     last_recorded_at: u64,
     by_action: BTreeMap<String, u64>,
     days: Vec<UsageDay>,
+    #[serde(default)]
+    floating_view_ms: u64,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -66,6 +88,7 @@ pub struct UsageSnapshot {
     pub first_recorded_at: u64,
     pub last_recorded_at: u64,
     pub today_by_action: BTreeMap<String, u64>,
+    pub floating_view_ms: u64,
 }
 
 #[derive(Serialize)]
@@ -77,6 +100,7 @@ struct UsageHistory {
     total_actions: u64,
     by_action: BTreeMap<String, u64>,
     days: Vec<UsageDay>,
+    floating_view_ms: u64,
 }
 
 impl Default for UsageStats {
@@ -88,6 +112,7 @@ impl Default for UsageStats {
             last_recorded_at: 0,
             by_action: BTreeMap::new(),
             days: Vec::new(),
+            floating_view_ms: 0,
         }
     }
 }
@@ -103,9 +128,14 @@ impl UsageStats {
     }
 
     fn record(&mut self, date: &str, action: &str, now_ms: u64) {
+        self.record_count(date, action, now_ms, 1);
+    }
+
+    fn record_count(&mut self, date: &str, action: &str, now_ms: u64, count: u64) {
         let action = normalize_action_key(action);
-        self.total_actions = self.total_actions.saturating_add(1);
-        *self.by_action.entry(action.clone()).or_default() += 1;
+        self.total_actions = self.total_actions.saturating_add(count);
+        let total = self.by_action.entry(action.clone()).or_default();
+        *total = total.saturating_add(count);
         if self.first_recorded_at == 0 {
             self.first_recorded_at = now_ms;
         }
@@ -128,8 +158,9 @@ impl UsageStats {
                 &mut self.days[index]
             }
         };
-        day.actions = day.actions.saturating_add(1);
-        *day.by_action.entry(action).or_default() += 1;
+        day.actions = day.actions.saturating_add(count);
+        let daily_total = day.by_action.entry(action).or_default();
+        *daily_total = daily_total.saturating_add(count);
 
         if self.days.len() > RETAIN_DAYS {
             self.days.drain(0..self.days.len() - RETAIN_DAYS);
@@ -145,6 +176,7 @@ impl UsageStats {
             first_recorded_at: self.first_recorded_at,
             last_recorded_at: self.last_recorded_at,
             today_by_action: day.map(|day| day.by_action.clone()).unwrap_or_default(),
+            floating_view_ms: self.floating_view_ms,
         }
     }
 
@@ -184,6 +216,7 @@ impl UsageStats {
             total_actions: total_count(&by_action),
             by_action,
             days,
+            floating_view_ms: self.floating_view_ms,
         }
     }
 }
@@ -224,6 +257,8 @@ impl UsageTracker {
                 stats,
                 path,
                 dirty: false,
+                pending_view_status: false,
+                floating_view_remainder: Duration::ZERO,
             })),
             event_tx,
         })
@@ -260,15 +295,14 @@ impl UsageTracker {
     ) -> Result<()> {
         let mut flush_interval = tokio::time::interval(FLUSH_INTERVAL);
         flush_interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        let mut view_status_interval = tokio::time::interval(VIEW_STATUS_INTERVAL);
+        view_status_interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         let mut pending_write = None;
         loop {
             tokio::select! {
                 event = event_rx.recv() => {
                     match event {
-                        Ok(message) if message.kind == "action.triggered" => {
-                            self.record(action_key(&message));
-                        }
-                        Ok(_) => {}
+                        Ok(message) => self.record_action_event(&message),
                         Err(broadcast::error::RecvError::Lagged(skipped)) => {
                             logging::write_line(format!("usage: event stream lagged by {skipped}"));
                         }
@@ -278,6 +312,7 @@ impl UsageTracker {
                 _ = flush_interval.tick(), if pending_write.is_none() => {
                     pending_write = self.start_write()?;
                 }
+                _ = view_status_interval.tick() => self.publish_view_status(),
                 result = async { pending_write.as_mut().unwrap().await }, if pending_write.is_some() => {
                     pending_write = None;
                     self.report_periodic_write(result);
@@ -288,10 +323,7 @@ impl UsageTracker {
         // Main stops the action producers before requesting a final save.
         loop {
             match event_rx.try_recv() {
-                Ok(message) if message.kind == "action.triggered" => {
-                    self.record(action_key(&message))
-                }
-                Ok(_) => {}
+                Ok(message) => self.record_action_event(&message),
                 Err(broadcast::error::TryRecvError::Lagged(skipped)) => {
                     logging::write_line(format!("usage: event stream lagged by {skipped}"));
                 }
@@ -319,7 +351,21 @@ impl UsageTracker {
         }
     }
 
-    fn record(&self, action: String) {
+    fn record_action_event(&self, message: &HelperMessage) {
+        if message.kind != "action.triggered" {
+            return;
+        }
+        let action = normalize_action_key(action_key(message));
+        if matches!(
+            action.as_str(),
+            "toggle-floating-stash"
+                | "edge-hide.restore"
+                | "edge-hide.collapse"
+                | "floating-stash.view"
+                | "edge-hide.view"
+        ) {
+            return;
+        }
         let today = local_date();
         let now_ms = timestamp_ms();
         let snapshot = match self.inner.lock() {
@@ -330,6 +376,52 @@ impl UsageTracker {
             }
             Err(_) => return,
         };
+        let _ = self
+            .event_tx
+            .send(HelperMessage::new("usage.status", json!(snapshot)));
+    }
+
+    pub(crate) fn record_window_view(&self, view: WindowView, count: u64, duration: Duration) {
+        if count == 0 && duration.is_zero() {
+            return;
+        }
+        let today = local_date();
+        let now_ms = timestamp_ms();
+        let snapshot = {
+            let Ok(mut inner) = self.inner.lock() else {
+                return;
+            };
+            if count > 0 {
+                inner
+                    .stats
+                    .record_count(&today, view.action(), now_ms, count);
+            }
+            if matches!(view, WindowView::FloatingStash) && !duration.is_zero() {
+                let duration = inner.floating_view_remainder + duration;
+                let millis = u64::try_from(duration.as_millis()).unwrap_or(u64::MAX);
+                inner.floating_view_remainder = duration - Duration::from_millis(millis);
+                inner.stats.floating_view_ms = inner.stats.floating_view_ms.saturating_add(millis);
+            }
+            inner.dirty = true;
+            inner.pending_view_status = count == 0;
+            (count > 0).then(|| inner.stats.snapshot(&today))
+        };
+        if let Some(snapshot) = snapshot {
+            let _ = self
+                .event_tx
+                .send(HelperMessage::new("usage.status", json!(snapshot)));
+        }
+    }
+
+    fn publish_view_status(&self) {
+        let Ok(mut inner) = self.inner.lock() else {
+            return;
+        };
+        if !std::mem::take(&mut inner.pending_view_status) {
+            return;
+        }
+        let snapshot = inner.stats.snapshot(&local_date());
+        drop(inner);
         let _ = self
             .event_tx
             .send(HelperMessage::new("usage.status", json!(snapshot)));
@@ -359,14 +451,13 @@ fn local_date() -> String {
     Local::now().format("%Y-%m-%d").to_string()
 }
 
-fn action_key(message: &HelperMessage) -> String {
+fn action_key(message: &HelperMessage) -> &str {
     message
         .data
         .get("kind")
         .and_then(|value| value.as_str())
         .or_else(|| message.data.get("source").and_then(|value| value.as_str()))
         .unwrap_or("unknown")
-        .to_string()
 }
 
 fn normalize_action_key(value: &str) -> String {
@@ -394,10 +485,12 @@ mod tests {
                 stats: UsageStats::default(),
                 path: path.clone(),
                 dirty: false,
+                pending_view_status: false,
+                floating_view_remainder: Duration::ZERO,
             })),
             event_tx: event_tx.clone(),
         };
-        for source in ["window-drag.commit", "edge-hide.restore"] {
+        for source in ["window-drag.commit", "show-desktop"] {
             event_tx
                 .send(HelperMessage::new(
                     "action.triggered",
@@ -415,7 +508,7 @@ mod tests {
             .0;
         assert_eq!(stats.total_actions, 2);
         assert_eq!(stats.by_action.get("window-drag.commit"), Some(&1));
-        assert_eq!(stats.by_action.get("edge-hide.restore"), Some(&1));
+        assert_eq!(stats.by_action.get("show-desktop"), Some(&1));
         std::fs::remove_file(path).unwrap();
         std::fs::remove_dir(directory).unwrap();
     }
@@ -536,6 +629,7 @@ mod tests {
             "firstRecordedAt": 100,
             "lastRecordedAt": 200,
             "totalActions": 3,
+            "floatingViewMs": 0,
             "byAction": {"window-drag.commit": 3},
             "days": [{"date": "2026-07-15", "actions": 3, "byAction": {"window-drag.commit": 3}}]
         });
@@ -557,6 +651,8 @@ mod tests {
                 stats: UsageStats::default(),
                 path: PathBuf::new(),
                 dirty: false,
+                pending_view_status: false,
+                floating_view_remainder: Duration::ZERO,
             })),
             event_tx,
         };
@@ -569,5 +665,71 @@ mod tests {
         assert_eq!(response.data["lastRecordedAt"], 0);
         assert_eq!(response.data["byAction"], json!({}));
         assert_eq!(response.data["days"], json!([]));
+    }
+
+    #[tokio::test]
+    async fn verified_views_keep_legacy_counts_and_save_duration_without_duplicate_counts() {
+        let directory =
+            std::env::temp_dir().join(format!("magic-corners-views-{}", uuid::Uuid::new_v4()));
+        let path = directory.join("usage-stats.json");
+        let (event_tx, mut events) = broadcast::channel(8);
+        let mut stats = UsageStats::default();
+        let today = local_date();
+        stats.record(&today, "toggle-floating-stash", 1);
+        stats.record(&today, "edge-hide.restore", 2);
+        let tracker = UsageTracker {
+            inner: Arc::new(Mutex::new(UsageInner {
+                stats,
+                path: path.clone(),
+                dirty: false,
+                pending_view_status: false,
+                floating_view_remainder: Duration::ZERO,
+            })),
+            event_tx,
+        };
+        for source in [
+            "toggle-floating-stash",
+            "edge-hide.restore",
+            "edge-hide.collapse",
+        ] {
+            tracker.record_action_event(&HelperMessage::new(
+                "action.triggered",
+                json!({"source": source}),
+            ));
+        }
+        assert!(events.try_recv().is_err());
+        tracker.record_window_view(WindowView::FloatingStash, 1, Duration::from_millis(500));
+        tracker.record_window_view(WindowView::EdgeHide, 1, Duration::ZERO);
+        assert_eq!(events.try_recv().unwrap().data["floatingViewMs"], 500);
+        assert_eq!(events.try_recv().unwrap().data["floatingViewMs"], 500);
+        for _ in 0..2 {
+            tracker.record_window_view(WindowView::FloatingStash, 0, Duration::from_micros(750));
+        }
+        assert!(events.try_recv().is_err());
+        tracker.publish_view_status();
+        assert_eq!(events.try_recv().unwrap().data["floatingViewMs"], 501);
+        tracker.publish_view_status();
+        assert!(events.try_recv().is_err());
+        assert_eq!(tracker.message().data["todayByAction"]["edge-hide.view"], 1);
+        tracker
+            .start_write()
+            .unwrap()
+            .unwrap()
+            .await
+            .unwrap()
+            .unwrap();
+        let saved = storage::read_json_with_backup::<UsageStats>(&path)
+            .unwrap()
+            .unwrap()
+            .0;
+        let history = saved.history(Local::now().date_naive());
+        assert_eq!(history.total_actions, 4);
+        assert_eq!(history.by_action["toggle-floating-stash"], 1);
+        assert_eq!(history.by_action["edge-hide.restore"], 1);
+        assert_eq!(history.by_action["floating-stash.view"], 1);
+        assert_eq!(history.by_action["edge-hide.view"], 1);
+        assert_eq!(history.floating_view_ms, 501);
+        std::fs::remove_file(path).unwrap();
+        std::fs::remove_dir(directory).unwrap();
     }
 }

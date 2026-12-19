@@ -5,5 +5,6 @@ pub(crate) mod floating_stash;
 pub mod gesture;
 pub mod hotzone;
 pub mod trigger;
+pub(crate) mod view_usage;
 pub mod window_drag;
 pub mod window_layout;

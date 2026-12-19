@@ -1,6 +1,7 @@
 use super::floating_icon::{hwnd, percent_alpha, Event, IconHit, IconUi, Key};
 use super::window::{is_layout_candidate, window_at_point_for_drag, window_rect};
 use crate::config::FloatingStashConfig;
+use crate::core::view_usage::{ViewSession, ViewUpdate};
 use crate::platform::{self, InputState, Monitor, Point, Rect, WindowHandle, WindowInfo};
 use anyhow::{Context, Result};
 use std::collections::HashMap;
@@ -65,6 +66,7 @@ pub(crate) struct Controller {
     icon_size: Option<i32>,
     icon_config: Option<super::floating_icon::IconConfig>,
     center_only: Option<bool>,
+    usage: ViewUpdate,
 }
 
 pub(crate) type RestoreResult = Arc<OnceLock<bool>>;
@@ -83,6 +85,7 @@ struct Entry {
     phase: Phase,
     icon_visible: bool,
     suppress_hover_until_leave: bool,
+    view: Option<ViewSession>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -198,6 +201,7 @@ impl Controller {
                 restore_normal_band: false,
                 icon_visible: false,
                 suppress_hover_until_leave: true,
+                view: None,
                 phase: Phase::Minimizing {
                     until: now + TRANSITION_TIMEOUT,
                     initial: true,
@@ -220,6 +224,7 @@ impl Controller {
         let mut requested = Vec::with_capacity(self.windows.len());
         let mut remove = Vec::new();
         for entry in self.windows.values_mut() {
+            entry.view = None;
             requested.push(Arc::clone(
                 entry.restore_result.get_or_insert_with(Default::default),
             ));
@@ -308,6 +313,10 @@ impl Controller {
                 false,
             )
         })
+    }
+
+    pub fn take_usage(&mut self) -> ViewUpdate {
+        std::mem::take(&mut self.usage)
     }
 
     fn configure_icons(&mut self, config: &FloatingStashConfig) {
@@ -407,7 +416,8 @@ impl Controller {
                 entry.restore_normal_band = raise(hwnd(target), HWND_NOTOPMOST).is_err();
             }
             let live = observe(entry, cursor, mouse, pressed, foreground, buttons);
-            match step(entry, live, enabled, config, now) {
+            let decision = step(entry, live, enabled, config, now);
+            match decision {
                 Decision::Keep => {}
                 Decision::Follow(from, to) => {
                     // A user move supersedes a temporary relocation made for a peek.
@@ -421,6 +431,7 @@ impl Controller {
                 }
                 Decision::Discard => remove.push(target),
                 Decision::Shown(intent, was_minimized) => {
+                    let requested = matches!(entry.phase, Phase::Showing { .. });
                     let actual = finish_show(entry, intent, was_minimized, monitors);
                     if let Some(rect) =
                         actual.filter(|_| intent != Intent::Release && !live.cloaked)
@@ -435,6 +446,9 @@ impl Controller {
                             settle_until: now + Duration::from_millis(200),
                             leave_since: None,
                         };
+                        if requested && was_minimized && entry.view.is_none() {
+                            entry.view = Some(ViewSession::default());
+                        }
                     } else {
                         remove.push(target);
                     }
@@ -469,6 +483,50 @@ impl Controller {
                 && live.exists
                 && !live.minimized
                 && matches!(entry.phase, Phase::Preview { .. });
+            if !enabled
+                || !live.exists
+                || live.minimized
+                || live.cloaked
+                || matches!(
+                    decision,
+                    Decision::Discard | Decision::Shown(Intent::Release, _)
+                )
+                || matches!(entry.phase, Phase::Minimizing { .. } | Phase::Hidden { .. })
+            {
+                entry.view = None;
+            } else if let Some(view) = entry.view.as_mut() {
+                let target = hwnd(target);
+                let interacted = matches!(
+                    entry.phase,
+                    Phase::Preview {
+                        interacted: true,
+                        ..
+                    }
+                );
+                let activated = matches!(decision, Decision::Shown(Intent::Activate, _));
+                let explicit = activated || live.pressed;
+                // With the cursor still over the icon, confirm the preview is above
+                // other windows at its center before counting unattended hover time.
+                let preview_hits = (live.icon_hovered || activated)
+                    && live
+                        .rect
+                        .is_some_and(|rect| belongs_to(root_at(rect_center(rect)), target));
+                let focused = (interacted || activated)
+                    && belongs_to(
+                        if activated {
+                            unsafe { GetForegroundWindow() }
+                        } else {
+                            foreground
+                        },
+                        target,
+                    );
+                let visible = expanded
+                    && live.rect.is_some()
+                    && (live.window_hovered || preview_hits || focused || live.pressed);
+                let update = view.observe(now, visible, explicit);
+                self.usage.views += update.views;
+                self.usage.duration = self.usage.duration.max(update.duration);
+            }
             entry.opacity.update(
                 entry.key,
                 if expanded { config.window_opacity } else { 100 },
@@ -695,6 +753,9 @@ fn minimize(key: Key) -> Result<()> {
 }
 
 fn request_show(entry: &mut Entry, intent: Intent, attempts: u8, now: Instant) -> Result<()> {
+    if intent == Intent::Release {
+        entry.view = None;
+    }
     let show_was_pending = matches!(
         entry.phase,
         Phase::Minimizing { .. }
@@ -1155,6 +1216,7 @@ mod tests {
             restore_normal_band: false,
             icon_visible: true,
             suppress_hover_until_leave: true,
+            view: None,
             phase: Phase::Hidden { hover_since: None },
         }
     }
@@ -1526,6 +1588,7 @@ mod tests {
         };
         let monitors = platform::monitors().unwrap();
         let mut controller = Controller::default();
+        let mut measured = ViewUpdate::default();
         let handle = target.handle();
         let away = Point { x: 10, y: 10 };
         assert_eq!(
@@ -1544,6 +1607,9 @@ mod tests {
                 now,
             );
             assert!(errors.is_empty(), "{errors:?}");
+            let update = controller.take_usage();
+            measured.views += update.views;
+            measured.duration += update.duration;
             controller.windows[&handle].phase
         };
         wait(|| {
@@ -1615,6 +1681,38 @@ mod tests {
                 ..
             }
         ));
+        sample(center, at(1000));
+        sample(away, at(1020));
+        wait(|| {
+            matches!(sample(away, at(1050)), Phase::Hidden { .. })
+                && unsafe { IsWindowVisible(icon).as_bool() }
+        });
+        sample(away, at(1070));
+        sample(center, at(1100));
+        assert!(matches!(sample(center, at(1400)), Phase::Showing { .. }));
+        wait(|| {
+            matches!(sample(center, at(1420)), Phase::Preview { .. })
+                && !unsafe { IsWindowVisible(icon).as_bool() }
+        });
+        sample(center, at(1670));
+        sample(center, at(1920));
+        sample(away, at(1940));
+        wait(|| matches!(sample(away, at(1960)), Phase::Hidden { .. }));
+        assert_eq!(measured.views, 2);
+        assert_eq!(measured.duration, Duration::from_millis(660));
+        let requested = controller.restore_all(at(2000));
+        wait(|| {
+            controller.tick(
+                InputState::default(),
+                None,
+                &monitors,
+                &config,
+                true,
+                at(2100),
+            );
+            Controller::restore_status(&requested).1
+        });
+        assert_eq!(controller.take_usage(), ViewUpdate::default());
         drop(controller);
         wait(|| !platform::window_is_minimized(handle) && !unsafe { IsWindow(icon).as_bool() });
     }

@@ -191,7 +191,8 @@ async fn main() -> Result<()> {
     let (usage_shutdown_tx, usage_shutdown_rx) = broadcast::channel(1);
     let (taskbar_status_tx, taskbar_status_rx) =
         platform::taskbar::TaskbarAppearanceStatus::channel();
-    let mut engine = Engine::new(config_rx, event_tx.clone(), shutdown_tx.subscribe());
+    let mut engine =
+        Engine::new(config_rx, event_tx.clone(), shutdown_tx.subscribe()).with_usage(usage.clone());
     let server = WebSocketServer::new(
         "127.0.0.1:56873",
         auth_token,

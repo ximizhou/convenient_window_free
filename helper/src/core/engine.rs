@@ -15,6 +15,7 @@ use crate::ipc::messages::HelperMessage;
 use crate::logging;
 use crate::platform;
 use crate::platform::InputState;
+use crate::usage::{UsageTracker, WindowView};
 use anyhow::{bail, Result};
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -27,6 +28,7 @@ pub struct Engine {
     event_tx: broadcast::Sender<HelperMessage>,
     shutdown_rx: broadcast::Receiver<()>,
     runtime_error_times: Mutex<HashMap<String, Instant>>,
+    usage: Option<UsageTracker>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -111,7 +113,13 @@ impl Engine {
             event_tx,
             shutdown_rx,
             runtime_error_times: Mutex::new(HashMap::new()),
+            usage: None,
         }
+    }
+
+    pub fn with_usage(mut self, usage: UsageTracker) -> Self {
+        self.usage = Some(usage);
+        self
     }
 
     pub async fn run(
@@ -423,6 +431,9 @@ impl Engine {
                         platform::update_edge_hide_preview(edge_hide_preview);
                         let mut edge_hide_live_states = HashMap::new();
                         if !dragging {
+                            if !config.edge_hide.enabled {
+                                edge_hide.clear_views();
+                            }
                             self.handle_edge_hide(
                                 &config,
                                 &mut edge_hide,
@@ -439,6 +450,31 @@ impl Engine {
                                 },
                                 &mut edge_hide_live_states,
                             );
+                            if let Some(usage) = &self.usage {
+                                let count = edge_hide.sample_views(
+                                    Instant::now(),
+                                    |handle, rect| {
+                                        matches!(
+                                            cached_edge_hide_live_state(
+                                                &mut edge_hide_live_states,
+                                                handle
+                                            ),
+                                            EdgeHideLiveState::Visible(_)
+                                        ) && edge_view_has_attention(
+                                            handle,
+                                            rect,
+                                            cursor,
+                                            foreground_handle,
+                                        )
+                                    },
+                                    |handle| view_clicked(input, previous_input, handle),
+                                );
+                                usage.record_window_view(
+                                    WindowView::EdgeHide,
+                                    count,
+                                    Duration::ZERO,
+                                );
+                            }
                         }
                         let strip_hints = if config.edge_hide.show_restore_hint {
                             edge_hide.collapsed_strips_with_live_state(monitors, |handle, _| {
@@ -487,6 +523,7 @@ impl Engine {
                     }
                 }
             } else {
+                edge_hide.clear_views();
                 native_drag.reset();
                 native_move_active = false;
                 edge_hide.cancel_drag_preview();
@@ -533,6 +570,14 @@ impl Engine {
                     now,
                 ) {
                     self.report_runtime_error(ErrorCode::WindowOperationFailed, error);
+                }
+                let update = floating.take_usage();
+                if let Some(usage) = &self.usage {
+                    usage.record_window_view(
+                        WindowView::FloatingStash,
+                        update.views,
+                        update.duration,
+                    );
                 }
                 let mut pending = Vec::new();
                 for (reply, requested, deadline) in floating_replies.drain(..) {
@@ -1277,6 +1322,46 @@ fn edge_hide_live_state(handle: platform::WindowHandle) -> EdgeHideLiveState {
         return EdgeHideLiveState::Unavailable;
     };
     classify_edge_hide_live_state(Some(window.rect), platform::window_is_minimized(handle))
+}
+
+fn view_clicked(input: InputState, previous: InputState, target: platform::WindowHandle) -> bool {
+    [
+        (
+            &input.left_click_modifier_sequences,
+            &previous.left_click_modifier_sequences,
+            &input.left_click_targets,
+        ),
+        (
+            &input.right_click_modifier_sequences,
+            &previous.right_click_modifier_sequences,
+            &input.right_click_targets,
+        ),
+    ]
+    .into_iter()
+    .any(|(sequences, previous, targets)| {
+        sequences
+            .iter()
+            .zip(previous)
+            .zip(targets)
+            .any(|((sequence, previous), handle)| sequence != previous && *handle == Some(target))
+    })
+}
+
+fn edge_view_has_attention(
+    target: platform::WindowHandle,
+    rect: platform::Rect,
+    cursor: platform::Point,
+    foreground: Option<platform::WindowHandle>,
+) -> bool {
+    if foreground == Some(target) {
+        return true;
+    }
+    #[cfg(target_os = "windows")]
+    {
+        rect.contains(cursor) && platform::window_root_at(cursor) == Some(target)
+    }
+    #[cfg(not(target_os = "windows"))]
+    rect.contains(cursor)
 }
 
 fn classify_edge_hide_live_state(

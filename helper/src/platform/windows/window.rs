@@ -393,6 +393,14 @@ pub fn window_drag_target_allowed_at(point: Point, paused_apps: &[String]) -> Re
 }
 
 pub(crate) fn window_at_point_for_drag(point: Point) -> Result<Option<(HWND, WindowInfo)>> {
+    let Some(handle) = window_root_at(point) else {
+        return Ok(None);
+    };
+    let hwnd = HWND(handle.0 as _);
+    Ok(window_info(hwnd, false)?.map(|window| (hwnd, window)))
+}
+
+pub(crate) fn window_root_at(point: Point) -> Option<WindowHandle> {
     let hwnd = unsafe {
         GetAncestor(
             WindowFromPoint(POINT {
@@ -402,7 +410,7 @@ pub(crate) fn window_at_point_for_drag(point: Point) -> Result<Option<(HWND, Win
             GA_ROOT,
         )
     };
-    Ok(window_info(hwnd, false)?.map(|window| (hwnd, window)))
+    (!hwnd.0.is_null()).then_some(WindowHandle(hwnd.0 as isize))
 }
 
 fn is_drag_candidate(hwnd: HWND, window: &WindowInfo) -> bool {
