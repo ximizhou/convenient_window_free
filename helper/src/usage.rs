@@ -1,7 +1,7 @@
 use crate::ipc::messages::{timestamp_ms, HelperMessage};
 use crate::{logging, paths, storage};
 use anyhow::{Context, Result};
-use chrono::Local;
+use chrono::{Days, Local, NaiveDate};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -12,7 +12,19 @@ use tokio::sync::broadcast;
 
 const USAGE_SCHEMA_VERSION: u32 = 1;
 const RETAIN_DAYS: usize = 400;
+const HISTORY_DAYS: u64 = 180;
 const FLUSH_INTERVAL: Duration = Duration::from_secs(12);
+
+// Publish only the fixed categories used by the statistics page.
+const HISTORY_ACTIONS: [&str; 7] = [
+    "window-drag.commit",
+    "edge-hide.restore",
+    "show-desktop",
+    "toggle-window-topmost",
+    "toggle-floating-stash",
+    "lock-screen",
+    "shortcut",
+];
 
 #[derive(Clone)]
 pub struct UsageTracker {
@@ -54,6 +66,17 @@ pub struct UsageSnapshot {
     pub first_recorded_at: u64,
     pub last_recorded_at: u64,
     pub today_by_action: BTreeMap<String, u64>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UsageHistory {
+    today: String,
+    first_recorded_at: u64,
+    last_recorded_at: u64,
+    total_actions: u64,
+    by_action: BTreeMap<String, u64>,
+    days: Vec<UsageDay>,
 }
 
 impl Default for UsageStats {
@@ -124,6 +147,59 @@ impl UsageStats {
             today_by_action: day.map(|day| day.by_action.clone()).unwrap_or_default(),
         }
     }
+
+    fn history(&self, today: NaiveDate) -> UsageHistory {
+        let start = today
+            .checked_sub_days(Days::new(HISTORY_DAYS - 1))
+            .unwrap_or(NaiveDate::MIN);
+        let mut daily_counts = BTreeMap::<NaiveDate, BTreeMap<String, u64>>::new();
+        for day in &self.days {
+            let Ok(date) = NaiveDate::parse_from_str(&day.date, "%Y-%m-%d") else {
+                continue;
+            };
+            if (start..=today).contains(&date) {
+                for (action, count) in history_counts(&day.by_action) {
+                    let total = daily_counts
+                        .entry(date)
+                        .or_default()
+                        .entry(action)
+                        .or_default();
+                    *total = total.saturating_add(count);
+                }
+            }
+        }
+        let days = daily_counts
+            .into_iter()
+            .map(|(date, by_action)| UsageDay {
+                date: date.to_string(),
+                actions: total_count(&by_action),
+                by_action,
+            })
+            .collect();
+        let by_action = history_counts(&self.by_action);
+        UsageHistory {
+            today: today.to_string(),
+            first_recorded_at: self.first_recorded_at,
+            last_recorded_at: self.last_recorded_at,
+            total_actions: total_count(&by_action),
+            by_action,
+            days,
+        }
+    }
+}
+
+fn history_counts(counts: &BTreeMap<String, u64>) -> BTreeMap<String, u64> {
+    HISTORY_ACTIONS
+        .iter()
+        .filter_map(|&action| match counts.get(action) {
+            Some(&count) if count > 0 => Some((action.to_owned(), count)),
+            _ => None,
+        })
+        .collect()
+}
+
+fn total_count(counts: &BTreeMap<String, u64>) -> u64 {
+    counts.values().copied().fold(0, u64::saturating_add)
 }
 
 impl UsageTracker {
@@ -163,6 +239,18 @@ impl UsageTracker {
 
     pub fn message(&self) -> HelperMessage {
         HelperMessage::new("usage.status", json!(self.snapshot()))
+    }
+
+    pub fn history_message(&self, request_id: &str) -> HelperMessage {
+        let today = Local::now().date_naive();
+        let history = self
+            .inner
+            .lock()
+            .map(|inner| inner.stats.history(today))
+            .unwrap_or_else(|_| UsageStats::default().history(today));
+        let mut data = json!(history);
+        data["requestId"] = json!(request_id);
+        HelperMessage::new("usage.history", data)
     }
 
     pub async fn run(
@@ -361,11 +449,125 @@ mod tests {
     #[test]
     fn history_is_bounded_but_lifetime_total_is_preserved() {
         let mut stats = UsageStats::default();
-        for day in 0..(RETAIN_DAYS + 5) {
-            stats.record(&format!("2026-{day:04}"), "shortcut", day as u64);
+        let today = NaiveDate::from_ymd_opt(2026, 7, 15).unwrap();
+        let recorded_days = (RETAIN_DAYS + 5) as u64;
+        for offset in (0..recorded_days).rev() {
+            let date = today - Days::new(offset);
+            stats.record(&date.to_string(), "shortcut", recorded_days - offset);
         }
 
         assert_eq!(stats.days.len(), RETAIN_DAYS);
-        assert_eq!(stats.total_actions, (RETAIN_DAYS + 5) as u64);
+        let history = stats.history(today);
+        assert_eq!(history.days.len(), HISTORY_DAYS as usize);
+        assert_eq!(history.days[0].date, "2026-01-17");
+        assert_eq!(history.days.last().unwrap().date, "2026-07-15");
+        assert_eq!(history.total_actions, recorded_days);
+        assert_eq!(history.by_action["shortcut"], recorded_days);
+        assert_eq!(history.first_recorded_at, 1);
+        assert_eq!(history.last_recorded_at, recorded_days);
+    }
+
+    #[test]
+    fn history_skips_gaps_old_and_future_days_across_calendar_boundaries() {
+        let mut stats = UsageStats::default();
+        for (date, action) in [
+            ("2023-12-30", "shortcut"),
+            ("2024-02-29", "toggle-floating-stash"),
+            ("2024-06-27", "show-desktop"),
+            ("2024-06-28", "shortcut"),
+            ("bad-date", "shortcut"),
+        ] {
+            stats.record(date, action, 1);
+        }
+
+        let history = stats.history(NaiveDate::from_ymd_opt(2024, 6, 27).unwrap());
+        assert_eq!(
+            history
+                .days
+                .iter()
+                .map(|day| day.date.as_str())
+                .collect::<Vec<_>>(),
+            ["2024-02-29", "2024-06-27"]
+        );
+        assert_eq!(history.total_actions, 5);
+        assert_eq!(history.today, "2024-06-27");
+    }
+
+    #[test]
+    fn history_projects_only_supported_actions_from_existing_statistics() {
+        // Include a legacy aggregate whose raw count includes cancelled and delegated actions.
+        let stats: UsageStats = serde_json::from_value(json!({
+            "schemaVersion": 1,
+            "totalActions": 18,
+            "firstRecordedAt": 100,
+            "lastRecordedAt": 200,
+            "byAction": {
+                "window-drag.commit": 3,
+                "window-drag.cancel": 4,
+                "edge-hide.collapse": 2,
+                "host-action": 1,
+                "open-command": 2,
+                "volume-adjust": 3,
+                "unknown": 1,
+                "private-command --arg": 2,
+                "shortcut": 0
+            },
+            "days": [
+                {
+                    "date": "2026-07-14",
+                    "actions": 5,
+                    "byAction": {"window-drag.cancel": 4, "host-action": 1}
+                },
+                {
+                    "date": "2026-07-15",
+                    "actions": 13,
+                    "byAction": {"window-drag.commit": 3, "private-command --arg": 2}
+                },
+                {
+                    "date": "private-text",
+                    "actions": 1,
+                    "byAction": {"shortcut": 1}
+                }
+            ]
+        }))
+        .unwrap();
+        let expected = json!({
+            "today": "2026-07-15",
+            "firstRecordedAt": 100,
+            "lastRecordedAt": 200,
+            "totalActions": 3,
+            "byAction": {"window-drag.commit": 3},
+            "days": [{"date": "2026-07-15", "actions": 3, "byAction": {"window-drag.commit": 3}}]
+        });
+
+        let snapshot = stats.snapshot("2026-07-15");
+        assert_eq!(snapshot.total_actions, 18);
+        assert_eq!(snapshot.today_actions, 13);
+        assert_eq!(
+            json!(stats.history(NaiveDate::from_ymd_opt(2026, 7, 15).unwrap())),
+            expected
+        );
+    }
+
+    #[test]
+    fn history_message_correlates_empty_results_with_the_request() {
+        let (event_tx, _) = broadcast::channel(1);
+        let tracker = UsageTracker {
+            inner: Arc::new(Mutex::new(UsageInner {
+                stats: UsageStats::default(),
+                path: PathBuf::new(),
+                dirty: false,
+            })),
+            event_tx,
+        };
+        let response = tracker.history_message("usage-request");
+
+        assert_eq!(response.kind, "usage.history");
+        assert_eq!(response.data["requestId"], "usage-request");
+        assert_eq!(response.data["totalActions"], 0);
+        assert_eq!(response.data["firstRecordedAt"], 0);
+        assert_eq!(response.data["lastRecordedAt"], 0);
+        assert_eq!(response.data["byAction"], json!({}));
+        assert_eq!(response.data["days"], json!([]));
     }
 }

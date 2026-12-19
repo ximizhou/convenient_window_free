@@ -172,6 +172,7 @@ async fn handle_connection(
                     "platform": crate::platform::platform_info(),
                     "shortcutRecording": crate::platform::shortcut_recording::supported(),
                     "ocrLanguages": ocr_languages,
+                    "usageHistory": true,
                     "usage": usage.snapshot()
                 }),
             ))?
@@ -385,6 +386,13 @@ async fn handle_connection(
                         writer
                             .send(Message::Text(
                                 serde_json::to_string(&usage.message())?.into(),
+                            ))
+                            .await?;
+                    }
+                    "usage.history.get" => {
+                        writer
+                            .send(Message::Text(
+                                serde_json::to_string(&usage.history_message(&incoming.id))?.into(),
                             ))
                             .await?;
                     }
