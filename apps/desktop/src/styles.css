@@ -531,12 +531,6 @@ input[type="number"][aria-invalid="true"] { border-color: var(--danger); }
 .power-summary h2 { margin: 12px 0 0; color: var(--ink); font-size: var(--fs-xl); line-height: 1.4; font-weight: 620; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .power-summary[data-state="running"] h2 { color: var(--green); }
 .power-summary[data-state="error"] h2 { color: var(--danger); }
-.runtime-usage-entry { width: 100%; display: grid; grid-template-columns: 20px minmax(0, 1fr) 16px; align-items: center; gap: 12px; margin-bottom: 14px; padding: 12px 14px; border: 1px solid var(--accent-line); border-radius: var(--radius); background: var(--accent-bg); color: var(--ink); text-align: start; }
-.runtime-usage-entry:hover, .runtime-usage-entry:focus-visible { background: color-mix(in srgb, var(--accent-bg), var(--accent) 10%); }
-.runtime-usage-entry > svg { width: 100%; color: var(--accent-soft); }
-.runtime-usage-entry strong, .runtime-usage-entry small { display: block; }
-.runtime-usage-entry strong { font-size: var(--fs-md); }
-.runtime-usage-entry small { margin-top: 2px; color: var(--muted); font-size: var(--fs-xs); }
 .power-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0 0 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); box-shadow: var(--highlight), var(--shadow-raise); overflow: hidden; }
 .runtime-card { min-width: 0; padding: 12px 14px; }
 .runtime-card + .runtime-card { border-left: 1px solid var(--line); }

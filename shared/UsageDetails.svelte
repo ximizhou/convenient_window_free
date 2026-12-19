@@ -55,15 +55,15 @@
               {:else if row.action === "edge-hide.view"}
                 <rect width="18" height="18" x="3" y="3" rx="2" />
                 <path d="M15 3v18m-4-12-3 3 3 3" />
-              {:else if row.action === "show-desktop"}
-                <rect x="2.5" y="4" width="19" height="13" rx="2" />
-                <path d="M12 17v3m-4 0h8" />
+              {:else if row.action === "mouse-gesture"}
+                <circle cx="6" cy="5" r="2.5" />
+                <path d="M8.5 5h9a3.5 3.5 0 0 1 0 7h-11a3.5 3.5 0 0 0 0 7H21m-3-3 3 3-3 3" />
               {:else if row.action === "shortcut"}
                 <rect x="2" y="5" width="20" height="14" rx="2" />
                 <path d="M6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M9 15.5h6" />
               {:else}
-                <rect x="4" y="10" width="16" height="11" rx="2" />
-                <path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v1.6" />
+                <rect x="3" y="4" width="18" height="16" rx="2" />
+                <path d="M3 9h18m-8 0v11m0-6h8" />
               {/if}
             </svg>
           </span>

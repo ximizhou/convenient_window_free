@@ -3,9 +3,9 @@ export const usageActions = [
   "floating-stash.view",
   "toggle-window-topmost",
   "edge-hide.view",
-  "show-desktop",
+  "mouse-gesture",
   "shortcut",
-  "lock-screen",
+  "window-layout.restore",
 ] as const;
 
 export const usagePeriods = [7, 30, 90] as const;
@@ -57,9 +57,9 @@ export const defaultUsageRates: Readonly<UsageRates> = Object.freeze({
   "floating-stash.view": 2,
   "toggle-window-topmost": 2,
   "edge-hide.view": 1,
-  "show-desktop": 1,
+  "mouse-gesture": 1,
   shortcut: null,
-  "lock-screen": 1,
+  "window-layout.restore": 5,
 });
 
 function record(value: unknown): Record<string, unknown> | null {
@@ -80,9 +80,9 @@ function readCounts(source: Record<string, unknown> | null): UsageCounts {
     "toggle-window-topmost": count(source?.["toggle-window-topmost"]),
     "edge-hide.view": count(source?.["edge-hide.view"]),
     "edge-hide.restore": count(source?.["edge-hide.restore"]),
-    "show-desktop": count(source?.["show-desktop"]),
+    "mouse-gesture": count(source?.["mouse-gesture"]),
     shortcut: count(source?.shortcut),
-    "lock-screen": count(source?.["lock-screen"]),
+    "window-layout.restore": count(source?.["window-layout.restore"]),
   };
 }
 

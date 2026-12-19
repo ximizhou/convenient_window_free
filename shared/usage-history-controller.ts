@@ -21,9 +21,8 @@ export function createUsageHistoryController(
   target: UsageHistoryTarget,
   requestHistory: () => Promise<unknown>,
   requestToday: () => void,
-  setCurrentDay: (day: string) => void,
 ) {
-  let page: "usage" | "power" | null = null;
+  let page: "usage" | null = null;
   let connection: Connection = "disconnected";
   let supported: boolean | null = null;
   let day = "";
@@ -97,7 +96,6 @@ export function createUsageHistoryController(
     if (currentDay === day) return;
     day = currentDay;
     lastSnapshotKey = "";
-    setCurrentDay(day);
     if (connection === "connected") requestToday();
     scheduleRefresh();
   }
@@ -108,11 +106,9 @@ export function createUsageHistoryController(
     clearInterval(dateTimer);
     page = next;
     if (page === null) return;
-    const changedDay = day !== todayKey(new Date());
     checkDate();
     dateTimer = setInterval(checkDate, CHECK_DATE_INTERVAL);
-    if (page === "usage") void refresh(true);
-    else if (!changedDay && connection === "connected") requestToday();
+    void refresh(true);
   }
 
   function setConnection(status: Connection): void {

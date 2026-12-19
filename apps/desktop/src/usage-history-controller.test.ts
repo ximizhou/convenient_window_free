@@ -11,7 +11,7 @@ function fixture() {
   const model = { setHistory: vi.fn(), setStatus: vi.fn(), setToday: vi.fn(), setRetry: vi.fn() };
   const requestHistory = vi.fn(async (): Promise<unknown> => ({ days: [] }));
   const requestToday = vi.fn();
-  const controller = createUsageHistoryController(model, requestHistory, requestToday, vi.fn());
+  const controller = createUsageHistoryController(model, requestHistory, requestToday);
   const retry = () => model.setRetry.mock.calls[0][0]();
   return { model, requestHistory, requestToday, controller, retry };
 }
@@ -26,13 +26,13 @@ afterEach(() => {
 });
 
 describe("usage history connection", () => {
-  it("loads on entry, batches action updates, and leaves the running center on the lightweight query", async () => {
-    const { controller, model, requestHistory } = fixture();
+  it("loads on entry and batches action updates only while the dashboard is visible", async () => {
+    const { controller, model, requestHistory, requestToday } = fixture();
     controller.helperReady(true, snapshot(1));
-    controller.setPage("power");
     controller.updateToday(snapshot(2));
     await vi.advanceTimersByTimeAsync(2_000);
     expect(requestHistory).not.toHaveBeenCalled();
+    expect(requestToday).not.toHaveBeenCalled();
 
     controller.setPage("usage");
     await flush();

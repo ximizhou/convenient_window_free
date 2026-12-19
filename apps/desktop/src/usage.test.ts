@@ -93,6 +93,21 @@ describe("usage statistics", () => {
     expect(stateOf(model).history!.floatingViewMs).toBeNull();
   });
 
+  it("counts qualifying gestures and layouts while ignoring legacy show desktop and lock screen", () => {
+    const model = createUsageModel();
+    const counts = { "mouse-gesture": 3, "window-layout.restore": 2, "show-desktop": 50, "lock-screen": 40 };
+    model.setHistory({ today, byAction: counts, days: [{ date: today, byAction: counts }] });
+    model.loadRates({ "show-desktop": 12, "lock-screen": null });
+    const { history: result, rates, today: snapshot } = stateOf(model);
+    expect(usageCount(result!.counts)).toBe(5);
+    expect(usageCount(snapshot!.counts)).toBe(5);
+    expect(usageSavings(result!.counts, rates)).toEqual({ seconds: 13, covered: 5 });
+    expect(usageTrend(result!, 7, rates, "mouse-gesture", "time").current.at(-1)?.value).toBe(3);
+    expect(usageTrend(result!, 7, rates, "window-layout.restore", "time").current.at(-1)?.value).toBe(10);
+    model.setToday({ today, todayByAction: counts });
+    expect(usageCount(stateOf(model).today!.counts)).toBe(5);
+  });
+
   it("keeps missing recorded days at zero and earlier dates blank", () => {
     const model = createUsageModel();
     model.setHistory(history());
@@ -164,8 +179,8 @@ describe("usage statistics", () => {
     model.setSort("time");
     model.toggleAction("shortcut");
     expect(stateOf(model).metric).toBe("count");
-    model.setRates({ ...defaultUsageRates, "show-desktop": 0, "edge-hide.view": 0, shortcut: 10 });
-    expect(save).toHaveBeenCalledWith({ ...defaultUsageRates, "show-desktop": null, "edge-hide.view": null });
+    model.setRates({ ...defaultUsageRates, "mouse-gesture": 0, "window-layout.restore": 6, "edge-hide.view": 0, shortcut: 10 });
+    expect(save).toHaveBeenCalledWith({ ...defaultUsageRates, "mouse-gesture": null, "window-layout.restore": 6, "edge-hide.view": null });
   });
 
   it("migrates the former floating default and persists opt-outs and new explicit rates", () => {

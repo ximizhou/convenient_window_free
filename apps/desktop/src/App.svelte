@@ -44,7 +44,7 @@
   import UsageOverview from "../../../shared/UsageOverview.svelte";
   import UsageDetails from "../../../shared/UsageDetails.svelte";
   import { loadHostValue, saveHostValue } from "./host-storage";
-  import { createUsageModel, usageCount, usageRatesStorageKey } from "../../../shared/usage";
+  import { createUsageModel, usageRatesStorageKey } from "../../../shared/usage";
   import { createUsageHistoryController } from "../../../shared/usage-history-controller";
   import NavGlyph from "./NavGlyph.svelte";
   import WindowLayouts from "./WindowLayouts.svelte";
@@ -269,7 +269,6 @@
   let navigation: NavigationPreferences = loadNavigationPreferences();
   $: visibleNavigation = navigation.order.filter((id) => navigation.visible.includes(id));
   let mode: Mode | null = null;
-  let usageDay = "";
   let usageDocumentVisible = typeof document === "undefined" || !document.hidden;
   const usageModel = createUsageModel();
   usageModel.loadRates(loadHostValue(usageRatesStorageKey));
@@ -278,11 +277,8 @@
     usageModel,
     () => helper.requestUsageHistory(),
     () => helper.requestUsage(),
-    (day) => { usageDay = day; },
   );
-  $: usageHistory.setPage(usageDocumentVisible && (mode === "usage" || mode === "power") ? mode : null);
-  $: todayUsageCount = helperStatus === "connected" && $usageModel.today?.date === usageDay
-    ? usageCount($usageModel.today.counts) : null;
+  $: usageHistory.setPage(usageDocumentVisible && mode === "usage" ? mode : null);
 
   function updateUsageVisibility(): void { usageDocumentVisible = !document.hidden; }
   let helperStatus: HelperStatus = "disconnected";
@@ -1950,11 +1946,6 @@
             {:else if mode === "usage"}
               <UsageDetails model={usageModel} {english} />
             {:else if mode === "power"}
-              <button class="runtime-usage-entry" on:click={() => openNavigationFeature("usage")} type="button">
-                <NavGlyph id="usage" />
-                <span><strong>{ui("usageTitle")}</strong><small>{todayUsageCount === null ? ui("navigationTipUsage") : formatCount(ui, todayUsageCount, "usageTodayCountOne", "usageTodayCountMany")}</small></span>
-                <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 4 4 4-4 4" /></svg>
-              </button>
               {#if !helperInstallState.installed}
                 <section class="helper-install-card">
                   <div class="helper-install-copy">
