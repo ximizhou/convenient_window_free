@@ -20,14 +20,20 @@ const VIEW_STATUS_INTERVAL: Duration = Duration::from_secs(1);
 const HISTORY_ACTIONS: [&str; 9] = [
     "window-drag.commit",
     "edge-hide.restore",
-    "show-desktop",
     "toggle-window-topmost",
     "toggle-floating-stash",
-    "lock-screen",
     "shortcut",
     "floating-stash.view",
     "edge-hide.view",
+    "mouse-gesture",
+    "window-layout.restore",
 ];
+
+#[derive(Clone, Copy)]
+pub(crate) enum CompletedAction {
+    MouseGesture,
+    WindowLayoutRestore,
+}
 
 #[derive(Clone, Copy)]
 pub(crate) enum WindowView {
@@ -127,6 +133,7 @@ impl UsageStats {
         self
     }
 
+    #[cfg(test)]
     fn record(&mut self, date: &str, action: &str, now_ms: u64) {
         self.record_count(date, action, now_ms, 1);
     }
@@ -169,13 +176,22 @@ impl UsageStats {
 
     fn snapshot(&self, today: &str) -> UsageSnapshot {
         let day = self.days.iter().find(|day| day.date == today);
+        let mut today_by_action = day.map(|day| day.by_action.clone()).unwrap_or_default();
+        let removed_today = ["show-desktop", "lock-screen"]
+            .into_iter()
+            .map(|action| today_by_action.remove(action).unwrap_or_default())
+            .fold(0_u64, u64::saturating_add);
+        let removed_total = ["show-desktop", "lock-screen"]
+            .into_iter()
+            .map(|action| self.by_action.get(action).copied().unwrap_or_default())
+            .fold(0_u64, u64::saturating_add);
         UsageSnapshot {
             today: today.to_string(),
-            today_actions: day.map_or(0, |day| day.actions),
-            total_actions: self.total_actions,
+            today_actions: day.map_or(0, |day| day.actions.saturating_sub(removed_today)),
+            total_actions: self.total_actions.saturating_sub(removed_total),
             first_recorded_at: self.first_recorded_at,
             last_recorded_at: self.last_recorded_at,
-            today_by_action: day.map(|day| day.by_action.clone()).unwrap_or_default(),
+            today_by_action,
             floating_view_ms: self.floating_view_ms,
         }
     }
@@ -355,6 +371,14 @@ impl UsageTracker {
         if message.kind != "action.triggered" {
             return;
         }
+        if message
+            .data
+            .get("source")
+            .and_then(|source| source.as_str())
+            .is_some_and(|source| source.starts_with("gesture/"))
+        {
+            return;
+        }
         let action = normalize_action_key(action_key(message));
         if matches!(
             action.as_str(),
@@ -363,14 +387,33 @@ impl UsageTracker {
                 | "edge-hide.collapse"
                 | "floating-stash.view"
                 | "edge-hide.view"
+                | "show-desktop"
+                | "lock-screen"
+                | "mouse-gesture"
+                | "window-layout.restore"
         ) {
+            return;
+        }
+        self.record_completed_actions(&action, 1);
+    }
+
+    pub(crate) fn record_completion(&self, action: CompletedAction, count: u64) {
+        let key = match action {
+            CompletedAction::MouseGesture => "mouse-gesture",
+            CompletedAction::WindowLayoutRestore => "window-layout.restore",
+        };
+        self.record_completed_actions(key, count);
+    }
+
+    fn record_completed_actions(&self, action: &str, count: u64) {
+        if count == 0 {
             return;
         }
         let today = local_date();
         let now_ms = timestamp_ms();
         let snapshot = match self.inner.lock() {
             Ok(mut inner) => {
-                inner.stats.record(&today, &action, now_ms);
+                inner.stats.record_count(&today, action, now_ms, count);
                 inner.dirty = true;
                 inner.stats.snapshot(&today)
             }
@@ -490,7 +533,7 @@ mod tests {
             })),
             event_tx: event_tx.clone(),
         };
-        for source in ["window-drag.commit", "show-desktop"] {
+        for source in ["window-drag.commit", "shortcut"] {
             event_tx
                 .send(HelperMessage::new(
                     "action.triggered",
@@ -508,7 +551,7 @@ mod tests {
             .0;
         assert_eq!(stats.total_actions, 2);
         assert_eq!(stats.by_action.get("window-drag.commit"), Some(&1));
-        assert_eq!(stats.by_action.get("show-desktop"), Some(&1));
+        assert_eq!(stats.by_action.get("shortcut"), Some(&1));
         std::fs::remove_file(path).unwrap();
         std::fs::remove_dir(directory).unwrap();
     }
@@ -516,14 +559,14 @@ mod tests {
     #[test]
     fn records_daily_totals_and_action_breakdown() {
         let mut stats = UsageStats::default();
-        stats.record("2026-07-14", "show-desktop", 100);
-        stats.record("2026-07-14", "show-desktop", 200);
+        stats.record("2026-07-14", "shortcut", 100);
+        stats.record("2026-07-14", "shortcut", 200);
         stats.record("2026-07-14", "edge-hide.collapse", 300);
 
         let snapshot = stats.snapshot("2026-07-14");
         assert_eq!(snapshot.today_actions, 3);
         assert_eq!(snapshot.total_actions, 3);
-        assert_eq!(snapshot.today_by_action.get("show-desktop"), Some(&2));
+        assert_eq!(snapshot.today_by_action.get("shortcut"), Some(&2));
         assert_eq!(snapshot.first_recorded_at, 100);
         assert_eq!(snapshot.last_recorded_at, 300);
     }
@@ -566,7 +609,7 @@ mod tests {
         for (date, action) in [
             ("2023-12-30", "shortcut"),
             ("2024-02-29", "toggle-floating-stash"),
-            ("2024-06-27", "show-desktop"),
+            ("2024-06-27", "toggle-window-topmost"),
             ("2024-06-28", "shortcut"),
             ("bad-date", "shortcut"),
         ] {
@@ -665,6 +708,49 @@ mod tests {
         assert_eq!(response.data["lastRecordedAt"], 0);
         assert_eq!(response.data["byAction"], json!({}));
         assert_eq!(response.data["days"], json!([]));
+    }
+
+    #[test]
+    fn completed_gestures_and_layouts_replace_neither_legacy_counts_nor_other_actions() {
+        let (event_tx, _) = broadcast::channel(8);
+        let mut stats = UsageStats::default();
+        let today = local_date();
+        stats.record(&today, "show-desktop", 1);
+        stats.record(&today, "lock-screen", 2);
+        let tracker = UsageTracker {
+            inner: Arc::new(Mutex::new(UsageInner {
+                stats,
+                path: PathBuf::new(),
+                dirty: false,
+                pending_view_status: false,
+                floating_view_remainder: Duration::ZERO,
+            })),
+            event_tx,
+        };
+        for (source, kind) in [
+            ("gesture/private-label", "toggle-window-topmost"),
+            ("hotzone/test", "show-desktop"),
+            ("hotzone/test", "lock-screen"),
+            ("hotzone/test", "shortcut"),
+        ] {
+            tracker.record_action_event(&HelperMessage::new(
+                "action.triggered",
+                json!({ "source": source, "kind": kind }),
+            ));
+        }
+        tracker.record_completion(CompletedAction::MouseGesture, 1);
+        tracker.record_completion(CompletedAction::WindowLayoutRestore, 1);
+        tracker.record_completion(CompletedAction::WindowLayoutRestore, 0);
+        let expected = json!({"mouse-gesture": 1, "window-layout.restore": 1, "shortcut": 1});
+        let history = tracker.history_message("request").data;
+        assert_eq!(history["totalActions"], 3);
+        assert_eq!(history["byAction"], expected);
+        assert_eq!(history["days"][0]["byAction"], expected);
+        assert_eq!(tracker.message().data["todayByAction"], expected);
+        assert_eq!(tracker.message().data["totalActions"], 3);
+        let raw = &tracker.inner.lock().unwrap().stats.by_action;
+        assert_eq!(raw["show-desktop"], 1);
+        assert_eq!(raw["lock-screen"], 1);
     }
 
     #[tokio::test]

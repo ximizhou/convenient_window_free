@@ -115,6 +115,7 @@ pub(crate) fn process_pending(
     config: &AppConfig,
     now: Instant,
     mut execute: impl FnMut(EdgeHideCommand) -> Result<EdgeHideLiveState>,
+    mut record_restore: impl FnMut(),
 ) -> bool {
     let requests: Vec<_> = {
         let mut queue = QUEUE.lock().unwrap_or_else(|error| error.into_inner());
@@ -164,7 +165,7 @@ pub(crate) fn process_pending(
             }
             Request::Restore(layouts, reply) if !reply.is_closed() => {
                 restored = true;
-                let _ = reply.send(restore_current_with_floating(
+                let result = restore_current_with_floating(
                     &layouts,
                     controller,
                     config,
@@ -180,12 +181,24 @@ pub(crate) fn process_pending(
                         let _ = (handle, result);
                         Ok(())
                     },
-                ));
+                );
+                reply_to_restore(reply, result, &mut record_restore);
             }
             _ => {}
         }
     }
     restored
+}
+
+fn reply_to_restore(
+    reply: oneshot::Sender<Result<WindowLayoutRestoreSummary>>,
+    result: Result<WindowLayoutRestoreSummary>,
+    mut record_restore: impl FnMut(),
+) {
+    let completed = result.as_ref().is_ok_and(|summary| summary.restored > 0);
+    if reply.send(result).is_ok() && completed {
+        record_restore();
+    }
 }
 
 fn collapsed_by_handle(controller: &EdgeHideController) -> HashMap<isize, CollapsedWindow> {
@@ -549,6 +562,33 @@ fn layout_sort_rect(window: &crate::platform::WindowLayoutTarget) -> crate::plat
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn counts_one_non_cancelled_layout_request_with_at_least_one_success() {
+        let mut count = 0;
+        for (restored, cancelled) in [(0, false), (3, true), (3, false)] {
+            let (reply, response) = oneshot::channel();
+            let response = if cancelled {
+                drop(response);
+                None
+            } else {
+                Some(response)
+            };
+            reply_to_restore(
+                reply,
+                Ok(WindowLayoutRestoreSummary {
+                    restored,
+                    skipped: 1,
+                    errors: Vec::new(),
+                }),
+                || count += 1,
+            );
+            if let Some(mut response) = response {
+                assert_eq!(response.try_recv().unwrap().unwrap().restored, restored);
+            }
+        }
+        assert_eq!(count, 1);
+    }
     use crate::config::Edge;
     use crate::platform::Rect;
 
@@ -603,7 +643,8 @@ mod tests {
             None,
             &config(),
             Instant::now(),
-            |_| panic!("cancelled and expired requests must not execute")
+            |_| panic!("cancelled and expired requests must not execute"),
+            || panic!("cancelled and expired requests must not count")
         ));
         assert!(expired_response
             .await

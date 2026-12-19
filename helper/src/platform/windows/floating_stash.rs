@@ -67,6 +67,7 @@ pub(crate) struct Controller {
     icon_config: Option<super::floating_icon::IconConfig>,
     center_only: Option<bool>,
     usage: ViewUpdate,
+    completed_gestures: u64,
 }
 
 pub(crate) type RestoreResult = Arc<OnceLock<bool>>;
@@ -86,6 +87,7 @@ struct Entry {
     icon_visible: bool,
     suppress_hover_until_leave: bool,
     view: Option<ViewSession>,
+    gesture_toggle_pending: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -140,6 +142,7 @@ impl Controller {
         target: WindowHandle,
         config: &FloatingStashConfig,
         now: Instant,
+        from_gesture: bool,
     ) -> Result<()> {
         if !config.enabled {
             return Ok(());
@@ -153,11 +156,13 @@ impl Controller {
             if matches!(entry.phase, Phase::Preview { .. })
                 && !platform::window_is_minimized(target)
             {
-                finish_show(entry, Intent::Release, false, &self.monitors);
+                let released = finish_show(entry, Intent::Release, false, &self.monitors).is_some();
+                self.completed_gestures += u64::from(from_gesture && released);
                 self.remove(target);
                 return Ok(());
             }
             request_show(entry, Intent::Release, 1, now)?;
+            entry.gesture_toggle_pending = from_gesture;
             return Ok(());
         }
         self.remove(target);
@@ -202,6 +207,7 @@ impl Controller {
                 icon_visible: false,
                 suppress_hover_until_leave: true,
                 view: None,
+                gesture_toggle_pending: from_gesture,
                 phase: Phase::Minimizing {
                     until: now + TRANSITION_TIMEOUT,
                     initial: true,
@@ -224,6 +230,7 @@ impl Controller {
         let mut requested = Vec::with_capacity(self.windows.len());
         let mut remove = Vec::new();
         for entry in self.windows.values_mut() {
+            entry.gesture_toggle_pending = false;
             entry.view = None;
             requested.push(Arc::clone(
                 entry.restore_result.get_or_insert_with(Default::default),
@@ -319,6 +326,10 @@ impl Controller {
         std::mem::take(&mut self.usage)
     }
 
+    pub fn take_completed_gestures(&mut self) -> u64 {
+        std::mem::take(&mut self.completed_gestures)
+    }
+
     fn configure_icons(&mut self, config: &FloatingStashConfig) {
         let config = super::floating_icon::IconConfig::from(config);
         if self.icon_config != Some(config) {
@@ -396,6 +407,7 @@ impl Controller {
                 .get_mut(&key.target)
                 .filter(|entry| entry.key == key && owns(key))
             {
+                entry.gesture_toggle_pending = false;
                 if request_show(entry, intent, 1, now).is_err() {
                     entry.phase = Phase::RestorePending {
                         retry_at: now + RETRY_INTERVAL,
@@ -416,7 +428,18 @@ impl Controller {
                 entry.restore_normal_band = raise(hwnd(target), HWND_NOTOPMOST).is_err();
             }
             let live = observe(entry, cursor, mouse, pressed, foreground, buttons);
+            let was_stashing = matches!(entry.phase, Phase::Minimizing { initial: true, .. });
+            if !enabled {
+                entry.gesture_toggle_pending = false;
+            }
             let decision = step(entry, live, enabled, config, now);
+            if was_stashing
+                && matches!(entry.phase, Phase::Hidden { .. })
+                && !live.cloaked
+                && std::mem::take(&mut entry.gesture_toggle_pending)
+            {
+                self.completed_gestures += 1;
+            }
             match decision {
                 Decision::Keep => {}
                 Decision::Follow(from, to) => {
@@ -433,6 +456,13 @@ impl Controller {
                 Decision::Shown(intent, was_minimized) => {
                     let requested = matches!(entry.phase, Phase::Showing { .. });
                     let actual = finish_show(entry, intent, was_minimized, monitors);
+                    if intent == Intent::Release {
+                        self.completed_gestures += u64::from(
+                            std::mem::take(&mut entry.gesture_toggle_pending)
+                                && actual.is_some()
+                                && !live.cloaked,
+                        );
+                    }
                     if let Some(rect) =
                         actual.filter(|_| intent != Intent::Release && !live.cloaked)
                     {
@@ -1217,6 +1247,7 @@ mod tests {
             icon_visible: true,
             suppress_hover_until_leave: true,
             view: None,
+            gesture_toggle_pending: false,
             phase: Phase::Hidden { hover_since: None },
         }
     }
@@ -1485,7 +1516,9 @@ mod tests {
         };
         let monitors = platform::monitors().unwrap();
         for target in [first.handle(), second.handle()] {
-            controller.toggle(target, &config, Instant::now()).unwrap();
+            controller
+                .toggle(target, &config, Instant::now(), false)
+                .unwrap();
         }
         wait(|| {
             let errors = controller.tick(
@@ -1595,7 +1628,9 @@ mod tests {
             action_target(Some(Point { x: 200, y: 220 }), None).unwrap(),
             handle
         );
-        controller.toggle(handle, &config, Instant::now()).unwrap();
+        controller
+            .toggle(handle, &config, Instant::now(), false)
+            .unwrap();
         let icon = hwnd(controller.windows[&handle].icon);
         let mut sample = |cursor, now| {
             let errors = controller.tick(
@@ -1785,7 +1820,9 @@ mod tests {
             assert!(errors.is_empty(), "{errors:?}");
         };
         let away = Point { x: 5, y: 5 };
-        controller.toggle(handle, &config, Instant::now()).unwrap();
+        controller
+            .toggle(handle, &config, Instant::now(), false)
+            .unwrap();
         let icon = hwnd(controller.windows[&handle].icon);
         wait(|| {
             tick(&mut controller, &config, away, Instant::now());
@@ -1846,7 +1883,7 @@ mod tests {
             Phase::Preview { .. }
         ));
         assert!(!platform::window_is_minimized(handle));
-        controller.toggle(handle, &config, at(930)).unwrap();
+        controller.toggle(handle, &config, at(930), false).unwrap();
         wait(|| unsafe { !IsWindow(icon).as_bool() });
         assert_eq!(window_rect(hwnd(handle)).unwrap(), moved);
 
@@ -1855,7 +1892,7 @@ mod tests {
             0
         );
         config.hover_to_open = true;
-        controller.toggle(handle, &config, at(940)).unwrap();
+        controller.toggle(handle, &config, at(940), false).unwrap();
         let icon = hwnd(controller.windows[&handle].icon);
         wait(|| {
             tick(&mut controller, &config, away, at(950));
@@ -1906,7 +1943,7 @@ mod tests {
         let monitors = platform::monitors().unwrap();
         let mut controller = Controller::default();
         controller
-            .toggle(target.handle(), &config, Instant::now())
+            .toggle(target.handle(), &config, Instant::now(), false)
             .unwrap();
         wait(|| platform::window_is_minimized(target.handle()));
         let entry = &controller.windows[&target.handle()];
@@ -1938,7 +1975,7 @@ mod tests {
         let monitors = platform::monitors().unwrap();
         let mut controller = Controller::default();
         controller
-            .toggle(target.handle(), &config, Instant::now())
+            .toggle(target.handle(), &config, Instant::now(), false)
             .unwrap();
         wait(|| {
             let _ = controller.tick(
@@ -2021,7 +2058,7 @@ mod tests {
                 .is_ok_and(|r| r.left == icon_bounds.left - 18 && r.top == icon_bounds.top)
         });
         controller
-            .toggle(target.handle(), &config, Instant::now())
+            .toggle(target.handle(), &config, Instant::now(), false)
             .unwrap();
         wait(|| {
             let _ = controller.tick(
@@ -2039,7 +2076,7 @@ mod tests {
         wait(|| unsafe { !IsWindow(icon).as_bool() });
 
         controller
-            .toggle(target.handle(), &config, Instant::now())
+            .toggle(target.handle(), &config, Instant::now(), false)
             .unwrap();
         wait(|| {
             let _ = controller.tick(
@@ -2072,7 +2109,7 @@ mod tests {
         assert!(!platform::window_is_minimized(target.handle()));
 
         controller
-            .toggle(target.handle(), &config, Instant::now())
+            .toggle(target.handle(), &config, Instant::now(), false)
             .unwrap();
         wait(|| platform::window_is_minimized(target.handle()));
         let icon = hwnd(controller.windows[&target.handle()].icon);

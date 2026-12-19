@@ -15,7 +15,7 @@ use crate::ipc::messages::HelperMessage;
 use crate::logging;
 use crate::platform;
 use crate::platform::InputState;
-use crate::usage::{UsageTracker, WindowView};
+use crate::usage::{CompletedAction, UsageTracker, WindowView};
 use anyhow::{bail, Result};
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -204,6 +204,7 @@ impl Engine {
                     execute_edge_hide_command(command, false, EDGE_HIDE_ANIMATION_DURATION)?;
                     Ok(edge_hide_live_state(edge_hide_command_handle(command)))
                 },
+                || self.record_completion(CompletedAction::WindowLayoutRestore, 1),
             );
             let recording = platform::shortcut_recording::active();
             capture_settings.configure_pins(config.enabled && config.topmost_pin.enabled);
@@ -363,7 +364,12 @@ impl Engine {
                                         }
                                         result?;
                                     }
-                                    floating.toggle(action.target, &config.floating_stash, now)
+                                    floating.toggle(
+                                        action.target,
+                                        &config.floating_stash,
+                                        now,
+                                        action.source.starts_with("gesture/"),
+                                    )
                                 })();
                                 match result {
                                     Ok(()) => dispatcher.report_floating(&action.source),
@@ -572,6 +578,10 @@ impl Engine {
                     self.report_runtime_error(ErrorCode::WindowOperationFailed, error);
                 }
                 let update = floating.take_usage();
+                self.record_completion(
+                    CompletedAction::MouseGesture,
+                    floating.take_completed_gestures(),
+                );
                 if let Some(usage) = &self.usage {
                     usage.record_window_view(
                         WindowView::FloatingStash,
@@ -844,6 +854,9 @@ impl Engine {
             };
             match dispatch_result {
                 Ok(()) => {
+                    if result.region.is_some() || gesture_completed_inline(action.kind) {
+                        self.record_completion(CompletedAction::MouseGesture, 1);
+                    }
                     let capture_path = platform::take_capture_result();
                     let _ = self.event_tx.send(HelperMessage::new(
                         "gesture.recognized",
@@ -870,6 +883,12 @@ impl Engine {
                     error,
                 ),
             }
+        }
+    }
+
+    fn record_completion(&self, action: CompletedAction, count: u64) {
+        if let Some(usage) = &self.usage {
+            usage.record_completion(action, count);
         }
     }
 
@@ -1128,6 +1147,14 @@ impl Engine {
                 }
             }
         });
+    }
+}
+
+fn gesture_completed_inline(kind: ActionKind) -> bool {
+    match kind {
+        ActionKind::None | ActionKind::ToggleFloatingStash | ActionKind::HostAction => false,
+        ActionKind::OpenCommand => !crate::desktop_owner::managed(),
+        _ => true,
     }
 }
 
