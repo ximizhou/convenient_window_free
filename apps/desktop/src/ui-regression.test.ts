@@ -789,7 +789,9 @@ it("preserves feature controls and exercises aligned runtime cards and settings 
       const edgeInitialTransform = edgeBubble.style.transform;
       dispatchPointer('pointerdown', button('hotzones'), { clientX: 105, clientY: 27 });
       dispatchPointer('pointermove', window, { clientX: 300, clientY: 27 });
-      assert.ok(sourceBubble.style.transform.split(' ').join('').includes('translate3d(277px,4px,0)'), 'dragging bubble must follow the pointer relative to the stage: ' + sourceBubble.style.transform);
+      const radius = parseFloat(composerHost.querySelector('.composer-stage').style.getPropertyValue('--bubble-size')) / 2;
+      assert.ok(radius > 0 && radius <= 23);
+      assert.equal(sourceBubble.style.transform.replaceAll(' ', ''), 'translate3d(' + (300 - radius) + 'px,' + (27 - radius) + 'px,0)', 'dragged bubble stays centered on the pointer at every slot size');
       assert.notEqual(edgeBubble.style.transform, edgeInitialTransform, 'neighbor must animate out of the source slot during preview');
       assert.ok(composerHost.querySelector('.composer-placeholder'), 'drag preview must expose a visible insertion placeholder');
       dispatchPointer('pointerup', window, { clientX: 300, clientY: 27 });

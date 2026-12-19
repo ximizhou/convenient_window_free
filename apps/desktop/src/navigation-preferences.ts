@@ -11,7 +11,8 @@ export const NAVIGATION_FEATURES = [
   "floating-stash",
   "window-layouts",
   "startup",
-  "window-drag"
+  "window-drag",
+  "usage"
 ] as const;
 
 export const MAX_BOTTOM_TABS = 6;

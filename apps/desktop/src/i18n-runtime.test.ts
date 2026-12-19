@@ -70,6 +70,18 @@ it("keeps every rendered label switchable between Chinese and English", async ()
         assert.equal(document.querySelector('.feature-header-toggle input').getAttribute('aria-label'), english ? 'Enable dragging' : '启用拖拽与缩放');
         if (english) assert.deepEqual(cjk(), [], 'the drag panel and preview follow the language');
         openSettings(); await settle();
+        document.querySelector('.composer-bubble[data-feature-id="usage"] button').click(); flushSync(); await settle();
+        assert.equal(document.querySelector('.drawer-title').textContent, english ? 'Activity Details' : '操作明细');
+        assert.ok(document.querySelector('.usage-scene'));
+        assert.equal(document.querySelector('.scene-tools'), null);
+        assert.equal(navButtons().length, 6, 'usage stays in the spare row by default');
+        if (english) assert.deepEqual(cjk(), [], 'English usage statistics contain no Chinese');
+        navButtons()[0].click(); flushSync(); await settle();
+        const usageEntry = document.querySelector('.runtime-usage-entry');
+        assert.match(usageEntry.textContent, english ? /Usage Statistics/ : /使用统计/);
+        usageEntry.click(); flushSync(); await settle();
+        assert.equal(document.querySelector('.drawer-title').textContent, english ? 'Activity Details' : '操作明细');
+        openSettings(); await settle();
       };
 
       HelperClient.prototype.connect = function() {};

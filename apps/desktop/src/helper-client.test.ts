@@ -128,6 +128,40 @@ describe("HelperClient", () => {
     client.disconnect();
   });
 
+
+  it("gates usage history on the handshake and matches each reply to its request", async () => {
+    const client = new HelperClient();
+    const messages = vi.fn();
+    client.onMessage(messages);
+    client.connect();
+    const socket = MockWebSocket.instances[0];
+    socket.receive("helper.ready", { protocolVersion: 7, schemaVersion: 9 });
+    await expect(client.requestUsageHistory()).rejects.toThrow("Usage history unavailable");
+    expect(socket.sent).toHaveLength(0);
+
+    socket.receive("helper.ready", { protocolVersion: 7, schemaVersion: 9, usageHistory: true });
+    const pending = client.requestUsageHistory();
+    const { id } = JSON.parse(socket.sent[0]);
+    expect(socket.sent.map((message) => JSON.parse(message))).toMatchObject([{ type: "usage.history.get", data: {} }]);
+    socket.receive("usage.history", { requestId: "outdated" });
+    const history = { requestId: id, days: [] };
+    socket.receive("usage.history", history);
+    await expect(pending).resolves.toEqual(history);
+
+    const failure = client.requestUsageHistory();
+    const failedId = JSON.parse(socket.sent[1]).id;
+    messages.mockClear();
+    socket.receive("runtime.error", { requestId: failedId, details: "History unavailable" });
+    await expect(failure).rejects.toThrow("History unavailable");
+    expect(messages).not.toHaveBeenCalled();
+
+    const request = expect(client.requestUsageHistory()).rejects.toThrow("timed out");
+    await vi.advanceTimersByTimeAsync(8_000);
+    await request;
+    client.disconnect();
+    expect(client.supportsUsageHistory).toBe(false);
+  });
+
   beforeEach(() => {
     vi.useFakeTimers();
     MockWebSocket.instances = [];

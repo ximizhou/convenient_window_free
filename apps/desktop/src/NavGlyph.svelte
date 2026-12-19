@@ -46,6 +46,8 @@
   {:else if id === "window-layouts"}
     <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
     <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+  {:else if id === "usage"}
+    <path d="M3 3v18h18M8 16v-3m5 3V9m5 7V5" />
   {:else if id === "startup"}
     <path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
     <path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09" />

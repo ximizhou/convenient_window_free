@@ -8,7 +8,7 @@ import type { WindowLayoutCapture, WindowLayoutRestoreResult, WindowLayoutWindow
 
 type MessageHandler = (message: HelperMessage) => void;
 type StatusHandler = (status: HelperStatus) => void;
-type PendingRequest = { resolve: (message: HelperMessage) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> };
+type PendingRequest = { type: string; resolve: (message: HelperMessage) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> };
 
 export const SUPPORTED_HELPER_PROTOCOL = 7;
 export const SUPPORTED_HELPER_SCHEMA = 9;
@@ -31,6 +31,7 @@ export class HelperClient {
   private stopRequested = false;
   private protocolReady = false;
   private recordingSupported = false;
+  private usageHistorySupported = false;
   private latestPlatform: HelperPlatformInfo | null = null;
   private generation = 0;
   private readonly messageHandlers = new Set<MessageHandler>();
@@ -74,6 +75,7 @@ export class HelperClient {
       if (gen !== this.generation) return;
       this.socket = null;
       this.recordingSupported = false;
+      this.usageHistorySupported = false;
       this.stopRequested = false;
       this.emitStatus("disconnected");
       this.rejectPending("Helper disconnected");
@@ -84,6 +86,7 @@ export class HelperClient {
       this.generation++;
       this.socket = null;
       this.recordingSupported = false;
+      this.usageHistorySupported = false;
       this.stopRequested = false;
       this.emitStatus("disconnected");
       this.rejectPending("Helper connection failed");
@@ -98,14 +101,15 @@ export class HelperClient {
       if (gen !== this.generation) return;
       try {
         const message = JSON.parse(String(event.data)) as HelperMessage;
-        this.resolvePending(message);
+        if (this.resolvePending(message)) return;
         if (message.type === "helper.ready") {
-          const data = message.data as { protocolVersion?: unknown; schemaVersion?: unknown; platform?: unknown } | null;
+          const data = message.data as { protocolVersion?: unknown; schemaVersion?: unknown; platform?: unknown; usageHistory?: unknown } | null;
           const protocolVersion = data?.protocolVersion;
           this.latestPlatform = isPlatformInfo(data?.platform) ? data.platform : null;
           this.protocolReady = isSupportedHelperProtocol(protocolVersion)
             && isSupportedHelperSchema(data?.schemaVersion);
           this.recordingSupported = this.protocolReady && (message.data as { shortcutRecording?: boolean })?.shortcutRecording === true;
+          this.usageHistorySupported = this.protocolReady && data?.usageHistory === true;
           if (this.protocolReady) this.flushLatestConfig();
         }
         this.messageHandlers.forEach((handler) => handler(message));
@@ -139,6 +143,7 @@ export class HelperClient {
 
   private closeSocket(): void {
     this.recordingSupported = false;
+    this.usageHistorySupported = false;
     if (this.socket) {
       this.generation++;
       this.socket.close();
@@ -168,6 +173,15 @@ export class HelperClient {
 
   requestUsage(): void {
     this.send("usage.get", {});
+  }
+
+  get supportsUsageHistory(): boolean { return this.usageHistorySupported; }
+
+  async requestUsageHistory(): Promise<unknown> {
+    if (!this.usageHistorySupported) throw new Error("Usage history unavailable");
+    const response = await this.request("usage.history.get", {});
+    if (response.type !== "usage.history") throw new Error("Invalid usage history response");
+    return response.data;
   }
 
   async restoreFloatingStash(): Promise<RestoreResult> {
@@ -245,20 +259,21 @@ export class HelperClient {
       if (!this.socket || this.socket.readyState !== WebSocket.OPEN || !this.protocolReady) { reject(new Error("Helper is not ready")); return; }
       const id = crypto.randomUUID();
       const timer = setTimeout(() => { this.pendingRequests.delete(id); reject(new Error("Helper request timed out")); }, 8_000);
-      this.pendingRequests.set(id, { resolve, reject, timer });
+      this.pendingRequests.set(id, { type, resolve, reject, timer });
       if (!this.sendMessage({ id, type, time: Date.now(), data })) { clearTimeout(timer); this.pendingRequests.delete(id); reject(new Error("Helper request was not sent")); }
     });
   }
 
-  private resolvePending(message: HelperMessage): void {
-    if (message.type !== "floating.restored" && message.type !== "window.layout.captured" && message.type !== "window.layout.restored" && message.type !== "shortcut.hotkeys.synced" && message.type !== "runtime.error") return;
+  private resolvePending(message: HelperMessage): boolean {
+    if (message.type !== "floating.restored" && message.type !== "window.layout.captured" && message.type !== "window.layout.restored" && message.type !== "shortcut.hotkeys.synced" && message.type !== "usage.history" && message.type !== "runtime.error") return false;
     const data = message.data && typeof message.data === "object" ? message.data as Record<string, unknown> : {};
     const requestId = typeof data.requestId === "string" ? data.requestId : message.id;
     const pending = this.pendingRequests.get(requestId);
-    if (!pending) return;
+    if (!pending) return false;
     clearTimeout(pending.timer); this.pendingRequests.delete(requestId);
     if (message.type === "runtime.error") pending.reject(new Error(typeof data.details === "string" && data.details.trim() ? data.details : "Helper request failed"));
     else pending.resolve(message);
+    return message.type === "runtime.error" && pending.type === "usage.history.get";
   }
 
   private rejectPending(message: string): void {

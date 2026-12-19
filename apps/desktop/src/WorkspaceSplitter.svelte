@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { loadHostValue, saveHostValue } from "./host-storage";
+  import { NAVIGATION_FEATURES } from "./navigation-preferences";
 
   export let workspace: HTMLElement | null = null;
   export let mode: string | null = null;
@@ -10,7 +11,7 @@
 
   const STORAGE_KEY = "convenient-window-pane-widths";
   const WIDTH_PROPERTY = "--user-drawer-width";
-  const MODES = ["power", "hotzones", "edge-hide", "window-drag", "gestures", "beautification", "window-layouts", "startup", "floating-stash", "more"];
+  const MODES = [...NAVIGATION_FEATURES, "more"];
   const PREVIEW_MIN = 180;
   const STEP = 16;
 

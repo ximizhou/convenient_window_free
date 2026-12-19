@@ -41,6 +41,11 @@
   import { LANGUAGE_KEY, normalizeLanguage, resolveInitialLanguage, translator } from "./i18n";
   import { en, format, formatCount, zh } from "./i18n";
   import NavigationComposer from "./NavigationComposer.svelte";
+  import UsageOverview from "../../../shared/UsageOverview.svelte";
+  import UsageDetails from "../../../shared/UsageDetails.svelte";
+  import { loadHostValue, saveHostValue } from "./host-storage";
+  import { createUsageModel, usageCount, usageRatesStorageKey } from "../../../shared/usage";
+  import { createUsageHistoryController } from "../../../shared/usage-history-controller";
   import NavGlyph from "./NavGlyph.svelte";
   import WindowLayouts from "./WindowLayouts.svelte";
   import StartupManager from "./StartupManager.svelte";
@@ -264,6 +269,22 @@
   let navigation: NavigationPreferences = loadNavigationPreferences();
   $: visibleNavigation = navigation.order.filter((id) => navigation.visible.includes(id));
   let mode: Mode | null = null;
+  let usageDay = "";
+  let usageDocumentVisible = typeof document === "undefined" || !document.hidden;
+  const usageModel = createUsageModel();
+  usageModel.loadRates(loadHostValue(usageRatesStorageKey));
+  usageModel.setRateSaver((rates) => saveHostValue(usageRatesStorageKey, rates));
+  const usageHistory = createUsageHistoryController(
+    usageModel,
+    () => helper.requestUsageHistory(),
+    () => helper.requestUsage(),
+    (day) => { usageDay = day; },
+  );
+  $: usageHistory.setPage(usageDocumentVisible && (mode === "usage" || mode === "power") ? mode : null);
+  $: todayUsageCount = helperStatus === "connected" && $usageModel.today?.date === usageDay
+    ? usageCount($usageModel.today.counts) : null;
+
+  function updateUsageVisibility(): void { usageDocumentVisible = !document.hidden; }
   let helperStatus: HelperStatus = "disconnected";
   const administratorModeSupported = host.getPrivilegeSupport?.().supported
     ?? host.getPrivilegeState?.().supported
@@ -522,6 +543,7 @@
     syncGestureActionDraft();
     const offStatus = helper.onStatus((status) => {
       helperStatus = status;
+      usageHistory.setConnection(status);
       if (status !== "connected") observedHelper = {};
       if (status !== "connected") helperElevated = null;
       if (status === "connected") lastMessage = "helperSync";
@@ -544,7 +566,8 @@
     });
     const offMessage = helper.onMessage((message) => {
       if (message.type === "helper.ready") {
-        const data = message.data as { version?: unknown; protocolVersion?: unknown; schemaVersion?: unknown; ocrLanguages?: unknown; platform?: HelperPlatformInfo; elevated?: unknown } | null;
+        const data = message.data as { version?: unknown; protocolVersion?: unknown; schemaVersion?: unknown; ocrLanguages?: unknown; platform?: HelperPlatformInfo; elevated?: unknown; usage?: unknown } | null;
+        usageHistory.helperReady(helper.supportsUsageHistory, data?.usage);
         observedHelper = { version: data?.version, protocolVersion: data?.protocolVersion, schemaVersion: data?.schemaVersion };
         helperPlatform = helper.platformInfo ?? (data?.platform ?? null);
         availableOcrLanguages = Array.isArray(data?.ocrLanguages)
@@ -569,6 +592,8 @@
           helperError = "";
           markHelperReady();
         }
+      } else if (message.type === "usage.status") {
+        usageHistory.updateToday(message.data);
       } else if (message.type === "taskbar.status") {
         taskbarStatus = message.data as typeof taskbarStatus;
       } else if (message.type === "config.applied") {
@@ -632,7 +657,7 @@
     else if (hasSecureBridge() && helperInstallState.installed) lastMessage = "masterOff";
     else if (hasSecureBridge()) lastMessage = "helperInstallNeeded";
     else lastMessage = "bridgeMissingDesktop";
-    return () => { settingsApply.dispose(); if (helperUpgradeTimer) clearTimeout(helperUpgradeTimer); clearHelperRecoveryTimers(); clearConnectionTestTimers(); offStatus(); offMessage(); helper.disconnect(); };
+    return () => { settingsApply.dispose(); if (helperUpgradeTimer) clearTimeout(helperUpgradeTimer); clearHelperRecoveryTimers(); clearConnectionTestTimers(); offStatus(); offMessage(); usageHistory.dispose(); helper.disconnect(); };
   });
 
   // 布局全局快捷键跟随主窗口生命周期：挂载时把已保存布局同步给 helper，
@@ -972,12 +997,12 @@
   // 模板里调用读取 `ui`/`english` 的普通函数时，Svelte 旧模式会把它整体 untrack，
   // 语言切换后标签不会重算（0.6.6/0.6.7 两次中英混排的根因）。这里把函数本身做成
   // 响应式变量：语言变化 → 函数引用变化 → 模板表达式与子组件 prop 都重新求值。
-  const navigationLabelKeys: Record<NavigationFeatureId, UiKey> = { power: "power", hotzones: "hotzones", "edge-hide": "edgeHide", "window-drag": "dragTitle", "floating-stash": "floatingStash", gestures: "gestures", beautification: "beautification", "window-layouts": "windowLayouts", startup: "startupTitle" };
-  const navigationDescriptionKeys: Record<NavigationFeatureId, UiKey> = { power: "navigationTipPower", hotzones: "navigationTipHotzones", "edge-hide": "navigationTipEdgeHide", "window-drag": "dragSummary", "floating-stash": "navigationTipFloating", gestures: "navigationTipGestures", beautification: "navigationTipBeautification", "window-layouts": "navigationTipWindowLayouts", startup: "startupDescription" };
+  const navigationLabelKeys: Record<NavigationFeatureId, UiKey> = { power: "power", hotzones: "hotzones", "edge-hide": "edgeHide", "window-drag": "dragTitle", "floating-stash": "floatingStash", gestures: "gestures", beautification: "beautification", "window-layouts": "windowLayouts", startup: "startupTitle", usage: "usageTitle" };
+  const navigationDescriptionKeys: Record<NavigationFeatureId, UiKey> = { power: "navigationTipPower", hotzones: "navigationTipHotzones", "edge-hide": "navigationTipEdgeHide", "window-drag": "dragSummary", "floating-stash": "navigationTipFloating", gestures: "navigationTipGestures", beautification: "navigationTipBeautification", "window-layouts": "navigationTipWindowLayouts", startup: "startupDescription", usage: "navigationTipUsage" };
   $: navigationLabel = (id: NavigationFeatureId): string => ui(navigationLabelKeys[id]);
   $: navigationDescription = (id: NavigationFeatureId): string => ui(navigationDescriptionKeys[id]);
   // 底部页签用一词短标签，保证抽屉挤窄场景也不溢出；完整名称保留在 aria-label/title 和功能入口气泡里。
-  const navigationTabLabelKeys: Record<NavigationFeatureId, UiKey> = { power: "navTabPower", hotzones: "navTabHotzones", "edge-hide": "navTabEdgeHide", "window-drag": "navTabDrag", "floating-stash": "navTabFloating", gestures: "navTabGestures", beautification: "navTabBeautification", "window-layouts": "navTabWindowLayouts", startup: "startupTab" };
+  const navigationTabLabelKeys: Record<NavigationFeatureId, UiKey> = { power: "navTabPower", hotzones: "navTabHotzones", "edge-hide": "navTabEdgeHide", "window-drag": "navTabDrag", "floating-stash": "navTabFloating", gestures: "navTabGestures", beautification: "navTabBeautification", "window-layouts": "navTabWindowLayouts", startup: "startupTab", usage: "navTabUsage" };
   $: navigationTabLabel = (id: NavigationFeatureId): string => ui(navigationTabLabelKeys[id]);
   function applyNavigationPreferences(value: NavigationPreferences): void {
     navigation = normalizeNavigationPreferences(value);
@@ -1611,7 +1636,8 @@
   </div>
 {/snippet}
 
-<svelte:window on:keydown={handleDrawerKeydown} />
+<svelte:window on:keydown={handleDrawerKeydown} on:focus={usageHistory.checkDate} />
+<svelte:document on:visibilitychange={updateUsageVisibility} />
 
 <div class:app-disabled={!settings.enabled} class="app-shell">
   <header class="topbar">
@@ -1627,8 +1653,11 @@
     </button>
   </header>
 
-  <main bind:this={workspaceElement} class:drawer-open={mode !== null} class:startup-open={mode === "startup"} class:gesture-open={mode === "gestures"} class="workspace">
-    <section id="workspace-preview" class="scene" aria-label={ui("displayAndPreview")}>
+  <main bind:this={workspaceElement} class:usage-open={mode === "usage"} class:drawer-open={mode !== null} class:startup-open={mode === "startup"} class:gesture-open={mode === "gestures"} class="workspace">
+    <section id="workspace-preview" class="scene" aria-label={mode === "usage" ? ui("usageTitle") : ui("displayAndPreview")}>
+      {#if mode === "usage"}
+        <div class="usage-scene"><UsageOverview model={usageModel} {english} /></div>
+      {:else}
       <div class="scene-tools">
         <div class:ready={displayReady} class:pending={detectingDisplays} class="display-picker" role="status">
           <i aria-hidden="true" class:ready={displayReady} class:pending={detectingDisplays}></i>
@@ -1661,6 +1690,8 @@
 
       {/if}
 
+      {/if}
+
       <nav class="mode-nav" aria-label={ui("featureNavigation")}>
         {#each visibleNavigation as item (item)}
           <button aria-current={mode === item ? "page" : undefined} aria-label={navigationLabel(item)} title={navigationLabel(item)} data-feature-id={item} class:active={mode === item} on:click={() => openNavigationFeature(item)} type="button">
@@ -1674,15 +1705,15 @@
     <WorkspaceSplitter workspace={workspaceElement} {mode} controls="workspace-preview" label={ui("resizePanes")} resetLabel={ui("resetPaneWidth")} />
 
     {#if mode !== null}
-      <aside aria-label={mode === "more" ? ui("settingsLabel") : navigationLabel(mode)} bind:this={drawerElement} class:gesture-drawer={mode === "gestures"} class="drawer" in:fly={{ x: 16, duration: reducedMotion ? 0 : 180 }}>
+      <aside aria-label={mode === "usage" ? ui("usageDetailsTitle") : mode === "more" ? ui("settingsLabel") : navigationLabel(mode)} bind:this={drawerElement} class:gesture-drawer={mode === "gestures"} class="drawer" in:fly={{ x: 16, duration: reducedMotion ? 0 : 180 }}>
         <header class="drawer-head">
-          <div class="drawer-heading"><h2 class="drawer-title">{mode === "more" ? ui("settingsLabel") : mode === "hotzones" ? ui("hotzoneTitle") : mode === "gestures" ? ui("gestureHeading") : navigationLabel(mode)}</h2>
-            {#if saveFeedbackKey}
+          <div class="drawer-heading"><h2 class="drawer-title">{mode === "usage" ? ui("usageDetailsTitle") : mode === "more" ? ui("settingsLabel") : mode === "hotzones" ? ui("hotzoneTitle") : mode === "gestures" ? ui("gestureHeading") : navigationLabel(mode)}</h2>
+            {#if mode !== "usage" && saveFeedbackKey}
               <div class="save-feedback" class:error={saveFeedback === 'error' || saveFeedback === 'rejected'} class:applied={saveFeedback === 'applied'} role="status">
                 {ui(saveFeedbackKey)}
                 {#if saveFeedback === 'error'}<button type="button" on:click={() => persist()}>{ui('saveRetry')}</button>{/if}
               </div>
-            {:else}{#if mode !== "edge-hide" && mode !== "window-drag" && mode !== "floating-stash"}<p>{mode === "hotzones" ? `${zoneLabel(selectedZone)} · S${Math.max(0, displays.findIndex((item) => item.id === selectedDisplayId)) + 1}` : mode === "gestures" ? ui("gestureSubtitle") : mode === "more" ? ui("moreSubtitle") : mode === "beautification" ? ui("beautificationSubtitle") : mode === "window-layouts" ? ui("windowLayoutsSubtitle") : mode === "startup" ? ui("startupDescription") : ui("powerSubtitle")}</p>{/if}{/if}
+            {:else}{#if mode !== "edge-hide" && mode !== "window-drag" && mode !== "floating-stash" && mode !== "usage"}<p>{mode === "hotzones" ? `${zoneLabel(selectedZone)} · S${Math.max(0, displays.findIndex((item) => item.id === selectedDisplayId)) + 1}` : mode === "gestures" ? ui("gestureSubtitle") : mode === "more" ? ui("moreSubtitle") : mode === "beautification" ? ui("beautificationSubtitle") : mode === "window-layouts" ? ui("windowLayoutsSubtitle") : mode === "startup" ? ui("startupDescription") : ui("powerSubtitle")}</p>{/if}{/if}
           </div>
           <div class="drawer-head-actions">
             {#if mode === "edge-hide"}
@@ -1916,7 +1947,14 @@
                 <div class="gesture-options"><label><input bind:checked={settings.mouseGestures.showTrail} on:change={() => persist()} type="checkbox" /><span><b>{ui("showTrail")}</b><small>{ui("showTrailDescription")}</small></span></label><label><input bind:checked={settings.mouseGestures.fullscreenPause} on:change={() => persist()} type="checkbox" /><span><b>{ui("fullscreenPause")}</b><small>{ui("fullscreenPauseDescription")}</small></span></label></div>
               </section></div></details>
               <div class="list-section gesture-paused-apps" class:off={!settings.mouseGestures.enabled}><div class="subhead"><div><h2>{ui("pausedGestureApps")}</h2><p>{ui("foreground")}{foregroundApp || ui("noForeground")}</p></div><button class="quiet" on:click={() => addForeground("gestures")} type="button">+ {ui("addCurrentApp")}</button></div><div class="app-list">{#each settings.mouseGestures.pausedApps as app}<div><span>{app}</span><button aria-label={format(ui("removeApp"), { app })} on:click={() => removeApp("gestures", app)} type="button">×</button></div>{:else}<p class="empty">{ui("noPausedGestureApps")}</p>{/each}</div></div>
+            {:else if mode === "usage"}
+              <UsageDetails model={usageModel} {english} />
             {:else if mode === "power"}
+              <button class="runtime-usage-entry" on:click={() => openNavigationFeature("usage")} type="button">
+                <NavGlyph id="usage" />
+                <span><strong>{ui("usageTitle")}</strong><small>{todayUsageCount === null ? ui("navigationTipUsage") : formatCount(ui, todayUsageCount, "usageTodayCountOne", "usageTodayCountMany")}</small></span>
+                <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 4 4 4-4 4" /></svg>
+              </button>
               {#if !helperInstallState.installed}
                 <section class="helper-install-card">
                   <div class="helper-install-copy">

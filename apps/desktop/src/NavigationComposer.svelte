@@ -48,7 +48,7 @@
   // If all optional entries are hidden, the spare row still needs to fit.
   let sizingSlots = $derived(Math.max(MAX_ACTIVE, hiddenItems.length + (dragging && pointerSource && activeItems.includes(pointerSource) ? 1 : 0)));
   let layoutWidth = $derived(Math.max(clientWidth, 220));
-  let bubbleSize = $derived(Math.min(46, Math.max(23, (layoutWidth - 5 * (sizingSlots - 1) - 10) / sizingSlots)));
+  let bubbleSize = $derived(Math.min(46, (layoutWidth - 5 * (sizingSlots - 1) - 10) / sizingSlots));
   let slotGap = $derived(Math.min(10, Math.max(5, (layoutWidth - bubbleSize * sizingSlots - 10) / (sizingSlots - 1))));
   let stageHeight = $derived(ROW_CAPTION * 2 + ROW_HEIGHT * 2 + ROW_GROUP_GAP);
   let activeFull = $derived(activeItems.length >= MAX_ACTIVE);
@@ -422,7 +422,7 @@
   .composer-bubble.dim .composer-bubble-button { background: linear-gradient(180deg, var(--chip-dim-a), var(--chip-dim-b)); box-shadow: 0 1px 1px rgba(15, 23, 42, .03), inset 0 1px 0 rgba(255, 255, 255, .3); }
 
   /* 图标与左下角底部页签共用同一份 NavGlyph；这里只按 46px 气泡等比放大，形状不变。 */
-  .composer-bubble-button :global(.nav-icon-svg) { width: 20px; height: 20px; }
+  .composer-bubble-button :global(.nav-icon-svg) { width: min(20px, 62%); height: min(20px, 62%); }
 
   .composer-placeholder { z-index: 1; border: 1.5px dashed color-mix(in srgb, var(--accent) 68%, transparent); background: color-mix(in srgb, var(--accent-bg) 62%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-line) 46%, transparent), 0 0 0 4px color-mix(in srgb, var(--accent-line) 10%, transparent); pointer-events: none; transition: transform var(--dur-mid) var(--ease-out); }
 
