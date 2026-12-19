@@ -8,18 +8,18 @@
 <p>A fast, local Windows 11 companion for edge hiding, hot corners, mouse gestures, window layouts, and pinned screenshots.</p>
 
 <p>
-  <a href="https://github.com/ximizhou/convenient_window_free/releases/tag/v0.6.15"><img src="https://img.shields.io/badge/Desktop-v0.6.15-3f6ee4?style=for-the-badge" alt="Desktop stable 0.6.15"></a>
+  <a href="https://github.com/ximizhou/convenient_window_free/releases/tag/v0.6.16"><img src="https://img.shields.io/badge/Desktop-v0.6.16-3f6ee4?style=for-the-badge" alt="Desktop stable 0.6.16"></a>
   <img src="https://img.shields.io/badge/Windows_11-x64-1f2937?style=for-the-badge" alt="Windows 11 x64">
   <img src="https://img.shields.io/badge/Local_by_default-Optional_WebDAV-15915c?style=for-the-badge" alt="Local by default, optional WebDAV">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-PolyForm_NC-6366f1?style=for-the-badge" alt="PolyForm Noncommercial 1.0.0"></a>
 </p>
 
 <p>
-  <a href="https://github.com/ximizhou/convenient_window_free/releases/download/v0.6.15/convenient-window-0.6.15-windows-x64-setup.exe"><strong>⬇ Download Installer</strong></a>
+  <a href="https://github.com/ximizhou/convenient_window_free/releases/download/v0.6.16/convenient-window-0.6.16-windows-x64-setup.exe"><strong>⬇ Download Installer</strong></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/ximizhou/convenient_window_free/releases/download/v0.6.15/convenient-window-0.6.15-windows-x64-portable.zip">Portable ZIP</a>
+  <a href="https://github.com/ximizhou/convenient_window_free/releases/download/v0.6.16/convenient-window-0.6.16-windows-x64-portable.zip">Portable ZIP</a>
   &nbsp;·&nbsp;
-  <a href="docs/release-notes/0.6.15.md">Release Notes</a>
+  <a href="docs/release-notes/0.6.16.md">Release Notes</a>
   &nbsp;·&nbsp;
   <a href="#also-available-in-dsh">DSH Plugin</a>
 </p>
@@ -28,7 +28,7 @@
 
 </div>
 
-## What's new in 0.6.16 (preview)
+## What's new in 0.6.16
 
 **Usage Statistics** shows how often you use tools such as mouse gestures and window layouts, plus the estimated time saved. Open **Settings → Feature entries → Spare entries → Usage Statistics**. Choose your own estimates or view counts alone. [See how it works](docs/release-notes/0.6.16.md).
 
@@ -163,7 +163,7 @@ Windows multitasking shouldn't feel like hunting for tiny title bars and minimiz
 
 ## Quick Start
 
-1. **Download & run**: Grab the [**Windows Installer**](https://github.com/ximizhou/convenient_window_free/releases/download/v0.6.15/convenient-window-0.6.15-windows-x64-setup.exe) (recommended) or unzip the [**Portable ZIP**](https://github.com/ximizhou/convenient_window_free/releases/download/v0.6.15/convenient-window-0.6.15-windows-x64-portable.zip). The helper is included.
+1. **Download & run**: Grab the [**Windows Installer**](https://github.com/ximizhou/convenient_window_free/releases/download/v0.6.16/convenient-window-0.6.16-windows-x64-setup.exe) (recommended) or unzip the [**Portable ZIP**](https://github.com/ximizhou/convenient_window_free/releases/download/v0.6.16/convenient-window-0.6.16-windows-x64-portable.zip). The helper is included.
 2. **Turn on what you like**: Open Convenient Window from the system tray, flip the master switch on, and enable the features you want.
 3. **Try edge hiding right away**: Drag any normal window to a screen edge until the blue line appears, then release (at the top edge, pause briefly until the line fills so regular Windows Snap still works). Move your mouse to the edge to bring it back.
 
@@ -174,7 +174,7 @@ Closing the settings window keeps Convenient Window active in the tray. Use the 
 
 - **Platform**: Published packages target **Windows 11 x64**. macOS and Linux builds are not published for this release.
 - **Local by default**: Window control and OCR run on your PC. Screenshots stay local. Optional WebDAV sync sends portable settings to the server you configure.
-- **Unsigned builds & checksums**: Binaries are currently unsigned, so Windows SmartScreen may show an unknown-publisher prompt. The [desktop release](https://github.com/ximizhou/convenient_window_free/releases/tag/v0.6.15) ships `SHA256SUMS` and `artifact-manifest.json` so you can verify file integrity.
+- **Unsigned builds & checksums**: Binaries are currently unsigned, so Windows SmartScreen may show an unknown-publisher prompt. The [desktop release](https://github.com/ximizhou/convenient_window_free/releases/tag/v0.6.16) ships `SHA256SUMS` and `artifact-manifest.json` so you can verify file integrity.
 - **Updating the portable edition**: Extract the new archive over your existing folder—your settings live in Local AppData and stay intact.
 - **Taskbar material (Experimental)**: Off by default; supports transparent, acrylic, and tinted styles on supported Windows 11 systems.
 
@@ -188,16 +188,16 @@ Closing the settings window keeps Convenient Window active in the tray. Use the 
 
 Already using **DeepSeek Harness (DSH)**? You can open the exact same settings interface directly inside the DSH sidebar—your active window helper keeps running even when you switch tabs or minimize DSH.
 
-For DSH `0.3.0-rc.4` or `0.3.0-rc.3`, [install plugin 0.3.5](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.5). Upgrade in the same profile to keep your settings.
+For DSH `0.3.0-rc.4` or `0.3.0-rc.3`, [install plugin 0.3.6](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.6). Upgrade in the same profile to keep your settings.
 
 <p align="center">
   <img src="docs/images/dsh-panel.png" width="760" alt="Convenient Window inside the DSH sidebar" />
 </p>
 
 <p align="center">
-  <strong>DSH Plugin v0.3.5 · engine 0.6.15</strong> (Windows 11 x64)<br />
+  <strong>DSH Plugin v0.3.6 · engine 0.6.16</strong> (Windows 11 x64)<br />
   Compatible with <strong>DSH 0.3.0-rc.4 / 0.3.0-rc.3 / 0.3.0-rc.2 / 0.3.0-rc.1 / 0.2.2-rc.5 / 0.2.2-rc.1</strong><br />
-  <a href="https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.5">Download 0.3.5 on GitHub</a> · <a href="apps/dsh-plugin/README.md#安装">Install & Upgrade Guide (中文)</a> · <a href="https://www.npmjs.com/package/dsh-convenient-window/v/0.3.5">npm 0.3.5</a>
+  <a href="https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.6">Download 0.3.6 on GitHub</a> · <a href="apps/dsh-plugin/README.md#安装">Install & Upgrade Guide (中文)</a> · <a href="https://www.npmjs.com/package/dsh-convenient-window/v/0.3.6">npm 0.3.6</a>
 </p>
 
 > The helper is bundled. Desktop and DSH keep separate settings—if both are installed, only turn on the helper in one of them at a time.

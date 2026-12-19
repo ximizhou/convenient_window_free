@@ -2,7 +2,7 @@
 
 在 DeepSeek Harness 侧栏集中管理 Windows 窗口：把暂时不用的窗口藏到屏幕边缘，鼠标移近即可唤回；为屏幕边角设置快捷动作，用鼠标手势执行常用操作，并保存和恢复窗口布局。还支持窗口置顶、拖拽缩放、区域截图、截图贴图与文字识别。
 
-[**0.3.5 正式版**](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.5) 支持 DSH `0.3.0-rc.4` 和 `0.3.0-rc.3`，继续使用 0.6.15 窗口引擎。升级时沿用原有的 `desktop` 配置，无需卸载或添加版本豁免。
+[**0.3.6 正式版**](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.6) 支持 DSH `0.3.0-rc.4` 和 `0.3.0-rc.3`，内置 0.6.16 窗口引擎。升级时沿用原有的 `desktop` 配置，无需卸载或添加版本豁免。
 
 **0.3.6 二转版**新增「使用统计」。在「设置 → 功能入口」点击备用入口查看，常用时可将它固定到底栏。记录按本机的 DSH 配置保存。[更新与安装说明](../../docs/release-notes/dsh-0.3.6.md)
 
@@ -39,7 +39,7 @@
 | 插件 | 内置窗口引擎 | Windows x64 上声明兼容的 DSH 版本 |
 | --- | --- | --- |
 | 0.3.6（二转） | 0.6.16 | 0.3.0-rc.4、0.3.0-rc.3、0.3.0-rc.2、0.3.0-rc.1、0.2.2-rc.5、0.2.2-rc.1 |
-| **0.3.5** | **0.6.15** | **0.3.0-rc.4**、**0.3.0-rc.3**、0.3.0-rc.2、0.3.0-rc.1、0.2.2-rc.5、0.2.2-rc.1 |
+| **0.3.6** | **0.6.16** | **0.3.0-rc.4**、**0.3.0-rc.3**、0.3.0-rc.2、0.3.0-rc.1、0.2.2-rc.5、0.2.2-rc.1 |
 | 0.3.4 | 0.6.15 | 0.3.0-rc.2、0.3.0-rc.1、0.2.2-rc.5、0.2.2-rc.1 |
 | 0.3.3 | 0.6.14 | **0.3.0-rc.2**、**0.3.0-rc.1**、**0.2.2-rc.5**、**0.2.2-rc.1** |
 | 0.3.2 | 0.6.14 | **0.3.0-rc.1**、**0.2.2-rc.5**、**0.2.2-rc.1** |
@@ -51,26 +51,26 @@
 
 ## 安装
 
-使用 DSH `0.3.0-rc.4` 或 `0.3.0-rc.3` 时，请安装插件 **0.3.5**。GitHub 和 npm 提供相同的安装包。
+使用 DSH `0.3.0-rc.4` 或 `0.3.0-rc.3` 时，请安装插件 **0.3.6**。GitHub 和 npm 提供相同的安装包。
 
 首次安装先打开一次 DSH，让它创建 `desktop` 配置。安装或升级前，从系统托盘**退出 DSH**。
 
 ### 从本地安装包安装或升级
 
-从 [GitHub 下载 dsh-convenient-window-0.3.5.tgz](https://github.com/ximizhou/convenient_window_free/releases/download/dsh-v0.3.5/dsh-convenient-window-0.3.5.tgz)，在下载目录打开 PowerShell，执行以下命令。
+从 [GitHub 下载 dsh-convenient-window-0.3.6.tgz](https://github.com/ximizhou/convenient_window_free/releases/download/dsh-v0.3.6/dsh-convenient-window-0.3.6.tgz)，在下载目录打开 PowerShell，执行以下命令。
 
 ```powershell
-$pkg = (Resolve-Path -LiteralPath '.\dsh-convenient-window-0.3.5.tgz').Path
+$pkg = (Resolve-Path -LiteralPath '.\dsh-convenient-window-0.3.6.tgz').Path
 dsh plugin --profile desktop add "file:$pkg" --ignore-scripts
 ```
 
 ### 从 npm 安装或升级
 
 ```powershell
-dsh plugin --profile desktop add dsh-convenient-window@0.3.5 --ignore-scripts --registry=https://registry.npmjs.org/
+dsh plugin --profile desktop add dsh-convenient-window@0.3.6 --ignore-scripts --registry=https://registry.npmjs.org/
 ```
 
-[npm 0.3.5](https://www.npmjs.com/package/dsh-convenient-window/v/0.3.5) 不依赖社区市场的索引刷新。
+[npm 0.3.6](https://www.npmjs.com/package/dsh-convenient-window/v/0.3.6) 不依赖社区市场的索引刷新。
 
 各版本的来源与校验值见[发布记录](../../docs/release.md#dsh-plugin-releases)。安装时保持联网，不加 `--offline`，因为 DSH 可能还需核对其他插件的依赖。
 
@@ -84,7 +84,7 @@ dsh plugin --profile desktop add dsh-convenient-window@0.3.5 --ignore-scripts --
 找到 DSH 的安装目录，再打开其中的 `resources\runtime\cli\bin` 文件夹，找到 `dsh.cmd`。在 PowerShell 中用其完整路径替换命令开头的 `dsh`。下面的路径是占位示例，需要换成你自己的安装位置：
 
 ```powershell
-$pkg = (Resolve-Path -LiteralPath '.\dsh-convenient-window-0.3.5.tgz').Path
+$pkg = (Resolve-Path -LiteralPath '.\dsh-convenient-window-0.3.6.tgz').Path
 & "你的 DSH 安装目录\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "file:$pkg" --ignore-scripts
 ```
 
@@ -182,7 +182,7 @@ GitHub 转为正式版后，在 `main` 手动运行 [npm 发布工作流](../../
 
 **已收录包升级**：社区[定时构建](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/.github/workflows/build-site.yml)按北京时间每天 10:23 排队，实际开始和完成时间可能延后。[采集脚本](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/scripts/probe-npm.mjs)读取 npm `latest` 对应版本和 `engines.dsh`。发布普通版本无需重复申请收录，也不能靠改 GitHub Release 正文刷新兼容标签。
 
-1. 确认 `latest` 后立刻运行 `npm run check:market -- <正式插件版本>`，例如 `npm run check:market -- 0.3.5`。版本必须匹配线上 `latest`。核对网站 `plugins.json` 和 `index.json`、jsDelivr 的 `index.json`，以及校验 SHA-512 后从 npm `dsh-plugin-catalog` 原包读取的这两份文件（需 `tar`）。`hostError` 表示宿主兼容检查失败，与市场采集进度分别处理。
+1. 确认 `latest` 后立刻运行 `npm run check:market -- <正式插件版本>`，例如 `npm run check:market -- 0.3.6`。版本必须匹配线上 `latest`。核对网站 `plugins.json` 和 `index.json`、jsDelivr 的 `index.json`，以及校验 SHA-512 后从 npm `dsh-plugin-catalog` 原包读取的这两份文件（需 `tar`）。`hostError` 表示宿主兼容检查失败，与市场采集进度分别处理。
 2. 仅在发布插件新版或转正式版当次核对，不安排定时复查。预发布未更改 npm `latest` 时，以当前正式版为市场基准，另验预发布 TGZ。未齐时标记「市场待同步」，保留固定版本安装方法，不重复发包。报告的 `next` 区分等待采集、构建异常、登记异常和分发延迟。
 3. `request-targeted-refresh` 表示发布时间之后启动的定时任务已成功，但五处仍不匹配。先确认 `latest` 在该轮采集前已生效，稍后重查排除缓存；仍然异常再用报告的 `maintainerRequest` 请求维护者按完整子目录 URL 定向刷新。脚本不会发送请求。
 4. `verify-ui` 仅表示数据一致。另用隔离环境验证发现页、已安装卡片的兼容标签、一键安装和重启后的侧栏加载。
@@ -201,11 +201,11 @@ description:
   en: Manage Windows windows from the DeepSeek Harness sidebar with edge hiding and hover-to-reveal, hot corners and screen-edge actions, mouse gestures, saved window layouts, window pinning, dragging and resizing, region screenshots, pinned images and OCR.
   zh: 在 DeepSeek Harness 侧栏集中管理 Windows 窗口：将窗口贴边收起、鼠标移近唤回，为屏幕边角设置快捷动作，用鼠标手势执行常用操作，保存并恢复窗口布局；还支持窗口置顶、拖拽缩放、区域截图、截图贴图与文字识别。
 icon: https://raw.githubusercontent.com/ximizhou/convenient_window_free/main/docs/images/app-icon.png
-tarball: https://github.com/ximizhou/convenient_window_free/releases/download/dsh-v0.3.5/dsh-convenient-window-0.3.5.tgz
+tarball: https://github.com/ximizhou/convenient_window_free/releases/download/dsh-v0.3.6/dsh-convenient-window-0.3.6.tgz
 ```
 
 另一个 [2BingLing/dsh-market](https://github.com/2BingLing/dsh-market/blob/master/CONTRIBUTING.md) 支持 topic 扫描及插件申请 Issue。填写源码子目录、插件类型 `cordis-plugin`、已验收宿主版本、固定安装包和带版本的安装命令；收录后检查它生成的命令是否错误地指向仓库根目录或无版本 npm 包。
 
-上面的目录条目示例固定到 0.3.5 附件，不代表市场已同步。登记地址、简介或固定备用附件有变化时，按目录规范单独更新条目；核对最终安装目标，不以收录代替安装验证。npm 页面中的 README 来自发布包，仓库文档更新不会回写已发布 npm 包；只改介绍时不重打同版本包。[0.2.1 版本说明](../../docs/release-notes/dsh-0.2.1.md)保留作历史记录。
+上面的目录条目示例固定到 0.3.6 附件，不代表市场已同步。登记地址、简介或固定备用附件有变化时，按目录规范单独更新条目；核对最终安装目标，不以收录代替安装验证。npm 页面中的 README 来自发布包，仓库文档更新不会回写已发布 npm 包；只改介绍时不重打同版本包。[0.2.1 版本说明](../../docs/release-notes/dsh-0.2.1.md)保留作历史记录。
 
 市场截图通过本目录的 `screenshots.json` 声明，按顺序展示 DSH 页签、触发角和鼠标手势。复用仓库已有浅色图的 GitHub HTTPS 地址，不复制图片，不用越出插件目录的相对路径。声明合入默认分支后等待目录采集；简介改动则更新上面的社区 YAML 条目并提交 PR。展示资料更新无需发布新的插件包。

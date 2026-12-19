@@ -1,6 +1,6 @@
 # Release Process
 
-[Desktop 0.6.15](release-notes/0.6.15.md) is the current stable release for Windows 11 x64. On December 15, 2026, the desktop and helper releases were promoted in place. Anonymous downloads matched the accepted files by size and SHA-256. Desktop and DSH were built from `474040c456da3f5bf1e8b3d5c6a9ad8d6fad6dc5` with the helper from `80b7d91470360637df683d4b8c81d943c41f48e7`.
+[Desktop 0.6.16](release-notes/0.6.16.md) is the current stable release for Windows 11 x64. Desktop, helper and DSH were promoted in place on December 19, 2026. [Desktop 0.6.15](release-notes/0.6.15.md) is available for rollback.
 
 [Version 0.6.14](release-notes/0.6.14.md) is the previous stable release. Its desktop build came from `f021e029dc7f17350649fa083cbc42b8cf55c61e` and its helper from `fb02745a69098b90758c871eb6182a7844b42c23`. [Version 0.6.13](release-notes/0.6.13.md) used `94743e2b386ccefaa2140c48d5d79433976afc28` for both.
 
@@ -14,6 +14,8 @@ DSH packages follow an independent [release process](#dsh-plugin-releases). The 
 2. Before release, freeze a clean `main`, build the final version, publish those exact assets as a GitHub Pre-release, and have the user download and test the public installer and portable archive. While it remains a Pre-release, an explicitly requested same-version candidate refresh may replace the complete asset set; after promotion, the release is immutable.
 
 ## DSH plugin releases
+
+[DSH 0.3.6](release-notes/dsh-0.3.6.md) is on [GitHub](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.6) and [npm](https://www.npmjs.com/package/dsh-convenient-window/v/0.3.6). The accepted archive passed installation and upgrade on Windows DSH 0.3.0-rc.4. [Trusted Publishing](https://github.com/ximizhou/convenient_window_free/actions/runs/50493016876) verified the same archive. The community catalog still listed 0.3.5 at publication.
 
 [DSH plugin 0.3.5](release-notes/dsh-0.3.5.md) is [available on GitHub](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.5) for Harness `0.3.0-rc.4` and `0.3.0-rc.3`. The [tested archive](testing.md#dsh-035-on-windows-x64) came from `b3ef80ae501cd022746fdc18f7487da9558cf23f` and contains the 0.6.15 engine. Size is 7,296,245 bytes and SHA-256 is `9b2ae562cd7d11d0b03f488e0c9cb94656e52972f179be25ffb490d5712dc10a`.
 
