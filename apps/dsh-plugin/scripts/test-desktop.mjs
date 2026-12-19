@@ -558,9 +558,30 @@ try {
   assert.equal(await feature('window-drag').count(), 0);
   if ((await feature('power').getAttribute('aria-current')) !== 'page')
     await feature('power').click();
-  await frame.locator('.runtime-usage-entry').click();
-  await frame.locator('[data-usage-overview] .hero-time').waitFor();
-  await frame.locator('[data-usage-details] .entries').waitFor();
+  assert.equal(await frame.locator('.runtime-usage-entry').count(), 0);
+  assert.equal(await feature('usage').count(), 0);
+  const openSettings = () => frame.locator('.theme-toggle.settings-toggle').click();
+  const composerButton = (id) =>
+    frame.locator(`.composer-bubble[data-feature-id="${id}"] button`);
+  const usage = composerButton('usage');
+  const overview = frame.locator('[data-usage-overview] .hero-time');
+  const details = frame.locator('[data-usage-details] .entries');
+  await openSettings();
+  await usage.click();
+  await overview.waitFor();
+  await details.waitFor();
+  await openSettings();
+  await composerButton('beautification').press('Alt+ArrowDown');
+  await usage.press('Alt+ArrowUp');
+  await feature('usage').waitFor();
+  assert.equal(await frame.locator('.mode-nav [data-feature-id]').count(), 6);
+  assert.equal(await feature('power').count(), 1);
+  await feature('usage').click();
+  await details.waitFor();
+  await openSettings();
+  await usage.press('Alt+ArrowDown');
+  await composerButton('beautification').press('Alt+ArrowUp');
+  await feature('beautification').waitFor();
   await frame.locator('.drawer .close-drawer').click();
   for (const id of [
     'power',
