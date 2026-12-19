@@ -1,0 +1,50 @@
+name: Verify published Windows installer
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Desktop version (for example 0.6.16)'
+        required: true
+        type: string
+      sha256:
+        description: 'SHA-256 of the verified setup executable'
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the published installer before running it
+        shell: pwsh
+        env:
+          VERSION: ${{ inputs.version }}
+          EXPECTED_HASH: ${{ inputs.sha256 }}
+        run: |
+          if ($env:VERSION -notmatch '^\d+\.\d+\.\d+$' -or $env:EXPECTED_HASH -notmatch '^[0-9a-f]{64}$') { throw 'Invalid release input' }
+          if ((Get-Content package.json -Raw | ConvertFrom-Json).version -ne $env:VERSION) { throw 'Version mismatch' }
+          $base = "https://github.com/$env:GITHUB_REPOSITORY/releases/download"
+          $name = "convenient-window-$env:VERSION-windows-x64-setup.exe"
+          New-Item -ItemType Directory -Path artifacts | Out-Null
+          Invoke-WebRequest "$base/v$env:VERSION/$name" -OutFile "artifacts/$name"
+          if ((Get-FileHash "artifacts/$name" -Algorithm SHA256).Hash -ne $env:EXPECTED_HASH) { throw 'Unexpected installer SHA-256' }
+          Write-Host "Verified $name $env:EXPECTED_HASH"
+      - name: Verify installation, runtime and removal
+        shell: pwsh
+        run: ./scripts/desktop-install-smoke.ps1
+      - name: Verify upgrade from the last protocol 6 release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.6.2 --repo $env:GITHUB_REPOSITORY --pattern '*setup.exe' --dir legacy
+          if ($LASTEXITCODE -ne 0) { throw 'Legacy download failed' }
+          $legacy = Get-ChildItem legacy -Filter '*setup.exe' | Select-Object -First 1
+          $current = Get-ChildItem artifacts -Filter '*setup.exe' | Select-Object -First 1
+          ./scripts/desktop-upgrade-smoke.ps1 -LegacyInstaller $legacy.FullName -Installer $current.FullName
