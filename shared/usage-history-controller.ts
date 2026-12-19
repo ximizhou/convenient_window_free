@@ -140,9 +140,10 @@ export function createUsageHistoryController(
   function updateToday(raw: unknown): void {
     if (!raw || typeof raw !== "object") return;
     const snapshot = raw as Record<string, unknown>;
-    const { today, todayActions, totalActions, lastRecordedAt } = snapshot;
+    const { today, todayActions, totalActions, lastRecordedAt, floatingViewMs } = snapshot;
     if (typeof today !== "string" || (!snapshot.todayByAction || typeof snapshot.todayByAction !== "object")) return;
-    const key = JSON.stringify([today, todayActions, totalActions, lastRecordedAt]);
+    // A preview can finish after its view has already been counted.
+    const key = JSON.stringify([today, todayActions, totalActions, lastRecordedAt, floatingViewMs]);
     if (key === lastSnapshotKey) return;
     lastSnapshotKey = key;
     target.setToday(raw);

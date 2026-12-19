@@ -1,8 +1,8 @@
 export const usageActions = [
   "window-drag.commit",
-  "toggle-floating-stash",
+  "floating-stash.view",
   "toggle-window-topmost",
-  "edge-hide.restore",
+  "edge-hide.view",
   "show-desktop",
   "shortcut",
   "lock-screen",
@@ -14,7 +14,13 @@ export const usageRatesStorageKey = "usageEstimateRates";
 export type UsageAction = typeof usageActions[number];
 export type UsagePeriod = typeof usagePeriods[number];
 export type UsageMetric = "count" | "time";
-export type UsageCounts = Record<UsageAction, number>;
+const legacyViews = {
+  "floating-stash.view": "toggle-floating-stash",
+  "edge-hide.view": "edge-hide.restore",
+} as const;
+type ViewAction = keyof typeof legacyViews;
+type LegacyViewAction = typeof legacyViews[ViewAction];
+export type UsageCounts = Record<UsageAction | LegacyViewAction, number>;
 export type UsageRates = Record<UsageAction, number | null>;
 type UsageStatus = "loading" | "offline" | "unsupported" | "error" | "ready";
 
@@ -30,6 +36,7 @@ export interface UsageHistory {
   days: UsageDay[];
   firstRecordedAt: number;
   lastRecordedAt: number;
+  floatingViewMs: number | null;
 }
 
 interface UsageState {
@@ -47,9 +54,9 @@ interface UsageState {
 
 export const defaultUsageRates: Readonly<UsageRates> = Object.freeze({
   "window-drag.commit": 1.5,
-  "toggle-floating-stash": 3,
+  "floating-stash.view": 2,
   "toggle-window-topmost": 2,
-  "edge-hide.restore": null,
+  "edge-hide.view": 1,
   "show-desktop": 1,
   shortcut: null,
   "lock-screen": 1,
@@ -68,8 +75,10 @@ function count(value: unknown): number {
 function readCounts(source: Record<string, unknown> | null): UsageCounts {
   return {
     "window-drag.commit": count(source?.["window-drag.commit"]),
+    "floating-stash.view": count(source?.["floating-stash.view"]),
     "toggle-floating-stash": count(source?.["toggle-floating-stash"]),
     "toggle-window-topmost": count(source?.["toggle-window-topmost"]),
+    "edge-hide.view": count(source?.["edge-hide.view"]),
     "edge-hide.restore": count(source?.["edge-hide.restore"]),
     "show-desktop": count(source?.["show-desktop"]),
     shortcut: count(source?.shortcut),
@@ -88,7 +97,13 @@ function readRates(value: unknown): UsageRates {
   const rates = { ...defaultUsageRates };
   for (const action of usageActions) {
     if (!canEstimateUsageAction(action)) continue;
-    const rate = source?.[action];
+    let rate = source?.[action];
+    if (rate === undefined && action === "floating-stash.view") {
+      // The earlier app saved its 3-second default as an ordinary value.
+      // A saved null or 0 opts out. A different valid number is a custom rate.
+      const legacyRate = source?.["toggle-floating-stash"];
+      if (legacyRate !== 3) rate = legacyRate;
+    }
     if (rate === null || rate === 0) rates[action] = null;
     if (typeof rate === "number" && Number.isFinite(rate) && rate >= 0.1 && rate <= 60) {
       rates[action] = Math.round(rate * 10) / 10;
@@ -118,8 +133,15 @@ export function shiftUsageDate(date: string, days: number): string {
   return shifted.toISOString().slice(0, 10);
 }
 
+export function legacyUsageCount(counts: UsageCounts, action: UsageAction): number {
+  if (action === "floating-stash.view" || action === "edge-hide.view") return counts[legacyViews[action]];
+  return 0;
+}
+
 export function usageCount(counts: UsageCounts, selected: UsageAction | null = null): number {
-  return selected ? counts[selected] : usageActions.reduce((total, action) => total + counts[action], 0);
+  return selected
+    ? counts[selected] + legacyUsageCount(counts, selected)
+    : usageActions.reduce((total, action) => total + counts[action] + legacyUsageCount(counts, action), 0);
 }
 
 export function usageSavings(counts: UsageCounts, rates: UsageRates, selected: UsageAction | null = null) {
@@ -165,6 +187,9 @@ function readHistory(value: unknown): UsageHistory | null {
     firstDay,
     firstRecordedAt,
     lastRecordedAt: count(data.lastRecordedAt),
+    floatingViewMs: typeof data.floatingViewMs === "number" && Number.isSafeInteger(data.floatingViewMs) && data.floatingViewMs >= 0
+      ? data.floatingViewMs
+      : null,
   };
 }
 
@@ -249,9 +274,10 @@ export function createUsageModel() {
     setSort(sort: UsageMetric) { update({ sort }); },
     clearFilter() { update({ selected: null }); },
     toggleAction(action: UsageAction) {
+      const selected = state.selected === action ? null : action;
       update({
-        selected: state.selected === action ? null : action,
-        metric: state.sort === "time" && canPlotUsageTime(state.rates, action) ? "time" : "count",
+        selected,
+        metric: state.sort === "time" && canPlotUsageTime(state.rates, selected) ? "time" : "count",
       });
     },
     setEstimateOpen(showEstimate: boolean) { update({ showEstimate }); },

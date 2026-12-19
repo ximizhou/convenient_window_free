@@ -1,6 +1,6 @@
 <script lang="ts">
   import {
-    canEstimateUsageAction, canPlotUsageTime, defaultUsageRates, shiftUsageDate,
+    canEstimateUsageAction, canPlotUsageTime, defaultUsageRates, legacyUsageCount, shiftUsageDate,
     usageActions, usageCount, usagePeriods, usageSavings, usageTrend,
     type UsageModel,
   } from "./usage";
@@ -20,7 +20,7 @@
   $: format = (value: number) => value.toLocaleString(t.locale);
   $: history = $model.history;
   $: total = history ? usageCount(history.counts) : null;
-  $: kinds = history ? usageActions.filter(action => history.counts[action] > 0).length : null;
+  $: viewSeconds = history?.floatingViewMs == null ? null : history.floatingViewMs / 1000;
   $: estimated = history ? usageSavings(history.counts, $model.rates).seconds : null;
   $: draftResult = history ? usageSavings(history.counts, draft) : null;
   $: today = $model.today ? usageCount($model.today.counts) : null;
@@ -169,12 +169,25 @@
         {/if}
       </p>
       <dl class="facts">
-        {#each [{ label: t.total, value: total, unit: t.countUnit }, { label: t.todayCount, value: today, unit: t.countUnit }, { label: t.actionKinds, value: kinds, unit: "" }] as fact}
+        {#each [{ label: t.total, value: total }, { label: t.todayCount, value: today }] as fact}
           <div class="fact">
             <dt>{fact.label}</dt>
-            <dd>{fact.value === null ? "—" : format(fact.value)}{#if fact.value !== null && fact.unit}<small>{fact.unit}</small>{/if}</dd>
+            <dd>{fact.value === null ? "—" : format(fact.value)}{#if fact.value !== null && t.countUnit}<small>{t.countUnit}</small>{/if}</dd>
           </div>
         {/each}
+        <div class="fact view-time" title={t.viewTimeHint}>
+          <dt>{t.floatingViewTime}</dt>
+          <dd>
+            {#if viewSeconds === null}
+              —
+            {:else}
+              {#each usageDurationParts(viewSeconds, t) as part}
+                <span>{format(part.value)}<small>{part.unit}</small></span>
+              {/each}
+            {/if}
+          </dd>
+          <dd class="view-caption">{t.viewTimeOnly}</dd>
+        </div>
       </dl>
     <svg class="art" viewBox="0 0 346 228" fill="none" aria-hidden="true">
      <defs>
@@ -330,9 +343,13 @@
       <thead><tr><th>{t.action}</th><th>{t.total}</th><th>{t.perAction}</th><th>{t.saved}</th></tr></thead>
       <tbody>
         {#each usageActions as action}
+          {@const older = history ? legacyUsageCount(history.counts, action) : 0}
           <tr>
             <th scope="row">{t.actions[action]}</th>
-            <td>{history ? format(history.counts[action]) : "—"}</td>
+            <td>
+              {history ? format(history.counts[action]) : "—"}
+              {#if older}<small class="older">{t.legacyCount(format(older))}</small>{/if}
+            </td>
             <td>
               {#if canEstimateUsageAction(action)}
                 <input type="number" min="0" max="60" step="0.1" aria-label={t.rateInput(t.actions[action])}
@@ -445,14 +462,17 @@
     margin: 3px 0 0 -2px;
   }
   .hero-time.unavailable { font-size: clamp(24px, 4.6cqw, 42px); line-height: 1.6; letter-spacing: -.025em; }
+  .hero-time > span, .view-time dd > span { white-space: nowrap; }
   .hero-time small { font-size: .32em; letter-spacing: 0; margin-inline: .3em .4em; font-weight: 540; }
-  .facts { display: flex; flex-wrap: wrap; align-items: stretch; margin-top: clamp(14px, 3.3vh, 38px); max-width: 100%; }
-  .fact { position: relative; padding-inline: clamp(10px, 2.9cqw, 29px); }
+  .facts { display: grid; grid-template-columns: repeat(3, minmax(0, max-content)); align-items: stretch; margin-top: clamp(14px, 3.3vh, 38px); max-width: 100%; }
+  .fact { min-width: 0; position: relative; padding-inline: clamp(9px, 2.7cqw, 29px); }
   .fact:first-child { padding-left: 0; }
   .fact + .fact::before { content: ""; position: absolute; left: 0; top: 10%; height: 79%; width: 1px; background: var(--line-strong); }
   .fact dt { color: var(--muted); font-size: var(--fs-sm); margin-bottom: 4px; }
-  .fact dd { font-size: clamp(20px, 3.7cqw, 29px); font-weight: 640; color: var(--ink); line-height: 1.1; letter-spacing: -.03em; }
+  .fact dd { font-size: clamp(17px, 3.7cqw, 29px); font-weight: 640; color: var(--ink); line-height: 1.1; letter-spacing: -.03em; overflow-wrap: anywhere; }
   .fact small { color: var(--muted); font-size: var(--fs-sm); font-weight: 400; margin-left: 5px; }
+  .view-time dd:not(.view-caption) { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px .25em; }
+  .view-time .view-caption { color: var(--muted); font-size: var(--fs-xs); font-weight: 400; letter-spacing: 0; margin-top: 3px; }
   .trend {
     display: flex;
     flex: 1;
@@ -539,6 +559,7 @@
   th:first-child { text-align: left; padding-left: 0; }
   thead th { color: var(--muted); font-weight: 550; }
   tbody th { font-weight: 500; }
+  .older { display: block; color: var(--muted); font-size: var(--fs-xs); line-height: 1.25; }
   input {
     max-width: 100%;
     width: 62px;
@@ -549,13 +570,18 @@
     padding: 4px;
   }
   .apply-rates { background: var(--accent-strong); color: var(--button-text); border-radius: var(--radius-sm); padding: 7px 13px; }
+  @container (max-width: 760px) {
+    .art { height: 58%; width: 38%; }
+    .hero::after { height: 68%; }
+  }
   @container (max-width: 510px) {
-    .art { width: 36%; }
+    .art { height: 49%; width: 34%; }
     .hero { padding-inline: 0; }
     .fact { padding-inline: 10px; }
+    .trend-heading { gap: 6px; }
   }
   @container (max-width: 360px) {
-    .art { width: 34%; opacity: .58; }
+    .art { width: 28%; opacity: .72; }
     .facts { row-gap: 8px; }
     .fact { padding-right: 7px; }
     .fact dt { font-size: var(--fs-xs); }

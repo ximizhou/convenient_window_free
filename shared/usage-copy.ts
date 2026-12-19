@@ -11,7 +11,9 @@ interface UsageCopy {
   total: string;
   today: string;
   todayCount: string;
-  actionKinds: string;
+  floatingViewTime: string;
+  viewTimeOnly: string;
+  viewTimeHint: string;
   count: string;
   saved: string;
   action: string;
@@ -39,6 +41,8 @@ interface UsageCopy {
   sort: string;
   localOnly: string;
   noRate: string;
+  legacyViewNote: string;
+  legacyCount: (count: string) => string;
   mostSaved: string;
   noRanking: string;
   savedShare: (seconds: string, percent: string) => string;
@@ -57,9 +61,9 @@ const zh: UsageCopy = {
   locale: "zh-CN",
   actions: {
     "window-drag.commit": "拖拽缩放",
-    "toggle-floating-stash": "悬浮收纳",
+    "floating-stash.view": "悬浮查看",
     "toggle-window-topmost": "窗口置顶",
-    "edge-hide.restore": "贴边展开",
+    "edge-hide.view": "贴边呼出",
     "show-desktop": "显示桌面",
     shortcut: "触发快捷键",
     "lock-screen": "锁定屏幕",
@@ -72,7 +76,9 @@ const zh: UsageCopy = {
   total: "累计触发",
   today: "今天",
   todayCount: "今日触发",
-  actionKinds: "操作种类",
+  floatingViewTime: "悬浮查看时长",
+  viewTimeOnly: "不计入省时",
+  viewTimeHint: "有效悬浮查看的累计时长，单独记录，不计入预估省时。",
   count: "次数",
   saved: "省时",
   action: "操作",
@@ -100,11 +106,13 @@ const zh: UsageCopy = {
   sort: "操作明细排序",
   localOnly: "仅保存在本机",
   noRate: "未估时",
+  legacyViewNote: "旧版收纳和贴边恢复记录只计次数。",
+  legacyCount: count => "另有 " + count + " 次旧记录",
   mostSaved: "累计最省时的操作",
-  noRanking: "设置单次省时后，可查看省时排行。",
+  noRanking: "有操作参与估算后，这里会显示最省时的一项。",
   savedShare: (seconds, percent) => "预估节省 " + seconds + "，占累计省时的 " + percent + "。",
   estimateTitle: "省时是怎样估算的？",
-  estimateExplanation: "将每项操作的累计次数乘以单次节省时间，再把结果相加。快捷键和贴边展开只计次数。",
+  estimateExplanation: "各项有效次数乘以每次省时，再相加。悬浮查看和贴边呼出按省去的切换时间估算。展开后连续查看满 0.5 秒或主动点击，计 1 次。查看时长单独记录。",
   perAction: "每次省时（秒）",
   rateInput: action => action + "每次省时秒数",
   covered: (covered, total, time) => "共 " + covered + " / " + total + " 次参与估算，预计节省 " + time + "。",
@@ -118,9 +126,9 @@ const en: UsageCopy = {
   locale: "en-US",
   actions: {
     "window-drag.commit": "Drag & resize",
-    "toggle-floating-stash": "Floating stash",
+    "floating-stash.view": "Floating view",
     "toggle-window-topmost": "Always on top",
-    "edge-hide.restore": "Reveal edge window",
+    "edge-hide.view": "Edge reveal",
     "show-desktop": "Show desktop",
     shortcut: "Send shortcut",
     "lock-screen": "Lock screen",
@@ -133,7 +141,9 @@ const en: UsageCopy = {
   total: "All-time triggers",
   today: "Today",
   todayCount: "Today’s triggers",
-  actionKinds: "Actions used",
+  floatingViewTime: "Floating view time",
+  viewTimeOnly: "Excluded from savings",
+  viewTimeHint: "Total time spent in qualifying floating views, tracked separately from estimated savings.",
   count: "Count",
   saved: "Time saved",
   action: "Action",
@@ -161,11 +171,13 @@ const en: UsageCopy = {
   sort: "Sort action details",
   localOnly: "Stored on this device",
   noRate: "No estimate",
+  legacyViewNote: "Older floating and edge records contribute to counts only.",
+  legacyCount: count => "Plus " + count + " older",
   mostSaved: "Most time saved overall",
-  noRanking: "Set estimated seconds per action to see which saves the most time.",
+  noRanking: "Your top time saver will appear after an action qualifies for an estimate.",
   savedShare: (seconds, percent) => "Saved an estimated " + seconds + ", or " + percent + " of the total.",
   estimateTitle: "How is time saved estimated?",
-  estimateExplanation: "Multiply each action’s all-time count by the seconds it saves, then add the results. Keyboard shortcuts and edge window reveals only contribute to the count.",
+  estimateExplanation: "We multiply each qualifying count by the seconds saved and add the results. Floating views and edge reveals save switching time. Each opening counts once after 0.5 seconds of continuous viewing or a click. Viewing time is tracked separately.",
   perAction: "Seconds saved each",
   rateInput: action => "Seconds saved per use of " + action,
   covered: (covered, total, time) => covered + " of " + total + " triggers contribute to the estimated " + time + " saved.",

@@ -52,6 +52,21 @@ describe("usage history connection", () => {
     expect(requestHistory).toHaveBeenCalledTimes(2);
   });
 
+  it("refreshes a completed preview even when the trigger count and timestamp stay the same", async () => {
+    const { controller, requestHistory, model } = fixture();
+    const active = { ...snapshot(1), todayByAction: { "floating-stash.view": 1 }, floatingViewMs: 0 };
+    controller.helperReady(true, active);
+    controller.setPage("usage");
+    await flush();
+    const finished = { ...active, floatingViewMs: 12_400 };
+    requestHistory.mockResolvedValueOnce(finished);
+    controller.updateToday(finished);
+    controller.updateToday(finished);
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(requestHistory).toHaveBeenCalledTimes(2);
+    expect(model.setHistory).toHaveBeenLastCalledWith(finished);
+  });
+
   it("reports offline and older helpers, then refreshes on reconnect and at midnight", async () => {
     const { controller, model, requestHistory } = fixture();
     controller.setPage("usage");

@@ -4,7 +4,9 @@
 
 The usage page reads lifetime totals from the helper's per-action counts, independently of daily retention. An authenticated client with the `usageHistory` capability can request `usage.history.get` for the lifetime breakdown and at most 180 local calendar days of history. The response echoes the request ID in `usage.history.data.requestId`. Changing the 7, 30 or 90 day range affects only the trend and its previous-period comparison.
 
-Only completed drag operations, floating stash toggles, pin toggles, edge restores, show desktop, shortcut dispatches and locks contribute to the displayed count. The estimated time applies editable seconds per action. Edge restores and shortcuts contribute counts only. These estimates are assumptions about manual effort. Each host retains its own counts and preferences.
+The dashboard counts completed drags, floating views, pin toggles, edge reveals, show desktop actions, shortcut dispatches and locks. A floating view or edge reveal counts once after 500 ms of continuous viewing or an explicit click. Stashing, automatic hiding and bulk restoration add no new triggers. Older stash toggles and edge restores remain in the counts, alongside their respective view categories. These historical actions and shortcut dispatches have no time estimate.
+
+The default estimates of 2 seconds per floating view and 1 second per edge reveal represent the manual switching effort avoided. Users can adjust these values. The helper reports cumulative floating viewing time separately as `floatingViewMs` in both the snapshot and history. This duration contributes no additional savings. Each host retains its own counts and preferences.
 
 ## Floating windows and settings sync
 

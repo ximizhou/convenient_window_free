@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   createUsageModel, defaultUsageRates, shiftUsageDate,
-  usageCount, usageSavings, usageTrend,
+  legacyUsageCount, usageCount, usageSavings, usageTrend,
   type UsageModel,
 } from "../../../shared/usage";
 
@@ -19,6 +19,7 @@ function history(): {
   firstRecordedAt: number;
   lastRecordedAt: number;
   totalActions: number;
+  floatingViewMs?: number;
   byAction: Record<string, number>;
   days: Array<{ date: string; actions: number; byAction: Record<string, number> }>;
 } {
@@ -51,10 +52,45 @@ describe("usage statistics", () => {
     const state = stateOf(model);
     expect(usageCount(state.history!.counts)).toBe(110);
     expect(usageCount(state.today!.counts)).toBe(5);
-    expect(usageSavings(state.history!.counts, state.rates)).toEqual({ seconds: 156, covered: 102 });
+    expect(usageSavings(state.history!.counts, state.rates)).toEqual({ seconds: 150, covered: 100 });
+    expect(state.history!.floatingViewMs).toBeNull();
     model.setPeriod(90);
     expect(usageCount(stateOf(model).history!.counts)).toBe(110);
-    expect(usageSavings(stateOf(model).history!.counts, stateOf(model).rates).seconds).toBe(156);
+    expect(usageSavings(stateOf(model).history!.counts, stateOf(model).rates).seconds).toBe(150);
+  });
+
+  it("groups legacy and qualifying views for counts and uses only qualifying views for estimates", () => {
+    const model = createUsageModel();
+    const payload = history();
+    payload.floatingViewMs = 303_500;
+    payload.byAction["floating-stash.view"] = 4;
+    payload.byAction["edge-hide.view"] = 3;
+    payload.days[1].byAction["floating-stash.view"] = 2;
+    payload.days[1].byAction["edge-hide.view"] = 1;
+    model.setHistory(payload);
+
+    const { history: result, rates } = stateOf(model);
+    expect(result!.floatingViewMs).toBe(303_500);
+    expect(usageCount(result!.counts)).toBe(117);
+    expect(usageCount(result!.counts, "floating-stash.view")).toBe(6);
+    expect(legacyUsageCount(result!.counts, "floating-stash.view")).toBe(2);
+    expect(usageSavings(result!.counts, rates)).toEqual({ seconds: 161, covered: 107 });
+    expect(usageSavings(result!.counts, rates, "floating-stash.view")).toEqual({ seconds: 8, covered: 4 });
+    expect(usageSavings(result!.counts, rates, "edge-hide.view")).toEqual({ seconds: 3, covered: 3 });
+    expect(usageTrend(result!, 7, rates, "floating-stash.view", "count").current.at(-1)?.value).toBe(3);
+    expect(usageTrend(result!, 7, rates, "floating-stash.view", "time").current.at(-1)?.value).toBe(4);
+    expect(usageTrend(result!, 7, rates, "edge-hide.view", "count").current.at(-1)?.value).toBe(2);
+    expect(usageTrend(result!, 7, rates, "edge-hide.view", "time").current.at(-1)?.value).toBe(1);
+    expect(usageCount(stateOf(model).today!.counts)).toBe(8);
+  });
+
+  it("distinguishes a new assistant with zero view time from a history without the field", () => {
+    const model = createUsageModel();
+    model.setHistory({ today, byAction: {}, days: [], floatingViewMs: 0 });
+    expect(stateOf(model).history!.floatingViewMs).toBe(0);
+    expect(usageSavings(stateOf(model).history!.counts, stateOf(model).rates)).toEqual({ seconds: null, covered: 0 });
+    model.setHistory({ today, byAction: {}, days: [], floatingViewMs: -50 });
+    expect(stateOf(model).history!.floatingViewMs).toBeNull();
   });
 
   it("keeps missing recorded days at zero and earlier dates blank", () => {
@@ -107,6 +143,15 @@ describe("usage statistics", () => {
     expect(stateOf(model).today?.date).toBe("2026-12-20");
   });
 
+  it("reads qualifying view keys from the live today-only snapshot", () => {
+    const model = createUsageModel();
+    model.setToday({ today, todayActions: 7, todayByAction: {
+      "floating-stash.view": 2, "edge-hide.view": 3, "edge-hide.restore": 1, "toggle-floating-stash": 1,
+    } });
+    expect(usageCount(stateOf(model).today!.counts)).toBe(7);
+    expect(usageCount(stateOf(model).today!.counts, "edge-hide.view")).toBe(4);
+  });
+
   it("restores saved rates, preserves explicit exclusions and never estimates count-only actions", () => {
     const model = createUsageModel();
     const save = vi.fn();
@@ -114,12 +159,26 @@ describe("usage statistics", () => {
     model.loadRates({ "window-drag.commit": null, "toggle-floating-stash": 1.24, "lock-screen": 80, shortcut: 7 });
     expect(save).not.toHaveBeenCalled();
     expect(stateOf(model).rates).toEqual({
-      ...defaultUsageRates, "window-drag.commit": null, "toggle-floating-stash": 1.2,
+      ...defaultUsageRates, "window-drag.commit": null, "floating-stash.view": 1.2,
     });
     model.setSort("time");
-    model.toggleAction("edge-hide.restore");
+    model.toggleAction("shortcut");
     expect(stateOf(model).metric).toBe("count");
-    model.setRates({ ...defaultUsageRates, "show-desktop": 0, "edge-hide.restore": 10 });
-    expect(save).toHaveBeenCalledWith({ ...defaultUsageRates, "show-desktop": null });
+    model.setRates({ ...defaultUsageRates, "show-desktop": 0, "edge-hide.view": 0, shortcut: 10 });
+    expect(save).toHaveBeenCalledWith({ ...defaultUsageRates, "show-desktop": null, "edge-hide.view": null });
+  });
+
+  it("migrates the former floating default and persists opt-outs and new explicit rates", () => {
+    const model = createUsageModel();
+    model.loadRates({ "toggle-floating-stash": 3, "edge-hide.restore": null });
+    expect(stateOf(model).rates["floating-stash.view"]).toBe(2);
+    expect(stateOf(model).rates["edge-hide.view"]).toBe(1);
+    model.loadRates({ "toggle-floating-stash": null });
+    expect(stateOf(model).rates["floating-stash.view"]).toBeNull();
+    model.loadRates({ "toggle-floating-stash": 0 });
+    expect(stateOf(model).rates["floating-stash.view"]).toBeNull();
+    model.loadRates({ "floating-stash.view": 3, "toggle-floating-stash": null, "edge-hide.view": null });
+    expect(stateOf(model).rates["floating-stash.view"]).toBe(3);
+    expect(stateOf(model).rates["edge-hide.view"]).toBeNull();
   });
 });
