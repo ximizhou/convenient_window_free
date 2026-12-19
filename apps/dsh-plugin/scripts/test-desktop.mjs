@@ -317,6 +317,10 @@ try {
         `${metadata.name}-0.3.4.tgz`,
         '3414a3281b030b8aaf3b22f0fec3c951f50f00998c0f9f967c8453bae68df47d',
       ],
+      [
+        `${metadata.name}-0.3.5.tgz`,
+        '9b2ae562cd7d11d0b03f488e0c9cb94656e52972f179be25ffb490d5712dc10a',
+      ],
     ]);
     assert.equal(
       known.get(basename(old)),
@@ -552,6 +556,12 @@ try {
   const feature = (id) => frame.locator(`.mode-nav [data-feature-id="${id}"]`);
   assert.equal(await frame.locator('.mode-nav [data-feature-id]').count(), 6);
   assert.equal(await feature('window-drag').count(), 0);
+  if ((await feature('power').getAttribute('aria-current')) !== 'page')
+    await feature('power').click();
+  await frame.locator('.runtime-usage-entry').click();
+  await frame.locator('[data-usage-overview] .hero-time').waitFor();
+  await frame.locator('[data-usage-details] .entries').waitFor();
+  await frame.locator('.drawer .close-drawer').click();
   for (const id of [
     'power',
     'hotzones',

@@ -1,5 +1,11 @@
 # Architecture
 
+## Usage statistics
+
+The usage page reads lifetime totals from the helper's per-action counts, independently of daily retention. An authenticated client with the `usageHistory` capability can request `usage.history.get` for the lifetime breakdown and at most 180 local calendar days of history. The response echoes the request ID in `usage.history.data.requestId`. Changing the 7, 30 or 90 day range affects only the trend and its previous-period comparison.
+
+Only completed drag operations, floating stash toggles, pin toggles, edge restores, show desktop, shortcut dispatches and locks contribute to the displayed count. The estimated time applies editable seconds per action. Edge restores and shortcuts contribute counts only. These estimates are assumptions about manual effort. Each host retains its own counts and preferences.
+
 ## Floating windows and settings sync
 
 `floatingStash.autoAvoid` defaults to true. Only the icon being placed moves when the intersection reaches 70% of the smaller icon's area. Docked icons fade to the configured resting opacity and reveal on hover. Window labels and same-application ordinals are runtime state, not synchronized preferences.

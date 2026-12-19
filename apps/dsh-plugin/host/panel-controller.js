@@ -36,6 +36,7 @@ const keys = new Set([
   'convenient-window-theme',
   'convenient-window-language',
   'convenient-window-navigation',
+  'usageEstimateRates',
   'convenient-window-pane-widths',
   'convenient-window-layouts',
   'convenient-window-layout-exclusions',
@@ -49,6 +50,7 @@ const allowedEvents = new Set([
   'gesture.recognized',
   'ocr.completed',
   'usage.status',
+  'usage.history',
   'taskbar.status',
   'shortcut.recording',
   'shortcut.hotkeys.synced',
@@ -716,6 +718,7 @@ export class PanelController {
           break;
         case 'helper.ping':
         case 'usage.get':
+        case 'usage.history.get':
         case 'floating.restoreAll':
         case 'window.layout.capture':
           this.send(b.type, {}, b.id);

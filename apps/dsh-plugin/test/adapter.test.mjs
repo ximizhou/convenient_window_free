@@ -257,6 +257,23 @@ test('filters duplicate layout listeners even with no panel and keeps the stash 
   assert.equal(c.helperSettings('zh-CN').floatingStash.english, false);
   assert.equal((await c.request(null)).settings.floatingStash.english, undefined);
 });
+test('usage history is read-only and returns lifetime and daily counts to the panel', async (t) => {
+  const { c, cmd, calls } = await fixture(t);
+  await cmd('save', { settings: { ...(await c.request(null)).settings, enabled: true } });
+  await cmd('start');
+  c.record({ type: 'helper.ready', data: { usageHistory: true } });
+  const { epoch, cursor } = await cmd('observe', { cursor: null });
+  await cmd('engine', { type: 'usage.history.get', id: 'stats-1', epoch, data: { totalActions: 0 } });
+  assert.equal(calls.at(-1).type, 'usage.history.get');
+  assert.deepEqual(calls.at(-1).data, {});
+  const reply = { type: 'usage.history', data: {
+    requestId: 'stats-1',
+    today: '2026-12-19', totalActions: 121, byAction: { shortcut: 121 },
+    days: [{ date: '2026-12-19', actions: 3, byAction: { shortcut: 3 } }],
+  } };
+  c.record(reply);
+  assert.deepEqual((await cmd('observe', { epoch, cursor })).frames, [reply]);
+});
 test('floating restore keeps the panel request id and reports the engine result', async (t) => {
   const { c, cmd, calls } = await fixture(t);
   await cmd('save', { settings: { ...(await c.request(null)).settings, enabled: true } });
@@ -928,7 +945,7 @@ test('package and native asset versions agree without install hooks', () => {
   for (const k of ['preinstall', 'install', 'postinstall', 'prepare'])
     assert.equal(metadata.scripts[k], undefined);
   assert.equal(metadata.name, 'dsh-convenient-window');
-  assert.equal(metadata.version, '0.3.5');
+  assert.equal(metadata.version, '0.3.6');
 });
 test('limits installation to the reviewed DSH prereleases', () => {
   const supported = [
