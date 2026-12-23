@@ -188,16 +188,16 @@ Closing the settings window keeps Convenient Window active in the tray. Use the 
 
 Already using **DeepSeek Harness (DSH)**? You can open the exact same settings interface directly inside the DSH sidebar—your active window helper keeps running even when you switch tabs or minimize DSH.
 
-For DSH `0.3.0-rc.4` or `0.3.0-rc.3`, [install plugin 0.3.6](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.6). Upgrade in the same profile to keep your settings.
+For DSH `0.3.0-rc.5` or `0.3.0-rc.4`, [install plugin 0.3.7](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.7). Upgrade in the same profile to keep your settings.
 
 <p align="center">
   <img src="docs/images/dsh-panel.png" width="760" alt="Convenient Window inside the DSH sidebar" />
 </p>
 
 <p align="center">
-  <strong>DSH Plugin v0.3.6 · engine 0.6.16</strong> (Windows 11 x64)<br />
-  Compatible with <strong>DSH 0.3.0-rc.4 / 0.3.0-rc.3 / 0.3.0-rc.2 / 0.3.0-rc.1 / 0.2.2-rc.5 / 0.2.2-rc.1</strong><br />
-  <a href="https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.6">Download 0.3.6 on GitHub</a> · <a href="apps/dsh-plugin/README.md#安装">Install & Upgrade Guide (中文)</a> · <a href="https://www.npmjs.com/package/dsh-convenient-window/v/0.3.6">npm 0.3.6</a>
+  <strong>DSH Plugin v0.3.7 · engine 0.6.16</strong> (Windows 11 x64)<br />
+  Compatible with <strong>DSH 0.3.0-rc.5 / 0.3.0-rc.4 / 0.3.0-rc.3 / 0.3.0-rc.2 / 0.3.0-rc.1 / 0.2.2-rc.5 / 0.2.2-rc.1</strong><br />
+  <a href="https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.7">Download 0.3.7 on GitHub</a> · <a href="apps/dsh-plugin/README.md#安装">Install & Upgrade Guide (中文)</a> · <a href="https://www.npmjs.com/package/dsh-convenient-window/v/0.3.7">npm 0.3.7</a>
 </p>
 
 > The helper is bundled. Desktop and DSH keep separate settings—if both are installed, only turn on the helper in one of them at a time.

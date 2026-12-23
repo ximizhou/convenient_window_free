@@ -1,6 +1,6 @@
 {
   "name": "dsh-convenient-window",
-  "version": "0.3.6",
+  "version": "0.3.7",
   "productVersion": "0.6.16",
   "description": "Convenient Window desktop control panel for DeepSeek Harness on Windows",
   "type": "module",
@@ -20,7 +20,7 @@
     "贴边隐藏"
   ],
   "engines": {
-    "dsh": "0.2.2-rc.1 || 0.2.2-rc.5 || 0.3.0-rc.1 || 0.3.0-rc.2 || 0.3.0-rc.3 || 0.3.0-rc.4"
+    "dsh": "0.2.2-rc.1 || 0.2.2-rc.5 || 0.3.0-rc.1 || 0.3.0-rc.2 || 0.3.0-rc.3 || 0.3.0-rc.4 || 0.3.0-rc.5"
   },
   "exports": {
     ".": "./host/index.js",

@@ -2,9 +2,9 @@
 
 在 DeepSeek Harness 侧栏集中管理 Windows 窗口：把暂时不用的窗口藏到屏幕边缘，鼠标移近即可唤回；为屏幕边角设置快捷动作，用鼠标手势执行常用操作，并保存和恢复窗口布局。还支持窗口置顶、拖拽缩放、区域截图、截图贴图与文字识别。
 
-[**0.3.6 正式版**](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.6) 支持 DSH `0.3.0-rc.4` 和 `0.3.0-rc.3`，内置 0.6.16 窗口引擎。升级时沿用原有的 `desktop` 配置，无需卸载或添加版本豁免。
+[**0.3.7 正式版**](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.7) 新增对 DSH `0.3.0-rc.5` 的支持，内置 0.6.16 窗口引擎。升级时沿用原有的 `desktop` 配置，无需卸载或添加版本豁免。
 
-**0.3.6 二转版**新增「使用统计」。在「设置 → 功能入口」点击备用入口查看，常用时可将它固定到底栏。记录按本机的 DSH 配置保存。[更新与安装说明](../../docs/release-notes/dsh-0.3.6.md)
+**0.3.6** 新增「使用统计」。在「设置 → 功能入口」点击备用入口查看，常用时可将它固定到底栏。记录按本机的 DSH 配置保存。[更新与安装说明](../../docs/release-notes/dsh-0.3.6.md)
 
 **0.3.4** 使用 0.6.15 窗口引擎。拖拽缩放有了独立设置页；等待 WebDAV 同步时，仍可查看状态、开启或关闭窗口助手。
 
@@ -39,6 +39,7 @@
 | 插件 | 内置窗口引擎 | Windows x64 上声明兼容的 DSH 版本 |
 | --- | --- | --- |
 | 0.3.6（二转） | 0.6.16 | 0.3.0-rc.4、0.3.0-rc.3、0.3.0-rc.2、0.3.0-rc.1、0.2.2-rc.5、0.2.2-rc.1 |
+| **0.3.7** | **0.6.16** | **0.3.0-rc.5**、0.3.0-rc.4、0.3.0-rc.3、0.3.0-rc.2、0.3.0-rc.1、0.2.2-rc.5、0.2.2-rc.1 |
 | **0.3.6** | **0.6.16** | **0.3.0-rc.4**、**0.3.0-rc.3**、0.3.0-rc.2、0.3.0-rc.1、0.2.2-rc.5、0.2.2-rc.1 |
 | 0.3.4 | 0.6.15 | 0.3.0-rc.2、0.3.0-rc.1、0.2.2-rc.5、0.2.2-rc.1 |
 | 0.3.3 | 0.6.14 | **0.3.0-rc.2**、**0.3.0-rc.1**、**0.2.2-rc.5**、**0.2.2-rc.1** |
@@ -51,26 +52,26 @@
 
 ## 安装
 
-使用 DSH `0.3.0-rc.4` 或 `0.3.0-rc.3` 时，请安装插件 **0.3.6**。GitHub 和 npm 提供相同的安装包。
+使用 DSH `0.3.0-rc.5` 或 `0.3.0-rc.4` 时，请安装插件 **0.3.7**。GitHub 和 npm 提供相同的安装包。
 
 首次安装先打开一次 DSH，让它创建 `desktop` 配置。安装或升级前，从系统托盘**退出 DSH**。
 
 ### 从本地安装包安装或升级
 
-从 [GitHub 下载 dsh-convenient-window-0.3.6.tgz](https://github.com/ximizhou/convenient_window_free/releases/download/dsh-v0.3.6/dsh-convenient-window-0.3.6.tgz)，在下载目录打开 PowerShell，执行以下命令。
+从 [GitHub 下载 dsh-convenient-window-0.3.7.tgz](https://github.com/ximizhou/convenient_window_free/releases/download/dsh-v0.3.7/dsh-convenient-window-0.3.7.tgz)，在下载目录打开 PowerShell，执行以下命令。
 
 ```powershell
-$pkg = (Resolve-Path -LiteralPath '.\dsh-convenient-window-0.3.6.tgz').Path
+$pkg = (Resolve-Path -LiteralPath '.\dsh-convenient-window-0.3.7.tgz').Path
 dsh plugin --profile desktop add "file:$pkg" --ignore-scripts
 ```
 
 ### 从 npm 安装或升级
 
 ```powershell
-dsh plugin --profile desktop add dsh-convenient-window@0.3.6 --ignore-scripts --registry=https://registry.npmjs.org/
+dsh plugin --profile desktop add dsh-convenient-window@0.3.7 --ignore-scripts --registry=https://registry.npmjs.org/
 ```
 
-[npm 0.3.6](https://www.npmjs.com/package/dsh-convenient-window/v/0.3.6) 不依赖社区市场的索引刷新。
+[npm 0.3.7](https://www.npmjs.com/package/dsh-convenient-window/v/0.3.7) 不依赖社区市场的索引刷新。
 
 各版本的来源与校验值见[发布记录](../../docs/release.md#dsh-plugin-releases)。安装时保持联网，不加 `--offline`，因为 DSH 可能还需核对其他插件的依赖。
 
@@ -84,7 +85,7 @@ dsh plugin --profile desktop add dsh-convenient-window@0.3.6 --ignore-scripts --
 找到 DSH 的安装目录，再打开其中的 `resources\runtime\cli\bin` 文件夹，找到 `dsh.cmd`。在 PowerShell 中用其完整路径替换命令开头的 `dsh`。下面的路径是占位示例，需要换成你自己的安装位置：
 
 ```powershell
-$pkg = (Resolve-Path -LiteralPath '.\dsh-convenient-window-0.3.6.tgz').Path
+$pkg = (Resolve-Path -LiteralPath '.\dsh-convenient-window-0.3.7.tgz').Path
 & "你的 DSH 安装目录\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "file:$pkg" --ignore-scripts
 ```
 
@@ -160,7 +161,7 @@ DSH 侧栏 → 独立文档内的桌面 App.svelte + styles.css（同一份源�
 
 - `src/client.js` 只注册 DSH 插槽；隔离文档避免桌面样式、事件和主题污染 DSH。`src/panel.ts` 接宿主功能；`src/globals.js` 仅对本次构建注入传输和偏好适配，不替换 DSH 的全局对象。构建检查桌面组件确实进入成品，拒绝打入 Tauri 渲染 API。
 - `host/panel-controller.js` 复用构建自桌面源码的模型，对写入核对 session/revision，确认回执才显示已应用。同一 Node 进程中、规范化路径相同的 profile 共用写入队列；命令确认后重新读取磁盘 revision，卸载后的异步续体在提交前终止。这不是跨进程锁，外部不协作写入者在最终检查与 rename 之间仍有竞争窗口；已经发起的系统 rename 也没有取消语义。明确损坏的现行或旧配置会尝试隔离，并停止正在运行的助手；停止失败时保留真实运行态与故障信息。旧设置仅用于首次迁移。不向页面发助手 token，不开放计算任意命令或访问任意文件的接口。DSH 与桌面版共用 Rust 窗口引擎；仅更新适配包无需重发桌面版或 uTools。
-- DSH 插件 **0.3.6** 需要产品/助手 **0.6.16**；声明兼容 Windows x64 上的 DSH **`0.2.2-rc.1 || 0.2.2-rc.5 || 0.3.0-rc.1 || 0.3.0-rc.2 || 0.3.0-rc.3 || 0.3.0-rc.4`**。适配包独立版本化，不覆盖已发布的包、标签或资产。
+- DSH 插件 **0.3.7** 需要产品/助手 **0.6.16**；声明兼容 Windows x64 上的 DSH **`0.2.2-rc.1 || 0.2.2-rc.5 || 0.3.0-rc.1 || 0.3.0-rc.2 || 0.3.0-rc.3 || 0.3.0-rc.4 || 0.3.0-rc.5`**。适配包独立版本化，不覆盖已发布的包、标签或资产。
 - 原生常规操作保持单线程 FIFO，WebDAV 使用独立的单线程队列（最多 4 个等待请求）；队列满立即返回 busy，不阻塞路由。Node 侧同时限制 4 个在途同步，保留常规操作容量。响应按请求 ID 对应，取消只作用于指定同步；退出丢弃排队工作并取消、回收在途短进程。已启动的云端写入被取消时仍报告写入结果不确定，不能承诺远端未改变。
 - **每次更新、转测和发布前**在本目录运行 `npm run check:compat`，对照 [DSH Releases](https://github.com/deepseek-ai/deepseek-harness/releases)（包括 RC）。CI 和 `prepack` 在线核对 Windows x64 稳定更新源、`@deepseek-ai/dsh` 的 `latest` 和存在的 `next`，不可只看本机或 npm `latest`。来源不可用或缺少版本即停止。先验证新宿主，再同步 `engines.dsh`、锁文件、兼容测试、版本表和发布说明；不得用通配范围代替适配。
 - 在 `apps/dsh-plugin` 按锁文件准备依赖并运行 `npm test`。按 `runtime-assets.json` 准备固定助手后执行 `npm run stage:helper -- <解压目录>`。需要重建原生宿主时，执行 `npm run build:native -- <与桌面 Cargo.lock 对应的 THIRD-PARTY-NOTICES.txt>`；复用已验收原生宿主时，仍须验证当前输入、二进制和 notices 的哈希。执行 `npm pack` 生成单包，不跳过 `prepack`。运行 `node --test scripts/ci-package.test.mjs`，将最终 TGZ 安装到隔离目录（禁用安装脚本），再用 `node scripts/ci-package.mjs verify <TGZ> <已安装包目录> <产物目录>` 生成校验与来源证据。
@@ -182,7 +183,7 @@ GitHub 转为正式版后，在 `main` 手动运行 [npm 发布工作流](../../
 
 **已收录包升级**：社区[定时构建](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/.github/workflows/build-site.yml)按北京时间每天 10:23 排队，实际开始和完成时间可能延后。[采集脚本](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/scripts/probe-npm.mjs)读取 npm `latest` 对应版本和 `engines.dsh`。发布普通版本无需重复申请收录，也不能靠改 GitHub Release 正文刷新兼容标签。
 
-1. 确认 `latest` 后立刻运行 `npm run check:market -- <正式插件版本>`，例如 `npm run check:market -- 0.3.6`。版本必须匹配线上 `latest`。核对网站 `plugins.json` 和 `index.json`、jsDelivr 的 `index.json`，以及校验 SHA-512 后从 npm `dsh-plugin-catalog` 原包读取的这两份文件（需 `tar`）。`hostError` 表示宿主兼容检查失败，与市场采集进度分别处理。
+1. 确认 `latest` 后立刻运行 `npm run check:market -- <正式插件版本>`，例如 `npm run check:market -- 0.3.7`。版本必须匹配线上 `latest`。核对网站 `plugins.json` 和 `index.json`、jsDelivr 的 `index.json`，以及校验 SHA-512 后从 npm `dsh-plugin-catalog` 原包读取的这两份文件（需 `tar`）。`hostError` 表示宿主兼容检查失败，与市场采集进度分别处理。
 2. 仅在发布插件新版或转正式版当次核对，不安排定时复查。预发布未更改 npm `latest` 时，以当前正式版为市场基准，另验预发布 TGZ。未齐时标记「市场待同步」，保留固定版本安装方法，不重复发包。报告的 `next` 区分等待采集、构建异常、登记异常和分发延迟。
 3. `request-targeted-refresh` 表示发布时间之后启动的定时任务已成功，但五处仍不匹配。先确认 `latest` 在该轮采集前已生效，稍后重查排除缓存；仍然异常再用报告的 `maintainerRequest` 请求维护者按完整子目录 URL 定向刷新。脚本不会发送请求。
 4. `verify-ui` 仅表示数据一致。另用隔离环境验证发现页、已安装卡片的兼容标签、一键安装和重启后的侧栏加载。
