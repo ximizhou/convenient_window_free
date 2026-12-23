@@ -15,6 +15,8 @@ DSH packages follow an independent [release process](#dsh-plugin-releases). The 
 
 ## DSH plugin releases
 
+[DSH 0.3.7](release-notes/dsh-0.3.7.md) is available on [GitHub](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.7) and [npm](https://www.npmjs.com/package/dsh-convenient-window/v/0.3.7). It adds Windows x64 support for DSH 0.3.0-rc.5 with engine 0.6.16. Isolated checks passed for fresh installation, upgrade from 0.3.6, and sidebar loading after restart. The GitHub and npm archives match SHA-256 `d2af969a9739fe0713baf5aa7bca63520658ba3012c79b882c5ae4bc05dd8277`. All five community catalog sources listed 0.3.6 at publication.
+
 [DSH 0.3.6](release-notes/dsh-0.3.6.md) is on [GitHub](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.6) and [npm](https://www.npmjs.com/package/dsh-convenient-window/v/0.3.6). The accepted archive passed installation and upgrade on Windows DSH 0.3.0-rc.4. [Trusted Publishing](https://github.com/ximizhou/convenient_window_free/actions/runs/50493016876) verified the same archive. The community catalog still listed 0.3.5 at publication.
 
 [DSH plugin 0.3.5](release-notes/dsh-0.3.5.md) is [available on GitHub](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.5) for Harness `0.3.0-rc.4` and `0.3.0-rc.3`. The [tested archive](testing.md#dsh-035-on-windows-x64) came from `b3ef80ae501cd022746fdc18f7487da9558cf23f` and contains the 0.6.15 engine. Size is 7,296,245 bytes and SHA-256 is `9b2ae562cd7d11d0b03f488e0c9cb94656e52972f179be25ffb490d5712dc10a`.
