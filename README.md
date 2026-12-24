@@ -4,8 +4,8 @@
 
 <h1>Convenient Window</h1>
 
-<p><strong>Tuck windows to screen edges. Trigger everyday actions with one flick.</strong></p>
-<p>A fast, local Windows 11 companion for edge hiding, hot corners, mouse gestures, window layouts, and pinned screenshots.</p>
+<p><strong>Drag a window to the screen edge to hide it. Hover there to bring it back.</strong></p>
+<p>Window management for Windows 11 with mouse gestures, hot corners, saved layouts and pinned screenshots.</p>
 
 <p>
   <a href="https://github.com/ximizhou/convenient_window_free/releases/tag/v0.6.16"><img src="https://img.shields.io/badge/Desktop-v0.6.16-3f6ee4?style=for-the-badge" alt="Desktop stable 0.6.16"></a>
@@ -26,148 +26,101 @@
 
 <p><a href="README.zh-CN.md">简体中文</a> &nbsp;|&nbsp; <strong>English</strong></p>
 
-</div>
+<img src="docs/images/demo.gif" width="640" alt="A window slides off the right edge of the screen and returns on hover">
 
-## What's new in 0.6.16
-
-**Usage Statistics** shows how often you use tools such as mouse gestures and window layouts, plus the estimated time saved. Open **Settings → Feature entries → Spare entries → Usage Statistics**. Choose your own estimates or view counts alone. [See how it works](docs/release-notes/0.6.16.md).
-
-## What's new in 0.6.15
-
-**Move and resize** now has its own panel. Open Settings → Feature entries → Spare entries → Drag. Keep up to six tabs, including Center. **Floating Stash** now responds throughout the inner square, leaving the outer rim for dragging.
-
-[Desktop changes](docs/release-notes/0.6.15.md) · [DSH 0.3.5](docs/release-notes/dsh-0.3.5.md)
-
-## What's new in 0.6.14
-
-- **Floating Stash** — Numbered icons distinguish windows from the same app. Docked icons fade until you hover. Automatic placement moves only the new or dragged icon when overlap reaches 70%.
-- **Settings recovery** — Preview changes before importing or resetting, keep three local backups and undo a deleted gesture or layout within eight seconds.
-- **Layout shortcuts** — See which layout already uses a shortcut and decide whether to replace it. Recording pauses existing layout shortcuts.
-
-[Full release notes](docs/release-notes/0.6.14.md)
-
-## What's new in 0.6.13
-
-- **Floating Stash** — Turn a window into a movable icon. Click to open it, turn on hover previews for a quick look, or tuck the icon halfway off the screen.
-- **WebDAV settings sync** — Take gestures, feature settings, theme and language to another PC using your own server. Window layouts stay on each PC.
-
-[How to use both features](docs/release-notes/0.6.13.md)
-
-<div align="center">
-
-<img src="docs/images/demo.gif" width="760" alt="Convenient Window live demo">
-
-<sub>Runs quietly in your system tray · Bilingual (EN / 中文) · Light & Dark themes · Helper included</sub>
+<sub>Multi-monitor support · English and Chinese · Light and dark themes · Helper included</sub>
 
 </div>
 
 ---
 
-## Why Convenient Window?
-
-Windows multitasking shouldn't feel like hunting for tiny title bars and minimizing ten windows by hand. Convenient Window adds smooth, native-feeling controls directly to your screen edges and mouse. Window control runs locally.
+## Features
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <h3>🧊 Edge Hiding</h3>
-      <p>Drag any window to the left, right, bottom, or top edge to tuck it into a slim strip. Hover the edge to slide it right back out.</p>
+      <img src="docs/images/floating-stash.en.png" alt="One note open on hover beside a second numbered icon" />
+      <h3>Floating stash</h3>
+      <p>Turn a chat window into a floating icon. Enable <strong>Open on hover</strong> to peek at a message, then move away to hide it or click to reply.</p>
     </td>
     <td width="50%" valign="top">
-      <h3>🧭 Hot Corners & Edges</h3>
-      <p>Turn every corner and edge of every display into instant triggers—hover, click, scroll, or slide to adjust volume, brightness, or run shortcuts.</p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>✍️ One-Stroke Mouse Gestures</h3>
-      <p>Hold your trigger button and draw anywhere to copy, paste, close, pin windows, or run custom actions. Record up to 64 custom gestures.</p>
-    </td>
-    <td width="50%" valign="top">
-      <h3>🧩 Window Layouts</h3>
-      <p>Save your current desktop arrangement—positions, sizes, snapped/hidden states, and pins—then restore it in one click or with a global hotkey.</p>
+      <img src="docs/images/window-layouts.en.png" alt="Three saved layouts with keyboard shortcuts for the first two" />
+      <h3>Window layouts</h3>
+      <p>Arrange your editor and browser side by side and save the layout. Press a hotkey to move the open windows back into place.</p>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>📌 Drag Anywhere & Always-on-Top Pin</h3>
-      <p>Hold <code>Alt + Left/Right click</code> anywhere inside a window to move or resize it. Pinned windows show a clickable red pin so you never forget what's pinned.</p>
+      <img src="docs/images/hot-zones.en.png" alt="Scrolling up on the right edge of the primary display raises the volume" />
+      <h3>Hot corners and edges</h3>
+      <p>Set the right edge to adjust volume as you scroll, or the top left corner to show the desktop on hover. Each display has its own settings.</p>
     </td>
     <td width="50%" valign="top">
-      <h3>📸 Pin Screenshots & Local OCR</h3>
-      <p>Draw a box to float a crisp screenshot above other windows, scroll to change opacity, or copy text using offline Windows OCR—nothing is uploaded.</p>
+      <img src="docs/images/mouse-gestures.en.png" alt="Gesture library showing the upward stroke assigned to Copy" />
+      <h3>Mouse gestures and screenshots</h3>
+      <p>Hold the right mouse button and draw up to copy, down to paste, or a circle to pin a window. Draw a rectangle to pin a screenshot or extract text with Windows OCR.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/window-drag.en.png" alt="Separate controls for moving and resizing a window, with a live preview" />
+      <h3>Move and resize</h3>
+      <p>Enable this feature, then hold <kbd>Alt</kbd> anywhere in a window. Drag with the left button to move it or the right button to resize it. Exclude apps that use the same shortcuts.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/usage.en.png" alt="Sample activity showing daily trends, lifetime counts and estimated time saved" />
+      <h3>Usage statistics</h3>
+      <p>See which actions you use most and compare trends over 7, 30 or 90 days. Adjust the estimated seconds saved per action or set a value to zero to count uses only.</p>
     </td>
   </tr>
 </table>
 
----
-
-## Interface Gallery
-
-<table>
-  <tr>
-    <td width="50%" align="center">
-      <img src="docs/images/running-center.png" alt="Running center in light mode" />
-      <br />
-      <strong>Control Center (Light)</strong><br />
-      <sub>Live status, quick switches, and multi-monitor preview</sub>
-    </td>
-    <td width="50%" align="center">
-      <img src="docs/images/dark-theme.png" alt="Convenient Window dark theme" />
-      <br />
-      <strong>Dark Theme</strong><br />
-      <sub>Follows Windows appearance or switches anytime</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <img src="docs/images/hot-zones.png" alt="Per-display hot corners and edges" />
-      <br />
-      <strong>Per-Display Hot Zones</strong><br />
-      <sub>Custom sizes, modifier keys, and live preview per screen</sub>
-    </td>
-    <td width="50%" align="center">
-      <img src="docs/images/window-enhancement.png" alt="Edge hiding and drag anywhere settings" />
-      <br />
-      <strong>Edge Hiding & Dragging</strong><br />
-      <sub>Independent switches, animations, and excluded apps</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <img src="docs/images/window-layouts.png" alt="Window layout snapshots" />
-      <br />
-      <strong>Window Layouts</strong><br />
-      <sub>Visual desktop cards with one-click & hotkey restore</sub>
-    </td>
-    <td width="50%" align="center">
-      <img src="docs/images/feature-entries.png" alt="Customizable bottom tab entries" />
-      <br />
-      <strong>Customizable Navigation</strong><br />
-      <sub>Drag bubbles to choose which features sit in your bottom bar</sub>
-    </td>
-  </tr>
-</table>
+<sub>The screenshots use sample layouts and activity data. Your usage history stays on this PC.</sub>
 
 <details>
-<summary><strong>View Mouse Gesture Workbench</strong></summary>
+<summary><strong>More screenshots · Edge hiding, navigation and themes</strong></summary>
 <br />
-<p align="center">
-  <img src="docs/images/mouse-gestures.png" alt="Mouse gesture workbench with screenshot and local OCR" />
-</p>
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/window-enhancement.en.png" alt="Edge hiding settings and four selectable window edges" />
+      <h3>Edge hiding</h3>
+      <p>Choose which edges accept windows and adjust the snap guide, reveal behavior and animation.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/feature-entries.en.png" alt="Favorites and spare entries in Settings" />
+      <h3>Feature entries</h3>
+      <p>Keep up to six tabs, including the fixed Center tab. Open a spare entry directly or drag it to Favorites.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/running-center.en.png" alt="Light theme with a connected helper and two displays" />
+      <h3>Control center</h3>
+      <p>Check the master switch and helper status, or test the connection from the Center tab.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/dark-theme.en.png" alt="Control center in dark mode" />
+      <h3>Dark theme</h3>
+      <p>Use the theme button in the top right to switch between light and dark mode.</p>
+    </td>
+  </tr>
+</table>
+
 </details>
 
-<p align="center"><sub>Screenshots show the Chinese UI; full English UI is built in and switches live.</sub></p>
+**Use the same gestures on another PC.** Connect your own server in **Settings → WebDAV cloud sync** to sync gestures, feature settings, theme and language. Display and window layouts stay on each PC.
 
 ---
 
 ## Quick Start
 
-1. **Download & run**: Grab the [**Windows Installer**](https://github.com/ximizhou/convenient_window_free/releases/download/v0.6.16/convenient-window-0.6.16-windows-x64-setup.exe) (recommended) or unzip the [**Portable ZIP**](https://github.com/ximizhou/convenient_window_free/releases/download/v0.6.16/convenient-window-0.6.16-windows-x64-portable.zip). The helper is included.
-2. **Turn on what you like**: Open Convenient Window from the system tray, flip the master switch on, and enable the features you want.
-3. **Try edge hiding right away**: Drag any normal window to a screen edge until the blue line appears, then release (at the top edge, pause briefly until the line fills so regular Windows Snap still works). Move your mouse to the edge to bring it back.
+1. Run the [Windows installer](https://github.com/ximizhou/convenient_window_free/releases/download/v0.6.16/convenient-window-0.6.16-windows-x64-setup.exe) or extract the [portable ZIP](https://github.com/ximizhou/convenient_window_free/releases/download/v0.6.16/convenient-window-0.6.16-windows-x64-portable.zip) and launch the app.
+2. Open Convenient Window from the system tray, turn on the master switch and enable **Edge hide**.
+3. Drag a window to the screen edge and release when the blue line appears. At the top edge, wait for the line to fill to avoid triggering Windows Snap. Hover over the edge to bring the window back.
 
-Closing the settings window keeps Convenient Window active in the tray. Use the tray icon menu to reopen or quit.
+Find **Move and resize** and **Usage Statistics** under **Settings → Feature entries → Spare entries**. Closing settings leaves the app running in the tray. Right-click its icon to quit.
 
 <details>
 <summary><strong>System requirements, privacy, and verification notes</strong></summary>
@@ -178,7 +131,7 @@ Closing the settings window keeps Convenient Window active in the tray. Use the 
 - **Updating the portable edition**: Extract the new archive over your existing folder—your settings live in Local AppData and stay intact.
 - **Taskbar material (Experimental)**: Off by default; supports transparent, acrylic, and tinted styles on supported Windows 11 systems.
 
-[All releases](https://github.com/ximizhou/convenient_window_free/releases) · [v0.6.11 rollback](https://github.com/ximizhou/convenient_window_free/releases/tag/v0.6.11)
+[All releases](https://github.com/ximizhou/convenient_window_free/releases)
 
 </details>
 
@@ -191,7 +144,7 @@ Already using **DeepSeek Harness (DSH)**? You can open the exact same settings i
 For DSH `0.3.0-rc.5` or `0.3.0-rc.4`, [install plugin 0.3.7](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.7). Upgrade in the same profile to keep your settings.
 
 <p align="center">
-  <img src="docs/images/dsh-panel.png" width="760" alt="Convenient Window inside the DSH sidebar" />
+  <img src="docs/images/dsh-panel.en.png" width="760" alt="Convenient Window inside the DSH sidebar" />
 </p>
 
 <p align="center">

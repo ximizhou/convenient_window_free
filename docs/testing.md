@@ -1,5 +1,11 @@
 # Testing
 
+## Homepage screenshots
+
+The English and Chinese galleries show the desktop 0.6.16 production UI with simulated host and helper responses. Display names, window layouts, shortcuts and usage counts are examples. These screenshots document the interface. Native behavior requires separate Windows checks.
+
+The two DSH panels show plugin [0.3.7](release-notes/dsh-0.3.7.md) in an isolated Windows installation of DSH 0.3.0-rc.5. All 27 installed files matched the [release archive](release.md#dsh-plugin-releases). The workspace was empty. The capture session stopped its helper, closed its host and verified that the helper port was free.
+
 ## DSH 0.3.5 on Windows x64
 
 On December 18, 2026, the [0.3.5 release archive](release-notes/dsh-0.3.5.md) passed four isolated desktop runs. Both `0.3.0-rc.4` (Windows stable and npm next) and `0.3.0-rc.3` (npm latest) passed fresh installation. Two more profiles started on `0.3.0-rc.2`, one with plugin 0.3.4 and one with 0.3.3. Both upgraded directly to 0.3.5 on rc.4 and preserved settings and layout exclusions.
@@ -61,7 +67,7 @@ Accepted package source: `9021bdc9ed346492f9bbfdd1ea23e3e823173d96` (`dsh-v0.2.0
 
 The user reported local acceptance. Automated checks covered settings acknowledgements, language switching, tab/minimize persistence, restart behavior, ownership and cleanup, with cancelled native confirmation dialogs. They do not certify actual login/UAC approval, every multi-monitor/DPI arrangement or all taskbar/OCR effects. Other DSH versions and live market installation need separate evidence.
 
-`docs/images/dsh-panel.png` was recaptured in light mode from a fresh isolated installation of the same accepted package on November 24, 2026. Its 26 installed files were verified against the archive; the screenshot has an empty workspace and no user conversation content. The capture session closed its own host and released the helper port. Later documentation commits do not change package provenance. Test commands and upgrade handling are in the [DSH guide](../apps/dsh-plugin/README.md#维护者).
+The earlier DSH screenshot was captured in light mode from a fresh isolated installation of the same accepted package on November 24, 2026. Its 26 installed files were verified against the archive; the screenshot has an empty workspace and no user conversation content. The capture session closed its own host and released the helper port. Later documentation commits do not change package provenance. Test commands and upgrade handling are in the [DSH guide](../apps/dsh-plugin/README.md#维护者).
 
 ## 0.6.11 Online Acceptance
 

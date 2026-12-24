@@ -4,7 +4,9 @@
 
 [Version 0.6.14](release-notes/0.6.14.md) is the previous stable release. Its desktop build came from `f021e029dc7f17350649fa083cbc42b8cf55c61e` and its helper from `fb02745a69098b90758c871eb6182a7844b42c23`. [Version 0.6.13](release-notes/0.6.13.md) used `94743e2b386ccefaa2140c48d5d79433976afc28` for both.
 
-Give each major feature its own heading in the versioned notes, with an entry point, defaults and a concrete use case. Check the rendered “What's new” section and both homepages. Correct copy in the notes and existing release body only; compare tag, Latest status, asset IDs, sizes and SHA-256 digests before and after. Never rebuild a release for documentation changes.
+Give each major feature its own heading in the versioned notes, with an entry point, defaults and a concrete use case. Check the rendered “What's new” section on the GitHub Release. For corrections, edit the notes and existing release body. Compare the tag, Latest status, asset IDs, sizes and SHA-256 digests before and after. Never rebuild a release for documentation changes.
+
+Keep version history in the release notes and GitHub Releases. On both the [English](../README.md) and [Chinese](../README.zh-CN.md) homepages, update the badge, downloads and release notes link. Keep the demo directly below the links. Fold new features into the illustrated overview and refresh affected screenshots in both languages. Check the rendered pages, including the expanded gallery and the DSH section.
 
 Version 0.6.5 remains available as an older stable release with its own immutable assets and build source `57c52d8c4d3beed12fdc2b9ae1ba3a91bfa9fa16`.
 
