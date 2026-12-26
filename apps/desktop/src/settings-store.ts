@@ -193,7 +193,7 @@ export function normalizeSettings(stored: Partial<AppSettings> | null | undefine
       ),
       edges: edgeList(edgeHide?.edges),
       monitorProfiles: normalizeEdgeHideProfiles(edgeHide?.monitorProfiles),
-      stripSize: integerInRange(edgeHide?.stripSize, defaultSettings.edgeHide.stripSize, 4, 64),
+      stripSize: integerInRange(edgeHide?.stripSize, defaultSettings.edgeHide.stripSize, 0, 64),
       triggerDistance: integerInRange(
         edgeHide?.triggerDistance,
         defaultSettings.edgeHide.triggerDistance,

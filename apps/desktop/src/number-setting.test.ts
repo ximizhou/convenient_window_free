@@ -132,7 +132,7 @@ const fields: [string, number, number, number][] = [
   ["windowDrag.updateHz", 30, 240, 120],
   ["edgeHide.triggerDistance", 4, 96, 50],
   ["edgeHide.triggerRatio", 1, 100, 50],
-  ["edgeHide.stripSize", 4, 64, 32],
+  ["edgeHide.stripSize", 0, 64, 32],
   ["edgeHide.collapseDelayMs", 0, 5000, 500],
   ["edgeHide.restoreDelayMs", 0, 5000, 500],
   ["pollIntervalMs", 10, 250, 100]

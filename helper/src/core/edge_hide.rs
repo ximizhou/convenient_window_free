@@ -1391,7 +1391,12 @@ impl EdgeHideController {
                 let work_area =
                     exposed_monitor_for_restore(*restore_rect, *edge, monitors)?.work_area;
                 let visible = strip_rect(*hidden_rect, work_area);
-                if visible.contains(cursor) {
+                let hit = if visible.left >= visible.right || visible.top >= visible.bottom {
+                    edge_sense_rect(*restore_rect, work_area, *edge)
+                } else {
+                    visible
+                };
+                if hit.contains(cursor) {
                     return Some((
                         *handle,
                         *edge,
@@ -2200,7 +2205,7 @@ fn restore_rect_for(original: Rect, work_area: Rect) -> Rect {
 }
 
 fn hidden_rect_for(restore_rect: Rect, work_area: Rect, edge: Edge, strip_size: i32) -> Rect {
-    let strip = strip_size.max(4);
+    let strip = strip_size.max(0);
     let w = restore_rect.width();
     let h = restore_rect.height();
     match edge {
@@ -2274,10 +2279,32 @@ fn strip_rect(hidden_rect: Rect, work_area: Rect) -> Rect {
     }
 }
 
+// A zero-width hidden window still needs a small hit target for reveal.
+fn edge_sense_rect(restore_rect: Rect, work_area: Rect, edge: Edge) -> Rect {
+    const SENSE: i32 = 2;
+    match edge {
+        Edge::Left => Rect { left: work_area.left, top: restore_rect.top.max(work_area.top), right: (work_area.left + SENSE).min(work_area.right), bottom: restore_rect.bottom.min(work_area.bottom) },
+        Edge::Right => Rect { left: (work_area.right - SENSE).max(work_area.left), top: restore_rect.top.max(work_area.top), right: work_area.right, bottom: restore_rect.bottom.min(work_area.bottom) },
+        Edge::Top => Rect { left: restore_rect.left.max(work_area.left), top: work_area.top, right: restore_rect.right.min(work_area.right), bottom: (work_area.top + SENSE).min(work_area.bottom) },
+        Edge::Bottom => Rect { left: restore_rect.left.max(work_area.left), top: (work_area.bottom - SENSE).max(work_area.top), right: restore_rect.right.min(work_area.right), bottom: work_area.bottom },
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::config::{EdgeHideConfig, EdgeHideMonitorProfile};
+
+    #[test]
+    fn zero_strip_keeps_a_two_pixel_reveal_hit_target() {
+        let work = Rect { left: 0, top: 0, right: 1920, bottom: 1080 };
+        let restore = Rect { left: 1400, top: 120, right: 1920, bottom: 720 };
+        let hidden = hidden_rect_for(restore, work, Edge::Right, 0);
+        assert!(strip_rect(hidden, work).right <= strip_rect(hidden, work).left);
+        let hit = edge_sense_rect(restore, work, Edge::Right);
+        assert_eq!(hit, Rect { left: 1918, top: 120, right: 1920, bottom: 720 });
+        assert!(hit.contains(Point { x: 1919, y: 400 }));
+    }
 
     fn monitor() -> Monitor {
         Monitor {

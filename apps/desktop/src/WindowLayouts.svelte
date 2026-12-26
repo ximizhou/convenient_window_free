@@ -111,10 +111,11 @@
       const result: WindowLayoutRestoreResult = await helper.restoreWindowLayout(windows);
       const skipped = (Number.isFinite(result.skipped) ? result.skipped : 0) + excluded;
       const restored = Number.isFinite(result.restored) ? result.restored : 0;
+      const failed = Array.isArray(result.errors) ? result.errors.length : 0;
       status = {
-        kind: skipped ? "warning" : "success",
-        key: skipped ? "windowLayoutsRestoredSkipped" : restored === 1 ? "windowLayoutsRestoredOne" : "windowLayoutsRestoredMany",
-        values: { restored, skipped, count: restored }
+        kind: failed && restored === 0 ? "error" : (failed || skipped) ? "warning" : "success",
+        key: failed ? "windowLayoutsRestoredErrors" : skipped ? "windowLayoutsRestoredSkipped" : restored === 1 ? "windowLayoutsRestoredOne" : "windowLayoutsRestoredMany",
+        values: { restored, skipped, failed, count: restored }
       };
     } catch {
       status = { kind: "error", key: "windowLayoutsError" };

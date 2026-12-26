@@ -167,7 +167,7 @@ impl AppConfig {
             self.taskbar_appearance.tint = taskbar_tint.to_uppercase();
         }
 
-        self.edge_hide.strip_size = self.edge_hide.strip_size.clamp(4, 64);
+        self.edge_hide.strip_size = self.edge_hide.strip_size.clamp(0, 64);
         self.edge_hide.animation_duration_ms = self.edge_hide.animation_duration_ms.clamp(80, 800);
         self.edge_hide.top_trigger_distance = self.edge_hide.top_trigger_distance.clamp(8, 128);
         self.edge_hide.top_hover_delay_ms = self.edge_hide.top_hover_delay_ms.clamp(200, 2000);
