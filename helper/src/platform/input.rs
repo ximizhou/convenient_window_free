@@ -19,6 +19,7 @@ static DRAG_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 static GESTURE_ENABLED: AtomicBool = AtomicBool::new(false);
 static DRAG_ENABLED: AtomicBool = AtomicBool::new(false);
 static GESTURE_TRIGGER: AtomicU8 = AtomicU8::new(0);
+static GESTURE_TRAIL_REVISION: AtomicU64 = AtomicU64::new(0);
 static MOVE_BUTTON: AtomicU8 = AtomicU8::new(0);
 static RESIZE_BUTTON: AtomicU8 = AtomicU8::new(1);
 static MOVE_MODIFIERS: AtomicU8 = AtomicU8::new(2);
@@ -177,17 +178,28 @@ pub fn take_gesture_capture() -> Option<GestureCapture> {
     store().lock().ok()?.completed_gestures.pop_front()
 }
 
-pub fn active_gesture_trail() -> (Vec<Point>, u8) {
-    store()
+/// Returns a new trail only when the input hook has changed it since the last
+/// revision observed by the engine. The unconditional snapshot API remains
+/// available for callers that need it.
+pub fn active_gesture_trail_snapshot(last_revision: u64) -> (u64, Option<Vec<Point>>, u8) {
+    let revision = GESTURE_TRAIL_REVISION.load(Ordering::Acquire);
+    if revision == last_revision {
+        return (revision, None, 0);
+    }
+    if !GESTURE_ENABLED.load(Ordering::Acquire) {
+        return (revision, Some(Vec::new()), 0);
+    }
+    let snapshot = gesture_state()
         .lock()
-        .ok()
-        .and_then(|state| {
+        .map(|state| {
             state
                 .gesture
                 .as_ref()
                 .map(|gesture| (gesture.points.clone(), gesture.modifiers))
+                .unwrap_or_default()
         })
-        .unwrap_or_default()
+        .unwrap_or_default();
+    (revision, Some(snapshot.0), snapshot.1)
 }
 
 pub fn mark_helper_injected_events(count: u8) {
@@ -253,6 +265,7 @@ fn handle_event(event: Event) {
                     });
                     if should_push && gesture.points.len() < 512 {
                         gesture.points.push(cursor);
+                        GESTURE_TRAIL_REVISION.fetch_add(1, Ordering::Release);
                     }
                 }
             }
@@ -317,8 +330,10 @@ fn handle_button(state: &mut InputStore, button: Button, down: bool) {
                 modifiers: state.modifiers,
                 points: vec![state.cursor],
             });
+            GESTURE_TRAIL_REVISION.fetch_add(1, Ordering::Release);
         }
     } else if let Some(gesture) = state.gesture.take() {
+        GESTURE_TRAIL_REVISION.fetch_add(1, Ordering::Release);
         if gesture.trigger == trigger {
             if state.completed_gestures.len() >= 8 {
                 state.completed_gestures.pop_front();
@@ -407,7 +422,9 @@ fn record_modifier_event(sequence: &mut [u64; 16], modifiers: u8) {
 
 fn cancel_gesture_capture() {
     if let Ok(mut state) = store().lock() {
-        state.gesture = None;
+        if state.gesture.take().is_some() {
+            GESTURE_TRAIL_REVISION.fetch_add(1, Ordering::Release);
+        }
     }
 }
 

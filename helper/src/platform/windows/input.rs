@@ -32,6 +32,7 @@ static WHEEL_MODIFIER_SEQUENCES: [AtomicU64; 16] = [const { AtomicU64::new(0) };
 static GESTURE_CAPTURE_ENABLED: AtomicBool = AtomicBool::new(false);
 static GESTURE_CAPTURE_ACTIVE: AtomicBool = AtomicBool::new(false);
 static GESTURE_TRIGGER: AtomicU8 = AtomicU8::new(0);
+static GESTURE_TRAIL_REVISION: AtomicU64 = AtomicU64::new(0);
 static EXPECTED_HELPER_INJECTED_EVENTS: AtomicU8 = AtomicU8::new(0);
 static WINDOW_DRAG_ENABLED: AtomicBool = AtomicBool::new(false);
 static WINDOW_DRAG_MOVE_BUTTON: AtomicU8 = AtomicU8::new(0);
@@ -226,6 +227,7 @@ fn cancel_gesture_capture() {
         if state.active_trigger.is_some() {
             state.cancelled = true;
             state.points.clear();
+            GESTURE_TRAIL_REVISION.fetch_add(1, Ordering::Release);
         }
     }
 }
@@ -282,14 +284,25 @@ pub fn take_gesture_capture() -> Option<GestureCapture> {
     gesture_state().lock().ok()?.completed.pop_front()
 }
 
-pub fn active_gesture_trail() -> (Vec<Point>, u8) {
-    if !GESTURE_CAPTURE_ACTIVE.load(Ordering::Acquire) {
-        return (Vec::new(), 0);
+/// Returns a new trail only when the low-level hook has changed it since the
+/// last revision observed by the engine. This avoids cloning the same trail on
+/// every polling tick while a gesture is held still.
+pub fn active_gesture_trail_snapshot(last_revision: u64) -> (u64, Option<Vec<Point>>, u8) {
+    let revision = GESTURE_TRAIL_REVISION.load(Ordering::Acquire);
+    if revision == last_revision {
+        return (revision, None, 0);
     }
-    gesture_state()
+    let snapshot = gesture_state()
         .lock()
-        .map(|state| (state.points.clone(), state.active_modifiers))
-        .unwrap_or_default()
+        .map(|state| {
+            state
+                .active_trigger
+                .is_some()
+                .then(|| (state.points.clone(), state.active_modifiers))
+                .unwrap_or_default()
+        })
+        .unwrap_or_default();
+    (revision, Some(snapshot.0), snapshot.1)
 }
 
 pub fn mark_helper_injected_events(count: u8) {
@@ -573,6 +586,7 @@ fn handle_gesture_message(message: u32, hook: &MSLLHOOKSTRUCT) -> bool {
             });
             if should_push && state.points.len() < 512 {
                 state.points.push(point);
+                GESTURE_TRAIL_REVISION.fetch_add(1, Ordering::Release);
             }
         }
         return false;
@@ -593,6 +607,7 @@ fn handle_gesture_message(message: u32, hook: &MSLLHOOKSTRUCT) -> bool {
             state.points.clear();
             state.points.reserve(128);
             state.points.push(point);
+            GESTURE_TRAIL_REVISION.fetch_add(1, Ordering::Release);
             return true;
         }
         return false;
@@ -601,6 +616,7 @@ fn handle_gesture_message(message: u32, hook: &MSLLHOOKSTRUCT) -> bool {
     if state.active_trigger == Some(trigger) {
         let capture = finish_gesture_capture(&mut state, trigger, point);
         GESTURE_CAPTURE_ACTIVE.store(false, Ordering::Release);
+        GESTURE_TRAIL_REVISION.fetch_add(1, Ordering::Release);
         if let Some(capture) = capture {
             if state.completed.len() >= 8 {
                 state.completed.pop_front();
@@ -755,6 +771,37 @@ mod tests {
         assert!(state.active_trigger.is_none());
         assert!(state.points.is_empty());
         assert!(!state.cancelled);
+    }
+
+    #[test]
+    fn unchanged_gesture_revision_skips_the_trail_clone() {
+        let _guard = capture_state_lock();
+        let previous_enabled = GESTURE_CAPTURE_ENABLED.swap(true, Ordering::AcqRel);
+        let previous_active = GESTURE_CAPTURE_ACTIVE.swap(true, Ordering::AcqRel);
+        let previous_revision = GESTURE_TRAIL_REVISION.swap(41, Ordering::AcqRel);
+        let previous_state = {
+            let mut state = gesture_state().lock().unwrap();
+            let previous = std::mem::take(&mut *state);
+            state.active_trigger = Some(GestureTriggerButton::Right);
+            state.active_modifiers = 2;
+            state.points = vec![Point { x: 4, y: 8 }, Point { x: 6, y: 9 }];
+            previous
+        };
+
+        let (revision, changed, modifiers) = active_gesture_trail_snapshot(0);
+        assert_eq!(revision, 41);
+        assert_eq!(changed, Some(vec![Point { x: 4, y: 8 }, Point { x: 6, y: 9 }]));
+        assert_eq!(modifiers, 2);
+        let (same_revision, unchanged, unchanged_modifiers) =
+            active_gesture_trail_snapshot(revision);
+        assert_eq!(same_revision, revision);
+        assert!(unchanged.is_none());
+        assert_eq!(unchanged_modifiers, 0);
+
+        *gesture_state().lock().unwrap() = previous_state;
+        GESTURE_TRAIL_REVISION.store(previous_revision, Ordering::Release);
+        GESTURE_CAPTURE_ENABLED.store(previous_enabled, Ordering::Release);
+        GESTURE_CAPTURE_ACTIVE.store(previous_active, Ordering::Release);
     }
 
     #[test]

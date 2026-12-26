@@ -154,6 +154,14 @@ impl Engine {
         let mut floating_replies = Vec::new();
         let mut window_drag = WindowDragController::default();
         let mut native_drag = NativeDragPreviewTracker::default();
+        // The input hook increments this revision only when the gesture trail
+        // changes. Reuse the last recognition result while the pointer is held
+        // still instead of cloning and normalizing the same path each tick.
+        let mut gesture_trail_revision = u64::MAX;
+        let mut cached_gesture_points = Vec::new();
+        let mut cached_gesture_index = None;
+        let mut cached_gesture_modifiers = 0;
+        let mut cached_gesture_show_trail = false;
         let mut native_move_active = false;
         let mut capture_settings = CaptureSettings::default();
         let mut last_status_at = Instant::now() - Duration::from_secs(5);
@@ -297,16 +305,43 @@ impl Engine {
                             config.mouse_gestures.enabled && !gestures_paused && !dragging,
                             config.mouse_gestures.trigger_button,
                         );
-                        let (gesture_points, gesture_modifiers) = platform::active_gesture_trail();
-                        if config.mouse_gestures.show_trail && !gesture_points.is_empty() {
-                            let label =
-                                gesture_recognizer
-                                    .recognize(&gesture_points)
-                                    .and_then(|result| {
-                                        config
-                                            .routed_gesture_label(result.gesture, gesture_modifiers)
-                                    });
-                            platform::update_gesture_overlay(&gesture_points, label);
+                        let (revision, changed_points, gesture_modifiers) =
+                            platform::active_gesture_trail_snapshot(gesture_trail_revision);
+                        let trail_changed = changed_points.is_some();
+                        if let Some(points) = changed_points {
+                            gesture_trail_revision = revision;
+                            cached_gesture_points = points;
+                            cached_gesture_modifiers = gesture_modifiers;
+                        }
+                        let show_trail = config.mouse_gestures.show_trail;
+                        if !show_trail || cached_gesture_points.is_empty() {
+                            cached_gesture_index = None;
+                        } else if trail_changed || !cached_gesture_show_trail {
+                            cached_gesture_index = gesture_recognizer
+                                .recognize(&cached_gesture_points)
+                                .and_then(|result| {
+                                    config
+                                        .mouse_gestures
+                                        .gestures
+                                        .iter()
+                                        .position(|gesture| gesture.id == result.gesture.id)
+                                });
+                        }
+                        cached_gesture_show_trail = show_trail;
+                        if show_trail && !cached_gesture_points.is_empty() {
+                            let label = cached_gesture_index.and_then(|index| {
+                                config
+                                    .mouse_gestures
+                                    .gestures
+                                    .get(index)
+                                    .and_then(|gesture| {
+                                        config.routed_gesture_label(
+                                            gesture,
+                                            cached_gesture_modifiers,
+                                        )
+                                    })
+                            });
+                            platform::update_gesture_overlay(&cached_gesture_points, label);
                         } else {
                             platform::hide_gesture_overlay();
                         }
@@ -501,6 +536,10 @@ impl Engine {
                         platform::update_edge_hide_preview(None);
                         platform::update_strip_hints(&[]);
                         platform::cancel_window_drag_capture();
+                        cached_gesture_points.clear();
+                        cached_gesture_index = None;
+                        cached_gesture_modifiers = 0;
+                        cached_gesture_show_trail = false;
                         if let Some((handle, rect)) = window_drag.cancel() {
                             let _ = platform::set_window_rect(handle, rect);
                         }
@@ -535,6 +574,10 @@ impl Engine {
                 edge_hide.cancel_drag_preview();
                 platform::update_edge_hide_preview(None);
                 platform::update_strip_hints(&[]);
+                cached_gesture_points.clear();
+                cached_gesture_index = None;
+                cached_gesture_modifiers = 0;
+                cached_gesture_show_trail = false;
                 if let Some((handle, rect)) = window_drag.cancel() {
                     let _ = platform::set_window_rect(handle, rect);
                 }
@@ -637,6 +680,11 @@ impl Engine {
                     if changed.is_ok() {
                         config = config_rx.borrow_and_update().clone();
                         gesture_recognizer = GestureRecognizer::new(config.mouse_gestures.clone());
+                        cached_gesture_points.clear();
+                        cached_gesture_index = None;
+                        cached_gesture_modifiers = 0;
+                        cached_gesture_show_trail = false;
+                        gesture_trail_revision = u64::MAX;
                         taskbar.configure(config.enabled && config.taskbar_appearance.enabled, &config.taskbar_appearance);
                     }
                 }
