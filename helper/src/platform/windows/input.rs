@@ -790,7 +790,10 @@ mod tests {
 
         let (revision, changed, modifiers) = active_gesture_trail_snapshot(0);
         assert_eq!(revision, 41);
-        assert_eq!(changed, Some(vec![Point { x: 4, y: 8 }, Point { x: 6, y: 9 }]));
+        assert_eq!(
+            changed,
+            Some(vec![Point { x: 4, y: 8 }, Point { x: 6, y: 9 }])
+        );
         assert_eq!(modifiers, 2);
         let (same_revision, unchanged, unchanged_modifiers) =
             active_gesture_trail_snapshot(revision);

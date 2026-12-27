@@ -335,10 +335,8 @@ impl Engine {
                                     .gestures
                                     .get(index)
                                     .and_then(|gesture| {
-                                        config.routed_gesture_label(
-                                            gesture,
-                                            cached_gesture_modifiers,
-                                        )
+                                        config
+                                            .routed_gesture_label(gesture, cached_gesture_modifiers)
                                     })
                             });
                             platform::update_gesture_overlay(&cached_gesture_points, label);
