@@ -1,8 +1,8 @@
 {
   "version": "0.6.17",
-  "sourceKind": "local-candidate",
+  "sourceKind": "github-release",
   "sourceRepository": "https://github.com/ximizhou/convenient_window_free",
-  "sourceCommit": "c9e7e1c",
+  "sourceCommit": "0c9bf30cb834346aca59d5fe8268ec2ce848e595",
   "platform": "win32-x64",
   "files": [
     {
@@ -18,7 +18,7 @@
     {
       "name": "magic-corners-helper.exe",
       "bytes": 6155776,
-      "sha256": "653e41b1bdbdd6309cb3fb27655a4f8017c15e66a09de614c9318c0e30b5ef1e"
+      "sha256": "3be291e920deded8d54548b0d5506ef532183050d03e7e304a97778df9b01970"
     },
     {
       "name": "std-1439d7de5ba07eaa.dll",
