@@ -200,10 +200,10 @@ url: https://github.com/ximizhou/convenient_window_free/tree/main/apps/dsh-plugi
 name: ximizhou/convenient_window_free#dsh-convenient-window
 category: tools
 description:
-  en: Manage Windows windows from the DeepSeek Harness sidebar with edge hiding and hover-to-reveal, hot corners and screen-edge actions, mouse gestures, saved window layouts, window pinning, dragging and resizing, region screenshots, pinned images and OCR.
-  zh: 在 DeepSeek Harness 侧栏集中管理 Windows 窗口：将窗口贴边收起、鼠标移近唤回，为屏幕边角设置快捷动作，用鼠标手势执行常用操作，保存并恢复窗口布局；还支持窗口置顶、拖拽缩放、区域截图、截图贴图与文字识别。
+  en: Manage Windows windows from the DeepSeek Harness sidebar with hot corners, edge hiding, saved window layouts, mouse gestures, window pinning, dragging and resizing, region screenshots, pinned images and OCR.
+  zh: 在 DeepSeek Harness 侧栏集中管理 Windows 窗口：为屏幕边角设置快捷动作，将窗口贴边收起并鼠标移近唤回，用鼠标手势执行常用操作，保存并恢复窗口布局；还支持窗口置顶、拖拽缩放、区域截图、截图贴图与文字识别。
 icon: https://raw.githubusercontent.com/ximizhou/convenient_window_free/main/docs/images/app-icon.png
-tarball: https://github.com/ximizhou/convenient_window_free/releases/download/dsh-v0.3.6/dsh-convenient-window-0.3.6.tgz
+tarball: https://github.com/ximizhou/convenient_window_free/releases/download/dsh-v0.3.8/dsh-convenient-window-0.3.8.tgz
 ```
 
 另一个 [2BingLing/dsh-market](https://github.com/2BingLing/dsh-market/blob/master/CONTRIBUTING.md) 支持 topic 扫描及插件申请 Issue。填写源码子目录、插件类型 `cordis-plugin`、已验收宿主版本、固定安装包和带版本的安装命令；收录后检查它生成的命令是否错误地指向仓库根目录或无版本 npm 包。
@@ -211,3 +211,4 @@ tarball: https://github.com/ximizhou/convenient_window_free/releases/download/ds
 上面的目录条目示例固定到 0.3.6 附件，不代表市场已同步。登记地址、简介或固定备用附件有变化时，按目录规范单独更新条目；核对最终安装目标，不以收录代替安装验证。npm 页面中的 README 来自发布包，仓库文档更新不会回写已发布 npm 包；只改介绍时不重打同版本包。[0.2.1 版本说明](../../docs/release-notes/dsh-0.2.1.md)保留作历史记录。
 
 市场截图通过本目录的 `screenshots.json` 声明，按顺序展示 DSH 页签、触发角和鼠标手势。复用仓库已有浅色图的 GitHub HTTPS 地址，不复制图片，不用越出插件目录的相对路径。声明合入默认分支后等待目录采集；简介改动则更新上面的社区 YAML 条目并提交 PR。展示资料更新无需发布新的插件包。
+

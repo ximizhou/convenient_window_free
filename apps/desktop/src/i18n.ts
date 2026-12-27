@@ -229,7 +229,7 @@ export const zh = {
   edgeMaster: "贴边隐藏总开关", edgeTitle: "贴边隐藏", edgeDescription: "把暂时不用的窗口拖到屏幕边缘收起，鼠标移到边条时自动展开。支持同时收起多个窗口，各屏幕可分别选择生效边缘。",
   edgeSettings: "贴边隐藏选项", enableEdge: "启用贴边隐藏", edgeTab: "贴边隐藏", dragTab: "拖拽与缩放", dragMaster: "拖拽与缩放总开关", dragTitle: "拖拽缩放", dragDescription: "在窗口任意位置按住组合键即可移动或缩放，不用再找标题栏和细边框。移动与缩放可分别设置按键，也支持排除指定应用。", dragSettings: "按键组合", enableDrag: "启用拖拽与缩放",
   gestureTitle: "鼠标手势", gestureHeading: "鼠标手势", gestureDescription: "按住触发键画出单笔轨迹，快速执行复制、粘贴、关窗、置顶或截图贴图。支持自定义手势和修饰键变体。", enableGesture: "启用鼠标手势",
-  moreGlobal: "通用设置", moreDescription: "对全部功能生效的全局选项", config: "配置管理", export: "导出配置", import: "导入配置", reset: "恢复默认", language: "界面语言", languageDescription: "切换设置界面的显示语言",
+  moreGlobal: "通用设置", moreDescription: "管理语言、配置导入导出与窗口布局等全局选项", config: "配置管理", export: "导出配置", import: "导入配置", reset: "恢复默认", language: "界面语言", languageDescription: "切换设置界面的显示语言",
   hotzoneParameters: "区域参数", hotzoneParametersDescription: "调整当前屏幕所选区域的尺寸与提示",
   hotzoneGeometry: "当前区域尺寸", geometryReset: "重置此区", geometryResetDescription: "仅把当前屏幕的这个区域恢复为默认尺寸",
   geometrySelectArea: "选择区域", geometryWidth: "宽度", geometryHeight: "高度", geometryThickness: "厚度", geometryLength: "长度",
@@ -500,7 +500,7 @@ export const en: Record<keyof typeof zh, string> = {
   edgeMaster: "Edge switch", edgeTitle: "Edge hide", edgeDescription: "Tuck windows into screen edges and reveal them when the pointer approaches. Supports multiple windows, with per-display edge choices.",
   edgeSettings: "Edge options", enableEdge: "Enable edge hide", edgeTab: "Edge hide", dragTab: "Move / resize", dragMaster: "Drag switch", dragTitle: "Move and resize", dragDescription: "Move or resize a window from anywhere inside it using a modifier + mouse button, without hunting for borders. Supports separate bindings and excluded apps.", dragSettings: "Mouse bindings", enableDrag: "Enable dragging",
   gestureTitle: "Mouse gestures", gestureHeading: "Mouse gestures", gestureDescription: "Hold the trigger button and draw a single stroke to copy, paste, close, pin, or capture a region. Record custom strokes and add modifier combinations.", enableGesture: "Enable gestures",
-  moreGlobal: "General settings", moreDescription: "App-level settings shared across all features", config: "Configuration", export: "Export", import: "Import", reset: "Reset", language: "Language", languageDescription: "Choose display language",
+  moreGlobal: "General settings", moreDescription: "Manage language, configuration transfer, and window layouts across all features", config: "Configuration", export: "Export", import: "Import", reset: "Reset", language: "Language", languageDescription: "Choose display language",
   hotzoneParameters: "Area settings", hotzoneParametersDescription: "Adjust size and hint for the selected area",
   hotzoneGeometry: "Current area size", geometryReset: "Reset area", geometryResetDescription: "Reset only this area on this display to its default size",
   geometrySelectArea: "Select area", geometryWidth: "Width", geometryHeight: "Height", geometryThickness: "Thickness", geometryLength: "Length",
@@ -588,3 +588,4 @@ export function translator(language: Language): (key: UiKey) => string {
   const dictionary: Record<UiKey, string> = language === "en-US" ? en : zh;
   return (key) => dictionary[key] ?? key;
 }
+

@@ -2,7 +2,7 @@
   "name": "dsh-convenient-window",
   "version": "0.3.8",
   "productVersion": "0.6.17",
-  "description": "Convenient Window desktop control panel for DeepSeek Harness on Windows",
+  "description": "Convenient Window control panel for hot corners, edge hiding, saved window layouts, and mouse gestures in DeepSeek Harness",
   "type": "module",
   "license": "SEE LICENSE IN LICENSE",
   "repository": {
