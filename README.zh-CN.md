@@ -8,18 +8,18 @@
 <p>Windows 11 窗口管理工具，支持鼠标手势、触发角、窗口布局和截图贴图。</p>
 
 <p>
-  <a href="https://github.com/ximizhou/convenient_window_free/releases/tag/v0.6.16"><img src="https://img.shields.io/badge/桌面正式版-v0.6.16-3f6ee4?style=for-the-badge" alt="桌面正式版 0.6.16"></a>
+  <a href="https://github.com/ximizhou/convenient_window_free/releases/tag/v0.6.17"><img src="https://img.shields.io/badge/桌面正式版-v0.6.17-3f6ee4?style=for-the-badge" alt="桌面正式版 0.6.17"></a>
   <img src="https://img.shields.io/badge/Windows_11-x64-1f2937?style=for-the-badge" alt="Windows 11 x64">
   <img src="https://img.shields.io/badge/默认本地运行-可选_WebDAV_同步-15915c?style=for-the-badge" alt="默认本地运行，可选 WebDAV 同步">
   <a href="LICENSE"><img src="https://img.shields.io/badge/许可证-PolyForm_NC-6366f1?style=for-the-badge" alt="PolyForm Noncommercial 1.0.0"></a>
 </p>
 
 <p>
-  <a href="https://github.com/ximizhou/convenient_window_free/releases/download/v0.6.16/convenient-window-0.6.16-windows-x64-setup.exe"><strong>⬇ 下载 Windows 安装版</strong></a>
+  <a href="https://github.com/ximizhou/convenient_window_free/releases/download/v0.6.17/convenient-window-0.6.17-windows-x64-setup.exe"><strong>⬇ 下载 Windows 安装版</strong></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/ximizhou/convenient_window_free/releases/download/v0.6.16/convenient-window-0.6.16-windows-x64-portable.zip">便携版 ZIP</a>
+  <a href="https://github.com/ximizhou/convenient_window_free/releases/download/v0.6.17/convenient-window-0.6.17-windows-x64-portable.zip">便携版 ZIP</a>
   &nbsp;·&nbsp;
-  <a href="docs/release-notes/0.6.16.md">更新说明</a>
+  <a href="docs/release-notes/0.6.17.md">更新说明</a>
   &nbsp;·&nbsp;
   <a href="#也可以在-dsh-中使用">DSH 插件</a>
 </p>
@@ -116,7 +116,7 @@
 
 ## 三步上手
 
-1. 运行 [Windows 安装版](https://github.com/ximizhou/convenient_window_free/releases/download/v0.6.16/convenient-window-0.6.16-windows-x64-setup.exe)，或解压 [便携版 ZIP](https://github.com/ximizhou/convenient_window_free/releases/download/v0.6.16/convenient-window-0.6.16-windows-x64-portable.zip) 后启动程序。
+1. 运行 [Windows 安装版](https://github.com/ximizhou/convenient_window_free/releases/download/v0.6.17/convenient-window-0.6.17-windows-x64-setup.exe)，或解压 [便携版 ZIP](https://github.com/ximizhou/convenient_window_free/releases/download/v0.6.17/convenient-window-0.6.17-windows-x64-portable.zip) 后启动程序。
 2. 从系统托盘打开便捷窗口，打开总开关，再启用**贴边隐藏**。
 3. 把窗口拖到屏幕边缘，看到蓝线后松手。拖到顶部时等蓝线铺满再松手，以免触发 Windows 贴靠。鼠标移回边缘即可展开窗口。
 
@@ -127,7 +127,7 @@
 
 - **适用系统**：当前正式安装包面向 **Windows 11 x64**；macOS / Linux 暂未发布本版安装包。
 - **默认本地运行**：窗口操控和 OCR 在本机完成，截图不上传。启用 WebDAV 后，可将通用设置同步到自己配置的服务器。OCR 语言取决于 Windows 已安装的语言包。
-- **未签名提示与校验**：目前安装包未购买商业代码签名，Windows 可能提示“未知发布者”。[发布页](https://github.com/ximizhou/convenient_window_free/releases/tag/v0.6.16) 附带 `SHA256SUMS` 与 `artifact-manifest.json`，可供核对完整性。
+- **未签名提示与校验**：目前安装包未购买商业代码签名，Windows 可能提示“未知发布者”。[发布页](https://github.com/ximizhou/convenient_window_free/releases/tag/v0.6.17) 附带 `SHA256SUMS` 与 `artifact-manifest.json`，可供核对完整性。
 - **便携版更新**：直接把新版压缩包覆盖解压到原目录即可，用户配置保存在系统 Local AppData 中不会丢失。
 - **任务栏材质（实验功能）**：默认关闭，支持透明、Acrylic 磨砂与纯色染色，可在「窗口美化」中按需开启。
 
@@ -141,16 +141,16 @@
 
 如果你已经在用 **DeepSeek Harness (DSH)**，可以直接在 DSH 侧栏中打开同一套便捷窗口设置界面；切页签或最小化 DSH 后，已开启的后台助手仍会继续工作。
 
-DSH `0.3.0-rc.5` 和 `0.3.0-rc.4` 用户请[安装插件 0.3.7](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.7)。沿用原配置直接升级即可保留设置。
+DSH `0.4.0-rc.1` 用户请[安装插件 0.3.8](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.8)。沿用原配置直接升级即可保留设置。
 
 <p align="center">
   <img src="docs/images/dsh-panel.png" width="760" alt="DSH 侧栏中的便捷窗口" />
 </p>
 
 <p align="center">
-  <strong>DSH 插件 v0.3.7 · 引擎 0.6.16</strong>（Windows 11 x64）<br />
-  兼容宿主 <strong>DSH 0.3.0-rc.5 / 0.3.0-rc.4 / 0.3.0-rc.3 / 0.3.0-rc.2 / 0.3.0-rc.1 / 0.2.2-rc.5 / 0.2.2-rc.1</strong><br />
-  <a href="https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.7">从 GitHub 下载 0.3.7</a> · <a href="apps/dsh-plugin/README.md#安装">安装与升级说明</a> · <a href="https://www.npmjs.com/package/dsh-convenient-window/v/0.3.7">npm 0.3.7</a>
+  <strong>DSH 插件 v0.3.8 · 引擎 0.6.17</strong>（Windows 11 x64）<br />
+  兼容宿主 <strong>DSH 0.4.0-rc.1 / 0.3.0-rc.5 / 0.3.0-rc.4 / 0.3.0-rc.3 / 0.3.0-rc.2 / 0.3.0-rc.1 / 0.2.2-rc.5 / 0.2.2-rc.1</strong><br />
+  <a href="https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.8">从 GitHub 下载 0.3.8</a> · <a href="apps/dsh-plugin/README.md#安装">安装与升级说明</a>
 </p>
 
 > 插件已内置助手，无需单独下载。桌面版与 DSH 的配置互相独立；如果同时安装，请只开启其中一个的后台助手。

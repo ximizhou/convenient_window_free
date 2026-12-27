@@ -2,9 +2,13 @@
 
 ## Homepage screenshots
 
-The English and Chinese galleries show the desktop 0.6.16 production UI with simulated host and helper responses. Display names, window layouts, shortcuts and usage counts are examples. These screenshots document the interface. Native behavior requires separate Windows checks.
+The English and Chinese galleries show the desktop 0.6.17 production UI with simulated host and helper responses. Display names, window layouts, shortcuts and usage counts are examples. These screenshots document the interface. Native behavior requires separate Windows checks.
 
-The two DSH panels show plugin [0.3.7](release-notes/dsh-0.3.7.md) in an isolated Windows installation of DSH 0.3.0-rc.5. All 27 installed files matched the [release archive](release.md#dsh-plugin-releases). The workspace was empty. The capture session stopped its helper, closed its host and verified that the helper port was free.
+The two DSH panels show plugin [0.3.8](release-notes/dsh-0.3.8.md) in an isolated Windows installation of DSH 0.4.0-rc.1. All 27 installed files matched the [release archive](release.md#dsh-plugin-releases). The workspace was empty. The capture session stopped its helper, closed its host and verified that the helper port was free.
+
+## 0.6.17 formal release checks
+
+The formal desktop, helper and DSH releases were promoted on December 27, 2026. DSH compatibility checks passed for `0.4.0-rc.1`, the plugin suite passed 77 tests, the package gate passed 22 tests, and the released TGZ passed installed-package and native status verification. The current daily uTools helper owns port `127.0.0.1:56873`, so a second full UI run was not forced over the user's process. The earlier isolated desktop acceptance on the same host passed installation, sidebar loading, restart and removal. npm `0.3.8` was not published, so npm discovery is outside this release's verified surfaces.
 
 ## DSH 0.3.5 on Windows x64
 

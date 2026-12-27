@@ -2,7 +2,7 @@
 
 在 DeepSeek Harness 侧栏集中管理 Windows 窗口：把暂时不用的窗口藏到屏幕边缘，鼠标移近即可唤回；为屏幕边角设置快捷动作，用鼠标手势执行常用操作，并保存和恢复窗口布局。还支持窗口置顶、拖拽缩放、区域截图、截图贴图与文字识别。
 
-[**0.3.8 候选版**](https://github.com/ximizhou/convenient_window_free/releases) 新增对 DSH `0.4.0-rc.1` 的支持，内置 0.6.17 窗口引擎，并让配置导出、导入和本地备份包含窗口布局。升级时沿用原有的 `desktop` 配置，无需卸载或添加版本豁免。
+[**0.3.8 正式版**](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.8) 新增对 DSH `0.4.0-rc.1` 的支持，内置 0.6.17 窗口引擎，并让配置导出、导入和本地备份包含窗口布局。升级时沿用原有的 `desktop` 配置，无需卸载或添加版本豁免。
 
 **0.3.6** 新增「使用统计」。在「设置 → 功能入口」点击备用入口查看，常用时可将它固定到底栏。记录按本机的 DSH 配置保存。[更新与安装说明](../../docs/release-notes/dsh-0.3.6.md)
 
@@ -39,7 +39,7 @@
 | 插件 | 内置窗口引擎 | Windows x64 上声明兼容的 DSH 版本 |
 | --- | --- | --- |
 | 0.3.6（二转） | 0.6.16 | 0.3.0-rc.4、0.3.0-rc.3、0.3.0-rc.2、0.3.0-rc.1、0.2.2-rc.5、0.2.2-rc.1 |
-| **0.3.8 候选** | **0.6.17** | **0.4.0-rc.1**、0.3.0-rc.5、0.3.0-rc.4、0.3.0-rc.3、0.3.0-rc.2、0.3.0-rc.1、0.2.2-rc.5、0.2.2-rc.1 |
+| **0.3.8** | **0.6.17** | **0.4.0-rc.1**、0.3.0-rc.5、0.3.0-rc.4、0.3.0-rc.3、0.3.0-rc.2、0.3.0-rc.1、0.2.2-rc.5、0.2.2-rc.1 |
 | 0.3.7 | 0.6.16 | 0.3.0-rc.5、0.3.0-rc.4、0.3.0-rc.3、0.3.0-rc.2、0.3.0-rc.1、0.2.2-rc.5、0.2.2-rc.1 |
 | **0.3.6** | **0.6.16** | **0.3.0-rc.4**、**0.3.0-rc.3**、0.3.0-rc.2、0.3.0-rc.1、0.2.2-rc.5、0.2.2-rc.1 |
 | 0.3.4 | 0.6.15 | 0.3.0-rc.2、0.3.0-rc.1、0.2.2-rc.5、0.2.2-rc.1 |
@@ -66,13 +66,9 @@ $pkg = (Resolve-Path -LiteralPath '.\dsh-convenient-window-0.3.8.tgz').Path
 dsh plugin --profile desktop add "file:$pkg" --ignore-scripts
 ```
 
-### 从 npm 安装或升级
+### npm 安装状态
 
-```powershell
-dsh plugin --profile desktop add dsh-convenient-window@0.3.8 --ignore-scripts --registry=https://registry.npmjs.org/
-```
-
-[npm 0.3.8](https://www.npmjs.com/package/dsh-convenient-window/v/0.3.8) 发布后不依赖社区市场的索引刷新。
+本轮未发布 npm `0.3.8`，不要使用无版本的市场命令或 npm 安装命令。请使用上面的 GitHub 固定 TGZ 安装方式，避免把目录索引状态误当成已发布包。
 
 各版本的来源与校验值见[发布记录](../../docs/release.md#dsh-plugin-releases)。安装时保持联网，不加 `--offline`，因为 DSH 可能还需核对其他插件的依赖。
 
@@ -184,7 +180,7 @@ GitHub 转为正式版后，在 `main` 手动运行 [npm 发布工作流](../../
 
 **已收录包升级**：社区[定时构建](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/.github/workflows/build-site.yml)按北京时间每天 10:23 排队，实际开始和完成时间可能延后。[采集脚本](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/scripts/probe-npm.mjs)读取 npm `latest` 对应版本和 `engines.dsh`。发布普通版本无需重复申请收录，也不能靠改 GitHub Release 正文刷新兼容标签。
 
-1. 确认 `latest` 后立刻运行 `npm run check:market -- <正式插件版本>`，例如 `npm run check:market -- 0.3.7`。版本必须匹配线上 `latest`。核对网站 `plugins.json` 和 `index.json`、jsDelivr 的 `index.json`，以及校验 SHA-512 后从 npm `dsh-plugin-catalog` 原包读取的这两份文件（需 `tar`）。`hostError` 表示宿主兼容检查失败，与市场采集进度分别处理。
+1. 确认 npm `latest` 后才运行 `npm run check:market -- <正式插件版本>`。本轮未发布 npm `0.3.8`，因此不运行该市场检查。正式发布 npm 时，版本必须匹配线上 `latest`，再核对网站 `plugins.json` 和 `index.json`、jsDelivr 的 `index.json`，以及校验 SHA-512 后从 npm `dsh-plugin-catalog` 原包读取的这两份文件（需 `tar`）。`hostError` 表示宿主兼容检查失败，与市场采集进度分别处理。
 2. 仅在发布插件新版或转正式版当次核对，不安排定时复查。预发布未更改 npm `latest` 时，以当前正式版为市场基准，另验预发布 TGZ。未齐时标记「市场待同步」，保留固定版本安装方法，不重复发包。报告的 `next` 区分等待采集、构建异常、登记异常和分发延迟。
 3. `request-targeted-refresh` 表示发布时间之后启动的定时任务已成功，但五处仍不匹配。先确认 `latest` 在该轮采集前已生效，稍后重查排除缓存；仍然异常再用报告的 `maintainerRequest` 请求维护者按完整子目录 URL 定向刷新。脚本不会发送请求。
 4. `verify-ui` 仅表示数据一致。另用隔离环境验证发现页、已安装卡片的兼容标签、一键安装和重启后的侧栏加载。

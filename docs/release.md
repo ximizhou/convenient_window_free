@@ -1,6 +1,6 @@
 # Release Process
 
-[Desktop 0.6.16](release-notes/0.6.16.md) is the current stable release for Windows 11 x64. Desktop, helper and DSH were promoted in place on December 19, 2026. [Desktop 0.6.15](release-notes/0.6.15.md) is available for rollback.
+[Desktop 0.6.17](release-notes/0.6.17.md) is the current stable release for Windows 11 x64. Desktop, helper and DSH were promoted on December 27, 2026. [Desktop 0.6.16](release-notes/0.6.16.md) is available for rollback.
 
 [Version 0.6.14](release-notes/0.6.14.md) is the previous stable release. Its desktop build came from `f021e029dc7f17350649fa083cbc42b8cf55c61e` and its helper from `fb02745a69098b90758c871eb6182a7844b42c23`. [Version 0.6.13](release-notes/0.6.13.md) used `94743e2b386ccefaa2140c48d5d79433976afc28` for both.
 
@@ -16,6 +16,8 @@ DSH packages follow an independent [release process](#dsh-plugin-releases). The 
 2. Before release, freeze a clean `main`, build the final version, publish those exact assets as a GitHub Pre-release, and have the user download and test the public installer and portable archive. While it remains a Pre-release, an explicitly requested same-version candidate refresh may replace the complete asset set; after promotion, the release is immutable.
 
 ## DSH plugin releases
+
+[DSH 0.3.8](release-notes/dsh-0.3.8.md) is the current stable plugin on [GitHub](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.8). It supports DSH `0.4.0-rc.1` and the previously supported Windows x64 hosts, and bundles the 0.6.17 engine. The accepted archive is 7,463,912 bytes with SHA-256 `0a7bb26b3317a0c9ad9185c53fc347cf9ef67bfea87fcdb4457935b577382056`. npm 0.3.8 was not published, so use the fixed GitHub TGZ installation command in the release note.
 
 [DSH 0.3.7](release-notes/dsh-0.3.7.md) is available on [GitHub](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.7) and [npm](https://www.npmjs.com/package/dsh-convenient-window/v/0.3.7). It adds Windows x64 support for DSH 0.3.0-rc.5 with engine 0.6.16. Isolated checks passed for fresh installation, upgrade from 0.3.6, and sidebar loading after restart. The GitHub and npm archives match SHA-256 `d2af969a9739fe0713baf5aa7bca63520658ba3012c79b882c5ae4bc05dd8277`. All five community catalog sources listed 0.3.6 at publication.
 
