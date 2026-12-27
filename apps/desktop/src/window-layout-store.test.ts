@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from "vitest";
-import { assignLayoutShortcut, deleteWindowLayout, loadWindowLayouts, onWindowLayoutsChanged, saveWindowLayouts, type WindowLayoutSnapshot } from "./window-layout-store";
+import { assignLayoutShortcut, deleteWindowLayout, loadWindowLayouts, normalizeWindowLayouts, onWindowLayoutsChanged, saveWindowLayouts, type WindowLayoutSnapshot } from "./window-layout-store";
 
 function layout(id: string, shortcut?: string): WindowLayoutSnapshot {
   return { id, name: id, capturedAt: 123, shortcut, windows: [] };
@@ -8,6 +8,19 @@ function layout(id: string, shortcut?: string): WindowLayoutSnapshot {
 
 describe("layout transactions", () => {
   beforeEach(() => localStorage.clear());
+
+  it("normalizes imported layout arrays with the same limits as local storage", () => {
+    const imported = normalizeWindowLayouts([
+      { id: "valid", name: " Imported ", capturedAt: 4, windows: [] },
+      { id: "invalid", name: "Ignored", capturedAt: 5, windows: [{ rect: null }] },
+      null,
+      "bad"
+    ]);
+    expect(imported).toHaveLength(2);
+    expect(imported[0]).toMatchObject({ id: "valid", name: "Imported", capturedAt: 4, windows: [] });
+    expect(imported[1]).toMatchObject({ id: "invalid", name: "Ignored", capturedAt: 5, windows: [] });
+    expect(normalizeWindowLayouts({ layouts: [] })).toEqual([]);
+  });
 
   it("requires explicit consent for all current owners, including canonical aliases", () => {
     saveWindowLayouts([layout("a", "Alt+Control+1"), layout("b", "Ctrl+Alt+1"), layout("c")]);

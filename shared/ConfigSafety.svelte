@@ -7,10 +7,11 @@
     createBrowserConfigBackupStore, freshDefaultConfig, readConfigImport,
     type BackupOperation, type ConfigBackup, type ConfigBackupStore, type ConfigGroup,
   } from './config-safety';
+  import { loadWindowLayouts, type WindowLayoutSnapshot } from '../apps/desktop/src/window-layout-store';
 
   export let english: boolean;
   export let current: AppSettings;
-  export let onApply: (next: AppSettings) => Promise<boolean>;
+  export let onApply: (next: AppSettings, layouts?: WindowLayoutSnapshot[]) => Promise<boolean>;
   export let backupStore: ConfigBackupStore | undefined = undefined;
 
   function resolveStore(): ConfigBackupStore {
@@ -31,6 +32,7 @@
     before: ['覆盖前会保存当前设置。', 'Current settings will be backed up before replacement.'],
     legacy: ['这是旧版配置，已转换为当前格式。', 'This older configuration has been migrated.'],
     command: ['此配置包含新的自定义命令。仅在信任来源时继续。', 'This configuration adds custom commands. Continue only if you trust its source.'],
+    windowLayouts: ['窗口布局', 'Window layouts'],
     tooLarge: ['配置超过 900 KiB。', 'Configuration exceeds 900 KiB.'],
     invalidJson: ['文件不是有效的 UTF-8 JSON。', 'The file is not valid UTF-8 JSON.'],
     invalidConfig: ['这不是有效的便捷窗口配置。', 'This is not a valid Convenient Window configuration.'],
@@ -47,7 +49,7 @@
   } as const;
   const historyLabels = { import: 'beforeImport', reset: 'beforeReset', restore: 'beforeRestore' } as const;
   type Label = keyof typeof copy;
-  type Preview = { operation: BackupOperation; baseline: AppSettings; next: AppSettings; groups: ConfigGroup[]; legacy: boolean; newCommand: boolean };
+  type Preview = { operation: BackupOperation; baseline: AppSettings; next: AppSettings; groups: ConfigGroup[]; legacy: boolean; newCommand: boolean; layouts?: WindowLayoutSnapshot[]; layoutsChanged: boolean };
   $: t = (key: Label) => copy[key][english ? 1 : 0];
   $: dates = new Intl.DateTimeFormat(english ? 'en-US' : 'zh-CN', { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -84,17 +86,18 @@
     }
   }
 
-  async function openPreview(operation: BackupOperation, load: () => Promise<{ settings: AppSettings; legacy?: boolean }>): Promise<void> {
+  async function openPreview(operation: BackupOperation, load: () => Promise<{ settings: AppSettings; legacy?: boolean; layouts?: WindowLayoutSnapshot[] }>): Promise<void> {
     if (busy || !alive) return;
     const request = ++generation;
     title = operation;
     preview = null;
     issue = null;
     try {
-      const { settings: next, legacy = false } = await load();
+      const { settings: next, legacy = false, layouts } = await load();
       if (!alive || request !== generation) return;
       const baseline = structuredClone(current);
-      preview = { operation, baseline, next, groups: changedConfigGroups(baseline, next), legacy, newCommand: addsConfigCommand(baseline, next) };
+      const layoutsChanged = layouts !== undefined && JSON.stringify(loadWindowLayouts()) !== JSON.stringify(layouts);
+      preview = { operation, baseline, next, groups: changedConfigGroups(baseline, next), legacy, newCommand: addsConfigCommand(baseline, next), layouts, layoutsChanged };
     } catch (error) {
       if (!alive || request !== generation) return;
       issue = error instanceof ConfigSafetyError ? error.code : 'invalidConfig';
@@ -110,7 +113,7 @@
     await openPreview('reset', async () => ({ settings: freshDefaultConfig() }));
   }
   function previewRestore(backup: ConfigBackup): void {
-    void openPreview('restore', async () => ({ settings: structuredClone(backup.settings) }));
+    void openPreview('restore', async () => ({ settings: structuredClone(backup.settings), layouts: backup.layouts ? structuredClone(backup.layouts) : undefined }));
   }
   function close(event?: Event): void {
     event?.preventDefault();
@@ -125,13 +128,13 @@
     if (event.key === 'Escape') event.stopPropagation();
   }
   async function confirm(): Promise<void> {
-    if (busy || !preview?.groups.length || issue) return;
-    const { operation, baseline, next } = preview;
+    if (busy || !preview || (!preview.groups.length && !preview.layoutsChanged) || issue) return;
+    const { operation, baseline, next, layouts } = preview;
     busy = true;
     const result = await applyConfigWithBackup({
       store: backupStore ?? defaultStore,
       operation, baseline, next, current: () => alive ? current : null,
-      onApply: value => onApply(value),
+      onApply: value => onApply(value, layouts),
     });
     if (!alive) return;
     busy = false;
@@ -173,10 +176,11 @@
   {/if}
   {#if preview}
     {#if preview.legacy}<p>{t('legacy')}</p>{/if}
-    {#if preview.groups.length}
+    {#if preview.groups.length || preview.layoutsChanged}
       <p>{t('preview')}</p>
       <ul class="changes" aria-label={t('preview')}>
         {#each preview.groups as group}<li>{t(group)}</li>{/each}
+        {#if preview.layoutsChanged}<li>{t('windowLayouts')}</li>{/if}
       </ul>
       {#if preview.newCommand}<p class="warning">{t('command')}</p>{/if}
       <p>{t('before')}</p>
@@ -185,8 +189,8 @@
     {/if}
   {/if}
   <div class="actions">
-    <button type="button" disabled={busy} on:click={() => close()}>{t(!issue && preview?.groups.length ? 'cancel' : 'close')}</button>
-    {#if !issue && preview?.groups.length}
+    <button type="button" disabled={busy} on:click={() => close()}>{t(!issue && preview && (preview.groups.length || preview.layoutsChanged) ? 'cancel' : 'close')}</button>
+    {#if !issue && preview && (preview.groups.length || preview.layoutsChanged)}
       <button class="confirm" type="button" disabled={busy} on:click={confirm}>{t(busy ? 'saving' : 'confirm')}</button>
     {/if}
   </div>

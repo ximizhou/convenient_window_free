@@ -3,6 +3,7 @@ import {
   MAX_SETTINGS_STORAGE_BYTES, normalizeSettings, SETTINGS_SCHEMA_VERSION,
 } from '../apps/desktop/src/settings-store';
 import type { AppSettings } from '../apps/desktop/src/types';
+import { loadWindowLayouts, normalizeWindowLayouts, type WindowLayoutSnapshot } from '../apps/desktop/src/window-layout-store';
 import { floatingDefaults } from './floating-stash';
 import { retainSavedGestureSamples } from './saved-gesture-samples';
 
@@ -71,6 +72,15 @@ const modifiers = list(oneOf('ctrl', 'alt', 'shift', 'win'));
 const buttons = oneOf('left', 'right', 'middle', 'x1', 'x2');
 const edges = list(oneOf('left', 'top', 'right', 'bottom'));
 const apps = list(str);
+const layoutRect = obj({ left: num, top: num, right: num, bottom: num }, 'left', 'top', 'right', 'bottom');
+const layoutEdgeHidden = obj({ edge: oneOf('left', 'top', 'right', 'bottom'), restoreRect: layoutRect, hiddenRect: layoutRect }, 'edge', 'restoreRect', 'hiddenRect');
+const layoutWindow = obj({
+  title: str, processName: str, className: str, occurrence: num, rect: layoutRect, placementRect: layoutRect,
+  minimized: bool, maximized: bool, topmost: bool, monitorId: str, zIndex: num, edgeHidden: layoutEdgeHidden,
+}, 'title', 'processName', 'className', 'rect', 'minimized', 'maximized', 'topmost');
+const windowLayouts = list(obj({
+  id: text, name: text, capturedAt: num, shortcut: str, windows: list(layoutWindow),
+}), 'id');
 const action = obj({ kind: text, value: str }, 'kind');
 const modifierActions = list(obj({ modifiers, action }, 'modifiers', 'action'));
 const triggers = list(obj({ trigger, action, modifierActions, cooldownMs: num, hoverDelayMs: num }, 'trigger', 'action'), 'trigger');
@@ -116,7 +126,8 @@ function copySettings(value: unknown, version: number, strict: boolean): AppSett
       gestures: list(obj({ id: text, name: str, enabled: bool, builtin: bool, mode: oneOf('action', 'region-screenshot'),
         action, modifierActions, samples: list(list(obj({ x: num, y: num }, 'x', 'y'))) }, 'id'), 'id'),
     }),
-  } satisfies Record<keyof AppSettings, Rule>;
+    windowLayouts,
+  } satisfies Record<keyof AppSettings, Rule> & { windowLayouts: Rule };
   return copyShape(value, obj(shape), strict) as AppSettings;
 }
 
@@ -125,7 +136,14 @@ function checkSize(value: string): void {
   if (value.length > MAX_CONFIG_IMPORT_BYTES || bytes(value) > MAX_CONFIG_IMPORT_BYTES) throw new ConfigSafetyError('tooLarge');
 }
 
-function normalizeImport(value: unknown): { settings: AppSettings; legacy: boolean } {
+export interface ImportedConfig {
+  settings: AppSettings;
+  legacy: boolean;
+  /** Present when the file explicitly carries layouts, including an empty list. */
+  layouts?: WindowLayoutSnapshot[];
+}
+
+function normalizeImport(value: unknown): ImportedConfig {
   if (!record(value)) return invalid();
   const version = Object.hasOwn(value, 'schemaVersion') ? value.schemaVersion : 0;
   if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 0) return invalid();
@@ -147,10 +165,12 @@ function normalizeImport(value: unknown): { settings: AppSettings; legacy: boole
              typeof selected.edgeHide?.enabled !== 'boolean') invalid();
   const settings = retainSavedGestureSamples(normalizeSettings(selected), selected);
   checkSize(JSON.stringify(settings));
-  return { settings, legacy };
+  const hasLayouts = Object.hasOwn(value, 'windowLayouts');
+  const layouts = hasLayouts ? normalizeWindowLayouts((selected as unknown as RecordValue).windowLayouts) : undefined;
+  return { settings, legacy, ...(hasLayouts ? { layouts } : {}) };
 }
 
-export async function readConfigImport(raw: unknown): Promise<{ settings: AppSettings; legacy: boolean }> {
+export async function readConfigImport(raw: unknown): Promise<ImportedConfig> {
   if (typeof Blob !== 'undefined' && raw instanceof Blob) {
     if (raw.size > MAX_CONFIG_IMPORT_BYTES) throw new ConfigSafetyError('tooLarge');
     try { raw = new TextDecoder('utf-8', { fatal: true }).decode(await raw.arrayBuffer()); }
@@ -202,12 +222,15 @@ export interface ConfigBackup {
   at: number;
   operation: BackupOperation;
   settings: AppSettings;
+  /** Layouts are optional for backward compatibility with pre-layout backups. */
+  layouts?: WindowLayoutSnapshot[];
 }
 
-export function createConfigBackup(current: AppSettings, operation: BackupOperation, at = Date.now()): ConfigBackup {
+export function createConfigBackup(current: AppSettings, operation: BackupOperation, at = Date.now(), layouts = loadWindowLayouts()): ConfigBackup {
   const settings = copySettings(current, SETTINGS_SCHEMA_VERSION, false);
-  checkSize(JSON.stringify(settings));
-  return { at, operation, settings };
+  const normalizedLayouts = normalizeWindowLayouts(layouts);
+  checkSize(JSON.stringify({ settings, layouts: normalizedLayouts }));
+  return { at, operation, settings, layouts: normalizedLayouts };
 }
 
 export function validateConfigBackup(value: unknown): ConfigBackup {
@@ -218,7 +241,8 @@ export function validateConfigBackup(value: unknown): ConfigBackup {
     ? copySettings(value.settings, SETTINGS_SCHEMA_VERSION, true)
     : normalizeImport(value.settings).settings;
   if (current && Object.keys(groups).some(group => groups[group as ConfigGroup].some(key => !Object.hasOwn(settings, key)))) invalid();
-  return createConfigBackup(settings, value.operation as BackupOperation, Number(value.at));
+  const layouts = Object.hasOwn(value, 'layouts') ? normalizeWindowLayouts(value.layouts) : [];
+  return createConfigBackup(settings, value.operation as BackupOperation, Number(value.at), layouts);
 }
 
 export function validateConfigHistory(value: unknown): ConfigBackup[] {

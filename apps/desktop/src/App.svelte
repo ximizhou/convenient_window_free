@@ -56,6 +56,7 @@
   import appPackage from "../package.json";
   import { disposeLayoutHotkeys, initLayoutHotkeys } from "./layout-hotkeys";
   import { filterLayoutWindows, loadLayoutExclusions } from "./window-layout-exclusions";
+  import { loadWindowLayouts, saveWindowLayouts, type WindowLayoutSnapshot } from "./window-layout-store";
   import { loadNavigationPreferences, normalizeNavigationPreferences, saveNavigationPreferences, type NavigationFeatureId, type NavigationPreferences } from "./navigation-preferences";
   import type { Language, UiKey } from "./i18n";
   import type {
@@ -1585,21 +1586,35 @@
     syncHotzoneEditor();
     selectGesture(settings.mouseGestures.gestures[0]?.id ?? '');
   }
-  async function applyReplacement(next: AppSettings): Promise<boolean> {
+  async function applyReplacement(next: AppSettings, importedLayouts?: WindowLayoutSnapshot[]): Promise<boolean> {
     const release = configSync?.hold();
+    const previousLayouts = importedLayouts === undefined ? undefined : loadWindowLayouts();
     try {
-      if (!(await savePreparedSettings(next))) return false;
+      if (importedLayouts !== undefined) saveWindowLayouts(importedLayouts);
+      if (!(await savePreparedSettings(next))) {
+        if (previousLayouts !== undefined) {
+          try { saveWindowLayouts(previousLayouts); } catch { /* Keep the current storage if rollback is unavailable. */ }
+        }
+        return false;
+      }
       dismissUndo();
       settings = next;
       refreshEditors();
       feedback.sent(helper.sendConfig(next));
+      if (importedLayouts !== undefined) lastMessage = "configImportedWithLayouts";
       return true;
+    } catch (error) {
+      if (previousLayouts !== undefined) {
+        try { saveWindowLayouts(previousLayouts); } catch { /* Keep the applied settings if storage cannot roll back. */ }
+      }
+      throw error;
     } finally { release?.(); }
   }
   async function exportSettings(): Promise<void> {
     flushContinuousSettings();
     try {
-      lastMessage = await host.exportSettings(normalizeSettings(settings)) ? "configExported" : "configExportCancelled";
+      const bundle = { ...normalizeSettings(settings), windowLayouts: loadWindowLayouts() };
+      lastMessage = await host.exportSettings(bundle) ? "configExported" : "configExportCancelled";
     } catch (error) {
       lastMessage = format(ui("configExportFailed"), { error: error instanceof Error ? error.message : String(error) });
     }

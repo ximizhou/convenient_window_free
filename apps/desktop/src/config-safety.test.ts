@@ -15,6 +15,21 @@ describe('shared settings import safety', () => {
     expect(changedConfigGroups(current, result.settings)).toEqual([]);
   });
 
+  it('round-trips optional window layouts and their shortcuts through the import boundary', async () => {
+    const current = freshDefaultConfig();
+    const bundle = {
+      ...current,
+      windowLayouts: [{
+        id: 'layout-work', name: 'Work', capturedAt: 123, shortcut: 'Ctrl+Alt+1', windows: [{
+          title: 'Editor', processName: 'code.exe', className: 'Code',
+          rect: { left: 0, top: 0, right: 800, bottom: 600 }, minimized: false, maximized: false, topmost: false,
+        }],
+      }],
+    };
+    const result = await readConfigImport(bundle);
+    expect(result.layouts).toEqual(bundle.windowLayouts);
+  });
+
   it('migrates a real v2 fixture and an unversioned wheel binding', async () => {
     const fixture = JSON.parse(readFileSync(new URL('../../../tests/fixtures/config-contract.json', import.meta.url), 'utf8'));
     const result = await readConfigImport(fixture.input);
@@ -42,6 +57,7 @@ describe('shared settings import safety', () => {
       { ...current, edgeHide: { ...current.edgeHide, excludedApps: [42] } },
       { ...current, hotzones: [current.hotzones[0], current.hotzones[0]] },
       { ...current, ocr: { ...current.ocr, extra: true } },
+      { ...current, windowLayouts: [{ id: 'layout', name: 'Layout', capturedAt: 1, windows: [], extra: true }] },
       { ...current, connection: { password: 'secret' } },
     ]) await expect(readConfigImport(broken)).rejects.toMatchObject({ code: 'invalidConfig' });
   });
@@ -63,6 +79,12 @@ describe('shared settings import safety', () => {
     expect(changedConfigGroups(current, next)).toEqual(['hotzones', 'ocr']);
     expect(addsConfigCommand(current, next)).toBe(true);
     expect(addsConfigCommand(next, current)).toBe(false);
+  });
+
+  it('includes layouts in the local backup used before an import or reset', () => {
+    const backup = createConfigBackup(freshDefaultConfig(), 'import', 10, [{ id: 'layout-1', name: 'Work', capturedAt: 1, windows: [] }]);
+    expect(backup.layouts).toEqual([{ id: 'layout-1', name: 'Work', capturedAt: 1, windows: [] }]);
+    expect(validateConfigHistory([backup])).toEqual([backup]);
   });
 });
 

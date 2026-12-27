@@ -313,6 +313,7 @@
   <div class="window-layouts-intro">
     <div>
       <p>{text("windowLayoutsDescription")}</p>
+      <small class="window-layouts-backup-hint">{text("windowLayoutsBackupHint")}</small>
     </div>
     <button class="apply layout-capture" disabled={!connected || !supported || Boolean(busy) || shortcutBusy} on:click={captureLayout} type="button">
       <span aria-hidden="true">＋</span>{busy === "capture" ? text("windowLayoutsRecording") : text("windowLayoutsRecord")}
@@ -438,6 +439,7 @@
   .window-layouts-panel { gap: 14px; }
   .window-layouts-intro { align-items: center; gap: 12px; }
   .window-layouts-intro p { max-width: 32em; margin: 0; line-height: 1.5; }
+  .window-layouts-backup-hint { display: block; max-width: 32em; margin-top: 4px; color: var(--faint); line-height: 1.4; }
   .layout-capture, .layout-restore {
     border: 1px solid var(--accent-line);
     border-radius: var(--radius-sm);

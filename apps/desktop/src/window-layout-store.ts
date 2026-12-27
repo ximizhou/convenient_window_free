@@ -71,22 +71,24 @@ export function onWindowLayoutsChanged(listener: (layouts: WindowLayoutSnapshot[
 
 export function loadWindowLayouts(): WindowLayoutSnapshot[] {
   const stored = loadHostValue<unknown>(WINDOW_LAYOUTS_KEY);
-  if (!Array.isArray(stored)) return [];
-  return stored
-    .map((item, index) => normalizeSnapshot(item, index))
-    .filter((item): item is WindowLayoutSnapshot => item !== null)
-    .slice(0, MAX_LAYOUTS);
+  return normalizeWindowLayouts(stored);
 }
 
 export function saveWindowLayouts(value: WindowLayoutSnapshot[]): void {
-  const normalized = value
-    .map((item, index) => normalizeSnapshot(item, index))
-    .filter((item): item is WindowLayoutSnapshot => item !== null)
-    .slice(0, MAX_LAYOUTS);
+  const normalized = normalizeWindowLayouts(value);
   saveHostValue(WINDOW_LAYOUTS_KEY, normalized);
   // Some host stores swallow a failed write. Do not offer undo for a write that did not stick.
   if (JSON.stringify(loadWindowLayouts()) !== JSON.stringify(normalized)) throw new Error("Window layouts were not saved");
   listeners.forEach((listener) => listener(normalized));
+}
+
+/** Normalize local or imported layout data with the same storage limits. */
+export function normalizeWindowLayouts(value: unknown): WindowLayoutSnapshot[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item, index) => normalizeSnapshot(item, index))
+    .filter((item): item is WindowLayoutSnapshot => item !== null)
+    .slice(0, MAX_LAYOUTS);
 }
 
 export interface LayoutUndo {
