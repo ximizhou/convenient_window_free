@@ -241,8 +241,17 @@ export function validateConfigBackup(value: unknown): ConfigBackup {
     ? copySettings(value.settings, SETTINGS_SCHEMA_VERSION, true)
     : normalizeImport(value.settings).settings;
   if (current && Object.keys(groups).some(group => groups[group as ConfigGroup].some(key => !Object.hasOwn(settings, key)))) invalid();
-  const layouts = Object.hasOwn(value, 'layouts') ? normalizeWindowLayouts(value.layouts) : [];
-  return createConfigBackup(settings, value.operation as BackupOperation, Number(value.at), layouts);
+  // 旧版本备份没有布局字段。保留字段缺失状态，恢复旧备份时不会误清空当前布局。
+  const hasLayouts = Object.hasOwn(value, 'layouts');
+  const layouts = hasLayouts ? normalizeWindowLayouts(value.layouts) : undefined;
+  const backup: ConfigBackup = {
+    at: Number(value.at),
+    operation: value.operation as BackupOperation,
+    settings,
+    ...(hasLayouts ? { layouts } : {}),
+  };
+  checkSize(JSON.stringify(backup));
+  return backup;
 }
 
 export function validateConfigHistory(value: unknown): ConfigBackup[] {

@@ -86,6 +86,13 @@ describe('shared settings import safety', () => {
     expect(backup.layouts).toEqual([{ id: 'layout-1', name: 'Work', capturedAt: 1, windows: [] }]);
     expect(validateConfigHistory([backup])).toEqual([backup]);
   });
+
+  it('keeps old backups layout-neutral instead of clearing current layouts on restore', () => {
+    const current = freshDefaultConfig();
+    const oldBackup = { at: 10, operation: 'import', settings: current };
+    const [validated] = validateConfigHistory([oldBackup]);
+    expect(validated).not.toHaveProperty('layouts');
+  });
 });
 
 describe('local backup before replacement', () => {
