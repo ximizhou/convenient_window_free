@@ -1,7 +1,7 @@
 {
   "name": "convenient-window-desktop",
   "private": true,
-  "version": "0.6.17",
+  "version": "0.6.18",
   "description": "Convenient Window desktop app for hot corners, edge hiding, window layouts, and mouse gestures on Windows 11",
   "type": "module",
   "engines": {

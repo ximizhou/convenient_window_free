@@ -945,7 +945,7 @@ test('package and native asset versions agree without install hooks', () => {
   for (const k of ['preinstall', 'install', 'postinstall', 'prepare'])
     assert.equal(metadata.scripts[k], undefined);
   assert.equal(metadata.name, 'dsh-convenient-window');
-  assert.equal(metadata.version, '0.3.8');
+  assert.equal(metadata.version, '0.3.9');
 });
 test('limits installation to the reviewed DSH prereleases', () => {
   const supported = [

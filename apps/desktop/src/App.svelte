@@ -58,6 +58,7 @@
   import { filterLayoutWindows, loadLayoutExclusions } from "./window-layout-exclusions";
   import { loadWindowLayouts, saveWindowLayouts, type WindowLayoutSnapshot } from "./window-layout-store";
   import { loadNavigationPreferences, normalizeNavigationPreferences, saveNavigationPreferences, type NavigationFeatureId, type NavigationPreferences } from "./navigation-preferences";
+  import { applyPaletteAttribute, DARK_PALETTE_KEY, LIGHT_PALETTE_KEY, normalizePalette, readPalette, savePalette, type PaletteId } from "./color-palette";
   import type { Language, UiKey } from "./i18n";
   import type {
     ActionKind, AppSettings, DisplayInfo, Edge, HelperPlatformInfo, HelperStatus, HotzoneAction,
@@ -444,10 +445,29 @@
   type Theme = "dark" | "light";
   const THEME_KEY = "convenient-window-theme";
   let theme: Theme = "dark";
+  let lightPalette: PaletteId = "classic";
+  let darkPalette: PaletteId = "classic";
   function applyTheme(value: Theme, persistChoice = true): void {
     theme = value;
     document.documentElement.dataset.theme = value;
+    applyPaletteAttribute(value, lightPalette, darkPalette);
     if (persistChoice) { try { localStorage.setItem(THEME_KEY, value); configSync?.saved(); } catch { /* 忽略隐私模式写入失败 */ } }
+  }
+  function initPalettes(): void {
+    lightPalette = readPalette(LIGHT_PALETTE_KEY);
+    darkPalette = readPalette(DARK_PALETTE_KEY);
+    applyPaletteAttribute(theme, lightPalette, darkPalette);
+  }
+  function setPalette(kind: "light" | "dark", event: Event): void {
+    const value = normalizePalette((event.currentTarget as HTMLSelectElement).value);
+    if (kind === "light") {
+      lightPalette = value;
+      savePalette(LIGHT_PALETTE_KEY, value);
+    } else {
+      darkPalette = value;
+      savePalette(DARK_PALETTE_KEY, value);
+    }
+    applyPaletteAttribute(theme, lightPalette, darkPalette);
   }
   function initTheme(): void {
     let stored: string | null = null;
@@ -531,6 +551,7 @@
   $: detectingDisplays = runtimeState === "running" && !displayReady;
 
   onMount(() => {
+    initPalettes();
     initTheme();
     initLanguage();
     // 冷启动补一次 draft 同步：selectedGestureId 初值指向 gestures[0]（默认"向上 · 复制"，
@@ -2001,6 +2022,13 @@
               <NavigationComposer preferences={navigation} label={navigationLabel} description={navigationDescription} {ui} onChange={applyNavigationPreferences} onOpen={openNavigationFeature} />
               <div class="global-settings">
                 <div class="language-setting"><h2>{ui("language")}</h2><select aria-label={ui("language")} bind:value={language} on:change={setLanguage}><option value="zh-CN">{ui("chinese")}</option><option value="en-US">{ui("english")}</option></select></div>
+                <section class="palette-setting" aria-label={ui("colorPalette")}>
+                  <div class="palette-setting-heading"><div><h2>{ui("colorPalette")}</h2><p>{ui("colorPaletteDescription")}</p></div></div>
+                  <div class="palette-setting-grid">
+                    <label><span>{ui("dayPalette")}</span><select aria-label={ui("dayPalette")} value={lightPalette} on:change={(event) => setPalette("light", event)}><option value="classic">{ui("paletteOriginal")}</option><option value="mist">{ui("paletteMist")}</option><option value="silver">{ui("paletteSilver")}</option><option value="warm">{ui("paletteWarm")}</option></select></label>
+                    <label><span>{ui("nightPalette")}</span><select aria-label={ui("nightPalette")} value={darkPalette} on:change={(event) => setPalette("dark", event)}><option value="classic">{ui("paletteOriginal")}</option><option value="mist">{ui("paletteNightMist")}</option><option value="silver">{ui("paletteDeepTeal")}</option><option value="warm">{ui("paletteDeepPlum")}</option></select></label>
+                  </div>
+                </section>
                 <section class="permission-settings" aria-label={ui("runtimePermission")}>
                   {#if host.getStartup}
                     <label class="permission-toggle login-toggle">
