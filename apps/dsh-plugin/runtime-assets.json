@@ -2,7 +2,7 @@
   "version": "0.6.18",
   "sourceKind": "github-release",
   "sourceRepository": "https://github.com/ximizhou/convenient_window_free",
-  "sourceCommit": "d84a29adb2ab1e99fdafa650486a4610379ee585",
+  "sourceCommit": "3d74cbdc122d7389d469052f3ada0dbcd781c9f6",
   "platform": "win32-x64",
   "files": [
     {
