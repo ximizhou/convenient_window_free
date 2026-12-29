@@ -19,8 +19,8 @@
   type RowSet = Record<ComposerRow, OptionalNavigationFeatureId[]>;
   type Point = { x: number; y: number };
 
-  const ROW_HEIGHT = 54;
-  const ROW_CAPTION = 16;
+  const ROW_HEIGHT = 50;
+  const ROW_CAPTION = 20;
   const ROW_GROUP_GAP = 8;
   const DRAG_THRESHOLD = 4;
   const REJECT_HOLD_MS = 720;
@@ -48,8 +48,8 @@
   // If all optional entries are hidden, the spare row still needs to fit.
   let sizingSlots = $derived(Math.max(MAX_ACTIVE, hiddenItems.length + (dragging && pointerSource && activeItems.includes(pointerSource) ? 1 : 0)));
   let layoutWidth = $derived(Math.max(clientWidth, 220));
-  let bubbleSize = $derived(Math.min(46, (layoutWidth - 5 * (sizingSlots - 1) - 10) / sizingSlots));
-  let slotGap = $derived(Math.min(10, Math.max(5, (layoutWidth - bubbleSize * sizingSlots - 10) / (sizingSlots - 1))));
+  let bubbleSize = $derived(Math.min(40, (layoutWidth - 5 * (sizingSlots - 1) - 10) / sizingSlots));
+  let slotGap = $derived(Math.min(14, Math.max(5, (layoutWidth - bubbleSize * sizingSlots - 10) / (sizingSlots - 1))));
   let stageHeight = $derived(ROW_CAPTION * 2 + ROW_HEIGHT * 2 + ROW_GROUP_GAP);
   let activeFull = $derived(activeItems.length >= MAX_ACTIVE);
   let rejected = $derived(rejectRow === "active");
@@ -83,7 +83,7 @@
     const safeCount = Math.max(count, 1);
     const contentWidth = safeCount * bubbleSize + Math.max(0, safeCount - 1) * slotGap;
     const start = Math.max(0, (layoutWidth - contentWidth) / 2);
-    return { x: start + Math.max(0, slot) * (bubbleSize + slotGap), y: rowTop(row) + (ROW_HEIGHT - bubbleSize) / 2 };
+    return { x: Math.round(start + Math.max(0, slot) * (bubbleSize + slotGap)), y: rowTop(row) + (ROW_HEIGHT - bubbleSize) / 2 };
   }
 
   function rowAt(point: Point): ComposerRow | null {
@@ -365,27 +365,38 @@
 </section>
 
 <style>
-  .navigation-composer { display: grid; gap: 9px; width: 100%; margin-bottom: 10px; color: var(--ink); }
-  .composer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .navigation-composer {
+    display: grid; gap: 10px; width: 100%; margin-bottom: var(--settings-gap);
+    padding: var(--settings-inset); color: var(--ink); border-radius: var(--radius-lg); background: var(--panel);
+  }
+  @media (max-height: 639px) {
+    .navigation-composer { gap: 5px; padding-block: 7px; }
+  }
+  .composer-head { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; }
+  .composer-head-copy { display: contents; }
   .composer-head-copy > span { display: block; color: var(--ink); font-size: var(--fs-lg); font-weight: 620; letter-spacing: -.01em; }
-  .composer-head-copy > p { margin: 5px 0 0; color: var(--muted); font-size: var(--fs-sm); line-height: 1.55; }
-  .composer-capacity { display: inline-flex; flex: none; align-items: baseline; gap: 1px; padding: 3px 9px 4px; border: 1px solid var(--line); border-radius: 999px; background: color-mix(in srgb, var(--panel) 78%, var(--surface)); color: var(--faint-text); font-size: var(--fs-2xs); font-variant-numeric: tabular-nums; transition: border-color var(--dur-base) ease, background var(--dur-base) ease; }
-  .composer-capacity b { color: var(--accent-soft); font-size: var(--fs-sm); font-weight: 660; }
-  .composer-capacity i { font-style: normal; opacity: .72; }
-  .composer-capacity.full { border-color: color-mix(in srgb, var(--accent-line) 62%, var(--line)); background: color-mix(in srgb, var(--accent-bg) 55%, var(--panel)); }
+  .composer-head-copy > p { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: var(--fs-sm); line-height: 1.4; }
+  .composer-capacity {
+    grid-area: 1 / 2; display: inline-flex; align-items: baseline; gap: 2px; padding: 3px 9px;
+    background: var(--surface); border-radius: var(--radius-pill); font-size: var(--fs-sm);
+    font-variant-numeric: tabular-nums; color: var(--muted);
+  }
+  .composer-capacity b { font-weight: 600; }
+  .composer-capacity i { font-style: normal; }
+  .composer-capacity.full { background: var(--accent-bg); color: var(--accent-soft); }
 
   .composer-stage { position: relative; width: 100%; height: var(--stage-height); min-height: var(--stage-height); }
   .composer-stage:has(.composer-bubble-button:hover),
   .composer-stage:has(.composer-bubble-button:focus-visible) { z-index: 30; }
   .composer-layer { position: absolute; top: var(--layer-top); left: 0; right: 0; }
   .composer-caption { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; height: var(--row-caption); margin: 0; }
-  .composer-caption > span { color: var(--faint-text); font-size: var(--fs-3xs); font-weight: 650; letter-spacing: .08em; text-transform: uppercase; }
-  .composer-caption > em { color: var(--faint-text); font-size: var(--fs-3xs); font-style: normal; letter-spacing: .01em; white-space: nowrap; transition: color var(--dur-fast) ease; }
+  .composer-caption > span { color: var(--muted); font-size: var(--fs-sm); font-weight: 500; }
+  .composer-caption > em { color: var(--faint-text); font-size: var(--fs-xs); font-style: normal; white-space: nowrap; transition: color var(--dur-fast) ease; }
   .composer-caption > em.alert { color: var(--danger); font-weight: 620; }
 
-  .composer-tray { position: relative; display: flex; align-items: center; justify-content: center; height: var(--row-height); border-radius: 18px; transition: border-color var(--dur-base) ease, background var(--dur-base) ease, box-shadow var(--dur-mid) ease; }
-  .composer-tray-active { border: 1px solid color-mix(in srgb, var(--accent-line) 46%, var(--line)); background: linear-gradient(180deg, color-mix(in srgb, var(--accent-bg) 74%, var(--surface)), color-mix(in srgb, var(--accent-bg) 26%, var(--surface))); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .32), 0 1px 2px rgba(15, 23, 42, .04); }
-  .composer-tray-hidden { border: 1px dashed color-mix(in srgb, var(--line-strong) 62%, transparent); background: color-mix(in srgb, var(--surface) 58%, transparent); }
+  .composer-tray { position: relative; display: flex; align-items: center; justify-content: center; height: var(--row-height); border-radius: var(--radius-lg); transition: border-color var(--dur-base) ease, background var(--dur-base) ease, box-shadow var(--dur-mid) ease; }
+  .composer-tray-active { border: 1px solid transparent; background: var(--accent-bg); }
+  .composer-tray-hidden { background: var(--surface); }
   .composer-tray-active.rejected { border-color: color-mix(in srgb, var(--danger) 64%, transparent); background: linear-gradient(180deg, color-mix(in srgb, var(--danger-bg) 88%, var(--surface)), color-mix(in srgb, var(--danger-bg) 30%, var(--surface))); box-shadow: 0 0 0 1px color-mix(in srgb, var(--danger) 24%, transparent), 0 0 20px color-mix(in srgb, var(--danger) 24%, transparent), inset 0 1px 0 rgba(255, 255, 255, .28); animation: composer-reject-pulse 640ms var(--ease-out); }
   .composer-empty { color: var(--faint-text); font-size: var(--fs-xs); letter-spacing: .02em; pointer-events: none; }
 
@@ -409,19 +420,19 @@
     border: 1px solid color-mix(in srgb, var(--line-strong) 68%, transparent);
     border-radius: 50%;
     background: linear-gradient(180deg, var(--chip-a), var(--chip-b));
-    color: var(--muted);
     cursor: grab;
     touch-action: none;
     user-select: none;
-    box-shadow: 0 1px 1px rgba(15, 23, 42, .05), 0 6px 14px rgba(15, 23, 42, .07), inset 0 1px 0 rgba(255, 255, 255, .5);
+    color: var(--accent-soft);
+    box-shadow: 0 2px 4px var(--line), var(--highlight);
     transition: color var(--dur-fast) ease, border-color var(--dur-fast) ease, box-shadow var(--dur-base) ease, transform var(--dur-base) ease, background var(--dur-base) ease;
   }
   .composer-bubble-button:hover, .composer-bubble-button:focus-visible { color: var(--accent-soft); border-color: color-mix(in srgb, var(--accent-line) 72%, var(--line)); box-shadow: 0 8px 20px rgba(15, 23, 42, .12), 0 0 0 3px color-mix(in srgb, var(--accent-line) 20%, transparent), inset 0 1px 0 rgba(255, 255, 255, .55); outline: none; }
   .composer-bubble.dragging .composer-bubble-button { cursor: grabbing; color: var(--accent-soft); transform: scale(1.06); box-shadow: 0 18px 34px rgba(15, 23, 42, .22), 0 0 0 1px color-mix(in srgb, var(--accent-line) 42%, transparent), inset 0 1px 0 rgba(255, 255, 255, .55); }
   .composer-bubble.rejected .composer-bubble-button { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 58%, transparent); box-shadow: 0 18px 34px rgba(15, 23, 42, .2), 0 0 0 2px color-mix(in srgb, var(--danger) 52%, transparent), 0 0 24px color-mix(in srgb, var(--danger) 30%, transparent), inset 0 1px 0 rgba(255, 255, 255, .4); }
-  .composer-bubble.dim .composer-bubble-button { background: linear-gradient(180deg, var(--chip-dim-a), var(--chip-dim-b)); box-shadow: 0 1px 1px rgba(15, 23, 42, .03), inset 0 1px 0 rgba(255, 255, 255, .3); }
+  .composer-bubble.dim:not(.dragging) .composer-bubble-button:not(:hover, :focus-visible) { color: var(--muted); background: linear-gradient(180deg, var(--chip-dim-a), var(--chip-dim-b)); box-shadow: 0 1px 1px rgba(15, 23, 42, .03), inset 0 1px 0 rgba(255, 255, 255, .3); }
 
-  /* 图标与左下角底部页签共用同一份 NavGlyph；这里只按 46px 气泡等比放大，形状不变。 */
+  /* 图标与左下角底部页签共用同一份 NavGlyph；这里只按气泡尺寸等比缩放。 */
   .composer-bubble-button :global(.nav-icon-svg) { width: min(20px, 62%); height: min(20px, 62%); }
 
   .composer-placeholder { z-index: 1; border: 1.5px dashed color-mix(in srgb, var(--accent) 68%, transparent); background: color-mix(in srgb, var(--accent-bg) 62%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-line) 46%, transparent), 0 0 0 4px color-mix(in srgb, var(--accent-line) 10%, transparent); pointer-events: none; transition: transform var(--dur-mid) var(--ease-out); }
@@ -433,8 +444,7 @@
   /* 拖拽时提示条会挡住落点和红色反馈，先收起。 */
   .composer-stage.dragging .composer-tooltip { opacity: 0; visibility: hidden; }
 
-  .composer-status { margin: 0; color: var(--faint-text); font-size: var(--fs-xs); line-height: 1.5; transition: color var(--dur-fast) ease; }
-  .composer-status::before { content: ""; display: inline-block; width: 5px; height: 5px; margin-right: 6px; border-radius: 50%; background: color-mix(in srgb, var(--faint) 70%, transparent); vertical-align: 1px; }
+  .composer-status { margin: 0; color: var(--muted); font-size: var(--fs-sm); line-height: 1.4; }
 
   @keyframes composer-reject-pulse {
     0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--danger) 0%, transparent), inset 0 1px 0 rgba(255, 255, 255, .28); }

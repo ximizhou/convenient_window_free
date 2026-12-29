@@ -38,10 +38,11 @@
       if (!open) {
         drawer.scrollTop = 0;
       } else if (open === section) {
-        const top = drawer.getBoundingClientRect().top;
-        const start = list.getBoundingClientRect().top;
+        const { top, bottom } = drawer.getBoundingClientRect();
         const rect = open.getBoundingClientRect();
-        drawer.scrollTop += Math.max(start - top - 4, Math.min(rect.top - top, rect.bottom - top - drawer.clientHeight + 8));
+        // Reveal the form without scrolling a short section out from under the pointer.
+        if (rect.top < top) drawer.scrollTop += rect.top - top;
+        else if (rect.bottom > bottom) drawer.scrollTop += Math.min(rect.top - top, rect.bottom - bottom + 8);
       }
     }
     list.addEventListener('toggle', reveal, true);
@@ -124,35 +125,103 @@
 </div>
 
 <style>
-  :global(.drawer.settings-drawer) { grid-template-rows: 43px minmax(0, 1fr); }
-  :global(.settings-drawer .drawer-head) { background: var(--panel); padding: 0 12px 0 17px; }
+  :global(.drawer.settings-drawer) {
+    --settings-inset: 14px;
+    --settings-icon: 26px;
+    --settings-row: clamp(39px, 8vh - 4px, 52px);
+    --settings-gap: 16px;
+    grid-template-rows: 52px minmax(0, 1fr);
+    background: color-mix(in srgb, var(--surface) 60%, var(--bg));
+  }
+  :global(.settings-drawer .drawer-head) { padding: 0 16px 0 20px; border: 0; background: transparent; }
   :global(.settings-drawer .drawer-heading) { display: flex; align-items: center; flex-wrap: wrap; gap: 0 12px; }
-  :global(.settings-drawer .drawer-body) { padding: 11px 16px env(safe-area-inset-bottom, 0px); overflow-anchor: none; }
-  .settings-groups { border-top: 1px solid var(--line-strong); padding: 1px 0 3px; }
-  .settings-groups:has(> :global(details[open])) { min-height: calc(100% + 9px); border-color: transparent; }
-  .settings-groups > :global(details) { position: relative; margin: 0; padding: 0; border: 0; }
-  .settings-groups > :global(details[open]) { padding-bottom: 12px; }
-  .settings-groups > :global(details + details)::before { content: ""; position: absolute; top: 0; left: 26px; right: 0; height: 1px; background: var(--line); }
+  :global(.settings-drawer .drawer-head .drawer-title) { font-size: var(--fs-xl); }
+  :global(.settings-drawer .close-drawer) {
+    width: 28px; height: 28px; border: 0; border-radius: 50%; background: var(--hover);
+  }
+  :global(.settings-drawer .close-drawer:hover) { background: var(--hover-strong); }
+  :global(.settings-drawer .drawer-body) {
+    padding: 2px 6px calc(var(--settings-gap) + env(safe-area-inset-bottom, 0px));
+    scrollbar-gutter: stable both-edges; overflow-anchor: none; container-type: inline-size;
+  }
+  @media (max-height: 639px) {
+    :global(.drawer.settings-drawer) {
+      --settings-inset: 11px;
+      --settings-icon: 23px;
+      --settings-gap: 8px;
+      grid-template-rows: 42px minmax(0, 1fr);
+    }
+    :global(.settings-drawer .drawer-head .drawer-title) { font-size: var(--fs-lg); }
+  }
+
+  .settings-groups { --icon-gap: 10px; }
+  .settings-groups:lang(en) { --icon-gap: 6px; --summary-size: var(--fs-md); }
+  @container (max-width: 305px) {
+    .settings-groups:lang(en) {
+      --settings-inset: 9px;
+      --settings-icon: 22px;
+      --icon-gap: 5px;
+      --summary-size: var(--fs-sm);
+      --value-size: var(--fs-xs);
+    }
+  }
+  .settings-groups > :global(details) {
+    position: relative; margin: 0; border: 0; padding: 0 var(--settings-inset); background: var(--panel);
+  }
+  .settings-groups > :global(details:first-child) { border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+  .settings-groups > :global(details:last-child) { border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+  .settings-groups > :global(details[open]) { padding-bottom: var(--settings-inset); }
+  .settings-groups > :global(details[open]:last-child > summary) { border-radius: 0; }
+  .settings-groups > :global(details + details)::before {
+    content: ""; position: absolute; inset: 0 0 auto calc(var(--settings-inset) + var(--settings-icon) + var(--icon-gap));
+    height: 1px; background: var(--line); pointer-events: none;
+  }
   .settings-groups > :global(details > summary) {
-    display: flex; align-items: center; gap: 9px; min-height: 37px; padding: 5px 1px;
-    font-size: var(--fs-md); line-height: 1.4; cursor: pointer; color: var(--muted); list-style: none;
+    display: flex; align-items: center; gap: var(--icon-gap); min-height: var(--settings-row);
+    margin-inline: calc(-1 * var(--settings-inset)); padding: 6px var(--settings-inset);
+    border-radius: inherit; font-size: var(--summary-size, calc(var(--fs-md) + 1px)); line-height: 1.35;
+    cursor: pointer; color: var(--muted); list-style: none;
   }
   .settings-groups > :global(details > summary::-webkit-details-marker) { display: none; }
-  .settings-groups > :global(details > summary:hover) { background: var(--hover); border-radius: 6px; }
+  .settings-groups > :global(details > summary:hover) { background: var(--hover); }
   .settings-groups :global(:is(summary,button,select):focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .settings-groups > :global(details > summary > b) { font-weight: 500; color: var(--ink); }
-  .settings-groups > :global(details > summary > svg:last-child) { color: var(--faint-text); }
-  .settings-groups > :global(details[open] > summary > svg:last-child) { transform: rotate(180deg); }
-  .settings-groups > :global(details[open] > summary > :is(b,svg:first-child)) { color: var(--accent-soft); font-weight: 600; }
-  .settings-groups:has(> :global(details[open])) > :global(details > summary) { min-height: 42px; }
-  .settings-groups :global(.group-value) { display: flex; gap: 6px; align-items: center; margin-left: auto; font-size: var(--fs-sm); text-align: right; }
-  .language-setting { display: flex; align-items: center; justify-content: space-between; min-height: 36px; }
-  .language-setting select { width: 116px; height: 30px; padding: 0 8px; background: var(--panel); color: var(--ink); border: 1px solid var(--line-strong); border-radius: 6px; }
-  fieldset { min-width: 0; border: 0; margin: 8px 0 0; padding: 0; }
+  .settings-groups > :global(details > summary > b) { font-weight: 500; color: var(--ink); text-wrap: balance; }
+  .settings-groups > :global(details > summary > svg:first-child) {
+    width: var(--settings-icon); height: var(--settings-icon); padding: 4px; border-radius: var(--radius-sm);
+    color: var(--button-text); background: var(--tile, var(--accent)); stroke-width: 2;
+  }
+  .appearance-settings { --tile: color-mix(in srgb, var(--accent) 68%, var(--danger)); }
+  .config-section { --tile: var(--amber); }
+  .display-settings { --tile: color-mix(in srgb, var(--green) 63%, var(--accent)); }
+  .access-settings { --tile: var(--faint); }
+  :global(:root[data-theme="dark"]) .settings-groups > :global(details > summary > svg:first-child) {
+    background: color-mix(in srgb, var(--tile, var(--accent)) 72%, var(--bg));
+  }
+  .settings-groups > :global(details > summary > svg:last-child) {
+    color: var(--faint); transform: rotate(-90deg); transition: transform var(--dur-base) var(--ease-out);
+  }
+  .settings-groups > :global(details[open] > summary > svg:last-child) { transform: rotate(0deg); }
+  .settings-groups > :global(details[open] > summary > b) { color: var(--accent-soft); }
+  @media (prefers-reduced-motion: reduce) {
+    .settings-groups > :global(details > summary > svg:last-child) { transition: none; }
+  }
+  .settings-groups :global(.group-value) {
+    display: flex; gap: 6px; align-items: center; margin-left: auto; font-size: var(--value-size, var(--fs-sm));
+    font-variant-numeric: tabular-nums; text-align: right; text-wrap: balance;
+  }
+  .settings-groups :global(.sync-fields :is(input,select)), .settings-groups :global(.sync-actions button) {
+    border-radius: var(--radius-sm); min-height: 32px;
+  }
+  .language-setting { display: flex; align-items: center; justify-content: space-between; min-height: 38px; }
+  .language-setting select {
+    width: 116px; height: 32px; padding: 0 9px; border: 0; border-radius: var(--radius);
+    background: var(--surface); color: var(--ink);
+  }
+  fieldset { min-width: 0; border: 0; margin: 12px 0 0; padding: 0; }
   legend { padding: 0 0 7px; }
   legend span { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--fs-sm); line-height: 18px; }
   .palette-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-  .palette-options button { display: grid; gap: 4px; min-width: 0; padding: 0; color: var(--muted); font-size: var(--fs-xs); background: none; border: 0; line-height: 1.5; overflow-wrap: anywhere; }
+  .palette-options button { display: grid; align-content: start; gap: 5px; min-width: 0; padding: 0; color: var(--muted); font-size: var(--fs-sm); background: none; border: 0; line-height: 1.5; overflow-wrap: anywhere; }
   .swatch.light { --tone: #3f6ee4; --paper: #fff; }
   .light.mist { --tone: #4f7ea8; }
   .light.silver { --tone: #368e91; }
@@ -164,7 +233,7 @@
   .pair { display: flex; }
   .pair i { width: 13px; height: 13px; border-radius: 50%; background: var(--tone); border: 1px solid var(--panel); box-shadow: 0 0 0 1px var(--line); }
   .pair .dark { margin-left: -2px; background: var(--paper); }
-  .patch { display: grid; grid-template-columns: 26% 1fr; height: 36px; position: relative; background: var(--paper); border: 1px solid var(--line-strong); border-radius: 6px; overflow: hidden; }
+  .patch { display: grid; grid-template-columns: 26% 1fr; height: 36px; position: relative; background: var(--paper); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); overflow: hidden; }
   .patch i { background: color-mix(in srgb, var(--tone) 19%, var(--paper)); }
   .patch i::before { content: ""; display: block; margin: 6px auto; width: 7px; height: 7px; border-radius: 50%; background: var(--tone); }
   .patch em { padding: 7px 6px; }
@@ -175,10 +244,12 @@
   button[aria-pressed=true] { color: var(--accent-soft); font-weight: 600; }
   button[aria-pressed=true] .patch { outline: 2px solid var(--accent); outline-offset: 1px; }
   .config-actions { display: flex; gap: 8px; margin: 6px 0 10px; }
-  .config-actions button, .reset-config { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 32px; font-size: var(--fs-sm); border-radius: 6px; padding: 4px 8px; }
-  .config-actions button { flex: 1; }
+  .config-actions button, .reset-config { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 34px; font-size: var(--fs-md); border-radius: var(--radius); padding: 4px 8px; }
+  .config-actions button { flex: 1; color: var(--accent-soft); background: var(--accent-bg); border: 0; }
+  .config-actions button:hover { background: var(--hover-strong); }
   .reset-config { color: var(--danger); border: 0; background: none; }
   .reset-config:hover { background: var(--danger-bg); }
+  .display-settings :global(.offline-profiles p) { margin-top: 0; font-size: var(--fs-sm); }
   .access-settings :global(.permission-settings) { border: 0; margin: 0; padding: 0; }
   .access-settings :global(.permission-heading), .access-settings :global(.permission-toggle) { min-height: 32px; }
   .access-settings :global(.permission-toggle), .access-settings :global(h2) { color: var(--ink); font-size: var(--fs-md); font-weight: 500; }
