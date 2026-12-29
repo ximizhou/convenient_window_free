@@ -975,6 +975,7 @@ test('limits installation to the reviewed DSH prereleases', () => {
     '0.3.0-rc.4',
     '0.3.0-rc.5',
     '0.4.0-rc.1',
+    '0.4.0-rc.2',
   ];
   assert.deepEqual(
     metadata.engines.dsh.split('||').map((v) => v.trim()),
