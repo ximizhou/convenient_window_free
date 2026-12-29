@@ -1,14 +1,22 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import { diagnosticLabels, type DiagnosticReport } from "./diagnostics";
 
   export let english = false;
   export let collect: () => DiagnosticReport | Promise<DiagnosticReport>;
   export let saveReport: ((json: string) => Promise<boolean>) | undefined = undefined;
 
+  let panel: HTMLElement;
   let report = "";
   let busy = false;
   let feedback: "copied" | "saved" | "downloadStarted" | "failed" | "copyFailed" | "saveFailed" | null = null;
   $: t = english ? diagnosticLabels.en : diagnosticLabels.zh;
+
+  function revealReport() {
+    if (!panel?.isConnected || !panel.contains(document.activeElement)) return;
+    const drawer = panel.closest(".drawer-body");
+    if (drawer) drawer.scrollTop = drawer.scrollHeight;
+  }
 
   async function generate(): Promise<void> {
     if (busy) return;
@@ -18,6 +26,8 @@
     try { report = JSON.stringify(await collect(), null, 2); }
     catch { feedback = "failed"; }
     finally { busy = false; }
+    await tick();
+    revealReport();
   }
 
   async function copy(): Promise<void> {
@@ -48,14 +58,15 @@
   }
 </script>
 
-<section class="diagnostics-panel" aria-label={t.title}>
+<section bind:this={panel} class="diagnostics-panel" aria-label={t.title}>
   <div class="diagnostics-heading">
-    <div><h3>{t.title}</h3><p>{t.description}</p></div>
+    <h3><slot />{t.title}</h3>
     <button class="quiet" type="button" on:click={generate} disabled={busy}>{busy ? t.loading : report ? t.refresh : t.generate}</button>
   </div>
+  {#if !report}<p class="diagnostics-description">{t.description}</p>{/if}
   {#if report}
     <p class="diagnostics-privacy">{t.privacy}</p>
-    <details>
+    <details on:toggle={revealReport}>
       <summary>{t.preview}</summary>
       <textarea aria-label={t.preview} readonly value={report} rows="9"></textarea>
     </details>
@@ -65,17 +76,21 @@
 </section>
 
 <style>
-  .diagnostics-panel { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); min-width: 0; text-align: left; }
-  .diagnostics-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-  h3 { margin: 0; color: var(--ink); font-size: var(--fs-md); }
-  p { margin: 5px 0 0; color: var(--faint-text); font-size: var(--fs-xs); line-height: 1.6; }
-  .diagnostics-heading button { flex: none; }
-  .diagnostics-privacy { margin: 12px 0; }
+  .diagnostics-panel { border-top: 1px solid var(--line); min-width: 0; text-align: left; }
+  .diagnostics-heading, h3 { display: flex; align-items: center; gap: 10px; }
+  .diagnostics-heading { justify-content: space-between; min-height: calc(var(--row-height, 48px) + 5px); }
+  h3 { margin: 0; color: var(--ink); font-size: var(--fs-md); font-weight: 500; }
+  h3 :global(svg) { color: var(--muted); }
+  p { margin: 5px 0 0; color: var(--muted); font-size: var(--fs-sm); line-height: 1.55; }
+  .diagnostics-description { margin: -3px 0 0 27px; }
+  .diagnostics-heading button { flex: none; padding: 4px 10px; min-height: 29px; color: var(--ink); font-size: var(--fs-sm); background: var(--panel); border-radius: var(--radius-xs); }
+  .diagnostics-heading button:hover { background: var(--surface); border-color: var(--faint); }
+  .diagnostics-privacy { margin: 0 0 8px; }
   details { min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
   summary { cursor: pointer; color: var(--muted); font-size: var(--fs-sm); }
   summary:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
   textarea { box-sizing: border-box; display: block; width: 100%; max-height: 300px; resize: vertical; margin: 10px 0 0; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius-xs); background: var(--panel); color: var(--muted); font: var(--fs-xs)/1.6 Consolas, monospace; overflow-wrap: anywhere; }
   .diagnostics-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   .diagnostics-feedback { color: var(--muted); }
-  @media (max-width: 480px) { .diagnostics-heading { flex-direction: column; gap: 8px; } }
+  .diagnostics-actions button { flex: 1; padding: 6px; border-radius: var(--radius-xs); }
 </style>

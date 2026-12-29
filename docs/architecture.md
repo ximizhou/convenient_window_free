@@ -176,7 +176,7 @@ The current schema v9 retains optional `ocr.pinOffset` (introduced in schema v8)
 
 ## Runtime Center
 
-The runtime center presents a compact running/off/starting/disconnected/error/missing state and two aligned grey master/helper cards with short descriptions. Permission controls are only in the top-right Settings panel. Technical platform, version, path and diagnostics data are in an initially collapsed details section. Errors and unknown permissions stay visible outside that section. Feature controls use the same lifecycle operation as the master switch. The login administrator-request preference is separate from the current helper permission state.
+The shared runtime center shows the current state, start/stop and connection test controls, separate master and helper status rows, and the latest action. A missing helper takes priority over routine controls. Technical details are collapsed by default with the helper version in the summary. Errors, unknown permissions and the diagnostics action remain visible. Permission controls belong in Settings. Feature controls use the same lifecycle operation as the master switch. The login administrator preference remains separate from the current helper permission.
 
 ## Helper Lifecycle
 

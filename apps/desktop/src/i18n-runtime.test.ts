@@ -172,7 +172,7 @@ it("keeps every rendered label switchable between Chinese and English", async ()
         await settle();
       };
       const runtimeStateText = () => document.querySelector('.status-rail strong[aria-live]').textContent.trim();
-      const recentActionText = () => document.querySelector('.status-rail strong').textContent.trim();
+      const recentActionText = () => document.querySelector('.runtime-recent').lastElementChild.textContent.trim();
       openPower();
       await emitOcr(1);
       assert.equal(runtimeStateText(), '已识别并复制 1 个字符');
