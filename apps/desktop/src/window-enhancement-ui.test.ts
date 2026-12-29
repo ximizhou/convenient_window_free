@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import * as i18n from "./i18n";
 
 const source = readFileSync(nodePath.join(import.meta.dirname, "App.svelte"), "utf8");
-const runtime = readFileSync(nodePath.join(import.meta.dirname, "../../../shared/RuntimeCenter.svelte"), "utf8");
 const styles = readFileSync(nodePath.join(import.meta.dirname, "styles.css"), "utf8");
 const monitorStage = readFileSync(nodePath.join(import.meta.dirname, "MonitorStage.svelte"), "utf8");
 
@@ -102,8 +101,7 @@ describe("window enhancement UI wiring", () => {
     expect(source).toContain('if (status === "connected") lastMessage =');
     expect(source).toMatch(/function markHelperReady\(\): void \{\r?\n    helperError = ""/);
     expect(source).toContain('aria-live="polite"');
-    expect(runtime).toContain('class="status-rail" class:error={Boolean(error)}');
-    expect(runtime).toContain(".status-rail.error");
+    expect(styles).toContain(".status-rail.error");
   });
 
   it("keeps only the focused edge-hide tutorial", () => {

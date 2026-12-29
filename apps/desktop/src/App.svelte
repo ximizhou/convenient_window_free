@@ -9,8 +9,6 @@
   import { dismissUndo, offerUndo } from '../../../shared/undo';
   import { SaveFeedback, type SaveState } from '../../../shared/save-feedback';
   import SettingsGroups from '../../../shared/SettingsGroups.svelte';
-  import RuntimeCenter from '../../../shared/RuntimeCenter.svelte';
-  import Icon from '../../../shared/SettingsIcon.svelte';
   import { ConfigSync, normalizeSyncSettings } from '../../../shared/config-sync';
   import { gestureDisplayName } from "./gesture-names";
   import { runtimeErrorKey } from "./runtime-error";
@@ -1740,7 +1738,7 @@
     <WorkspaceSplitter workspace={workspaceElement} {mode} controls="workspace-preview" label={ui("resizePanes")} resetLabel={ui("resetPaneWidth")} />
 
     {#if mode !== null}
-      <aside aria-label={mode === "usage" ? ui("usageDetailsTitle") : mode === "more" ? ui("settingsLabel") : navigationLabel(mode)} bind:this={drawerElement} class:gesture-drawer={mode === "gestures"} class:settings-drawer={mode === "more"} class:runtime-drawer={mode === "power"} class="drawer" in:fly={{ x: 16, duration: reducedMotion ? 0 : 180 }}>
+      <aside aria-label={mode === "usage" ? ui("usageDetailsTitle") : mode === "more" ? ui("settingsLabel") : navigationLabel(mode)} bind:this={drawerElement} class:gesture-drawer={mode === "gestures"} class:settings-drawer={mode === "more"} class="drawer" in:fly={{ x: 16, duration: reducedMotion ? 0 : 180 }}>
         <header class="drawer-head">
           <div class="drawer-heading"><h2 class="drawer-title">{mode === "usage" ? ui("usageDetailsTitle") : mode === "more" ? ui("settingsLabel") : mode === "hotzones" ? ui("hotzoneTitle") : mode === "gestures" ? ui("gestureHeading") : navigationLabel(mode)}</h2>
             {#if mode !== "usage" && saveFeedbackKey}
@@ -1748,7 +1746,7 @@
                 {ui(saveFeedbackKey)}
                 {#if saveFeedback === 'error'}<button type="button" on:click={() => persist()}>{ui('saveRetry')}</button>{/if}
               </div>
-            {:else}{#if mode !== "edge-hide" && mode !== "window-drag" && mode !== "floating-stash" && mode !== "usage" && mode !== "more" && mode !== "power"}<p>{mode === "hotzones" ? `${zoneLabel(selectedZone)} · S${Math.max(0, displays.findIndex((item) => item.id === selectedDisplayId)) + 1}` : mode === "gestures" ? ui("gestureSubtitle") : mode === "beautification" ? ui("beautificationSubtitle") : mode === "window-layouts" ? ui("windowLayoutsSubtitle") : mode === "startup" ? ui("startupDescription") : ui("powerSubtitle")}</p>{/if}{/if}
+            {:else}{#if mode !== "edge-hide" && mode !== "window-drag" && mode !== "floating-stash" && mode !== "usage" && mode !== "more"}<p>{mode === "hotzones" ? `${zoneLabel(selectedZone)} · S${Math.max(0, displays.findIndex((item) => item.id === selectedDisplayId)) + 1}` : mode === "gestures" ? ui("gestureSubtitle") : mode === "beautification" ? ui("beautificationSubtitle") : mode === "window-layouts" ? ui("windowLayoutsSubtitle") : mode === "startup" ? ui("startupDescription") : ui("powerSubtitle")}</p>{/if}{/if}
           </div>
           <div class="drawer-head-actions">
             {#if mode === "edge-hide"}
@@ -1985,23 +1983,36 @@
             {:else if mode === "usage"}
               <UsageDetails model={usageModel} {english} />
             {:else if mode === "power"}
-              <RuntimeCenter {ui} state={runtimeState} title={ui(runtimeLabelKey)} enabled={settings.enabled}
-                {helperStatus} {helperPlatform} capabilities={helperPlatform ? unavailableCapabilityText(helperPlatform) : ""}
-                version={helperInstallState.version} directory={helperInstallState.installDir ?? ui("helperInstallDirUnknown")}
-                recentAction={lastAction ? statusText(lastAction, english) : ui("statusNoAction")}
-                current={statusText(helperError, english) || renderedLastMessage} error={statusText(helperError, english)}
-                permissionUnknown={administratorModeSupported && helperElevated === null && settings.enabled}
-                notice={statusText(privilegeNotice, english)} powerActive={runtimePowerActive}
-                busy={switchingPrivilege || starting || stopping} {connectionTestState}
-                onPower={() => setPowerEnabled(!runtimePowerActive)} onTest={runConnectionTest}>
-                <svelte:fragment slot="tools">
-                  <button on:click={() => openHelperPage("repository")} type="button"><Icon name="arrow-up-right" size={15} />{ui("publicDownload")}</button>
-                  <button on:click={copyDiagnostics} type="button"><Icon name="copy" size={15} />{ui("diagnostics")}</button>
-                </svelte:fragment>
-                <DiagnosticsPanel {english} collect={collectDiagnostics} saveReport={host?.saveDiagnosticReport}>
-                  <Icon name="file-text" />
-                </DiagnosticsPanel>
-              </RuntimeCenter>
+              {#if !helperInstallState.installed}
+                <section class="helper-install-card">
+                  <div class="helper-install-copy">
+                    <h2>{ui("helperFilesMissing")}</h2>
+                    <p>{ui("helperNotRunnable")}</p>
+                  </div>
+                </section>
+              {/if}
+              <div class="power-summary" data-state={runtimeState}>
+                <div class="power-orb" class:on={runtimeState === "running"} class:warning={runtimeState === "missing" || runtimeState === "disconnected"} class:error={runtimeState === "error"} aria-hidden="true"><span></span></div>
+                <h2 aria-live="polite">{ui(runtimeLabelKey)}</h2>
+              </div>
+              <dl class="power-facts" aria-label={ui("currentState")}>
+                <div class="runtime-card"><dt>{ui("masterState")}</dt><dd><strong class:on={settings.enabled}>{settings.enabled ? ui("masterOn") : ui("masterOffState")}</strong><p>{ui("runtimeRulesBrief")}</p></dd></div>
+                <div class="runtime-card"><dt>{ui("helperSection")}</dt><dd><strong class:on={helperStatus === "connected"} class:warning={!helperInstallState.installed || (settings.enabled && helperStatus === "disconnected")}>{!helperInstallState.installed ? ui("runtimeHelperNotInstalled") : helperStatus === "connected" ? ui("connected") : helperStatus === "connecting" ? ui("connecting") : ui("disconnected")}</strong><p>{ui("runtimeHelperBrief")}</p></dd></div>
+              </dl>
+              {#if administratorModeSupported && helperElevated === null && settings.enabled}<p class="runtime-notice warning runtime-permission-warning" role="status">{ui("runtimePermissionUnknownHint")}</p>{/if}
+              {#if privilegeNotice}<p class="runtime-notice" role="status">{statusText(privilegeNotice, english)}</p>{/if}
+              {#if helperError}<div class="runtime-notice error" role="alert">{statusText(helperError, english)}</div>{:else if runtimeState === "disconnected"}<p class="runtime-notice warning" role="status">{ui("runtimeReconnectHint")}</p>{/if}
+              <div class="power-actions runtime-actions"><button class="apply" data-action={runtimePowerActive ? "stop" : "start"} disabled={switchingPrivilege || starting || stopping || (!runtimePowerActive && !helperInstallState.installed)} on:click={() => setPowerEnabled(!runtimePowerActive)} type="button">{runtimePowerActive ? ui("closeFeature") : ui("openFeature")}</button><button aria-live="polite" class:failed={connectionTestState === "failed"} class:success={connectionTestState === "success"} class:testing={connectionTestState === "testing"} class="quiet connection-test" disabled={helperStatus !== "connected" || connectionTestState === "testing"} on:click={runConnectionTest} type="button"><i aria-hidden="true"></i><span>{connectionTestState === "testing" ? ui("connectionTesting") : connectionTestState === "success" ? ui("connectionOk") : connectionTestState === "failed" ? ui("connectionFailed") : ui("connectionTest")}</span></button></div>
+              <details class="runtime-details">
+                <summary>{ui("runtimeDetails")}</summary>
+                <div class="runtime-details-body">
+                  {#if helperPlatform}<div class="runtime-platform"><span>{ui("runtimePlatform")}</span><p>{helperPlatform.system} · {helperPlatform.architecture}{helperPlatform.session ? ` · ${helperPlatform.session}` : ""}</p><p>{unavailableCapabilityText(helperPlatform)}</p></div>{/if}
+                  <div class="helper-meta"><span>{format(ui("helperVersion"), { version: helperInstallState.version })}</span><button on:click={() => openHelperPage("repository")} type="button">{ui("publicDownload")}</button><code>{helperInstallState.installDir ?? ui("helperInstallDirUnknown")}</code></div>
+                  <div class:error={Boolean(helperError)} class="status-rail"><div><span>{ui("recentAction")}</span><strong>{statusText(lastAction || "noAction", english)}</strong></div><div><span>{ui("currentState")}</span><strong aria-live="polite">{statusText(helperError, english) || renderedLastMessage}</strong></div></div>
+                  <button class="quiet" on:click={copyDiagnostics} type="button">{ui("diagnostics")}</button>
+                </div>
+              </details>
+              <DiagnosticsPanel {english} collect={collectDiagnostics} saveReport={host?.saveDiagnosticReport} />
             {:else if mode === "startup"}
               <StartupManager {english} request={requestStartupItems} pickExecutable={pickStartupExecutable} />
             {:else if mode === "window-layouts"}

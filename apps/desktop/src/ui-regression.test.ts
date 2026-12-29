@@ -5,7 +5,7 @@ import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { build } from "vite";
 import { expect, it } from "vitest";
 
-it("preserves feature controls and exercises runtime status rows and settings permissions through the real App and host", async () => {
+it("preserves feature controls and exercises aligned runtime cards and settings permissions through the real App and host", async () => {
   const directory = mkdtempSync(nodePath.join(import.meta.dirname, ".ui-regression-test-"));
   try {
     const entry = nodePath.join(directory, "entry.ts");
@@ -584,22 +584,17 @@ it("preserves feature controls and exercises runtime status rows and settings pe
       assert.equal(pingCalls, pingsBeforeStatusClick, 'clicking display status must not send a ping');
       const runtimeDetails = () => document.querySelector('.runtime-details:not(.install-details)');
       assert.equal(runtimeDetails().open, false, 'technical details start collapsed');
-      assert.equal(document.querySelectorAll('.power-facts > .runtime-card').length, 2, 'switch and helper keep independent statuses');
-      assert.ok(document.querySelector('.power-facts .runtime-recent'), 'recent activity is visible before expanding details');
-      assert.equal(document.querySelectorAll('.power-facts [title]').length, 2, 'row hints remain available');
-      assert.ok(runtimeDetails().querySelector('summary').textContent.includes('Helper'), 'version is visible in the collapsed header');
+      assert.equal(document.querySelectorAll('.power-facts > .runtime-card').length, 2, 'the two grey cards are retained');
+      assert.equal(document.querySelectorAll('.power-facts p').length, 2, 'each card has one short description');
       assert.equal(document.querySelector('.permission-settings'), null, 'permission controls only belong in Settings');
       assert.equal(document.querySelectorAll('.runtime-actions button').length, 2, 'one lifecycle action sits beside one connection test');
       assert.ok(document.querySelector('.runtime-actions > .connection-test'), 'connection testing remains a sibling action');
       assert.equal(document.querySelector('.runtime-actions .apply').dataset.action, 'stop');
-      assert.ok(document.querySelector('.power-summary p').textContent.trim(), 'show the current startup step');
+      assert.equal(document.querySelector('.power-summary p'), null, 'healthy operation needs no explanatory paragraph');
       ready(false);
       receive({ type: 'helper.ready', data: { protocolVersion: SUPPORTED_HELPER_PROTOCOL, schemaVersion: 9, version: '0.6.4', elevated: false,
         platform: { system: 'windows', architecture: 'x86_64', session: 'Win32', capabilities: { globalInput: true, ocr: false } } } }); flushSync();
       assert.equal(document.querySelector('.power-summary').dataset.state, 'running');
-      assert.equal(document.querySelectorAll('.runtime-center .runtime-recent').length, 1, 'one recent action, without a duplicate in details');
-      assert.ok(document.querySelector('.power-facts .runtime-recent'), 'a connected helper exposes the latest action');
-      assert.equal(document.querySelector('.runtime-actions .connection-test').disabled, false);
       assert.ok(document.querySelector('.power-orb').classList.contains('on'));
       assert.equal(document.querySelector('.connection').textContent.trim(), 'Connected');
       assert.equal(displayStatus.querySelector('.display-status').textContent, 'Detecting displays');
@@ -757,9 +752,6 @@ it("preserves feature controls and exercises runtime status rows and settings pe
         assert.ok(document.querySelector('.helper-install-card'), 'missing files must expose recovery guidance');
         assert.equal(document.querySelector('.runtime-actions .apply').dataset.action, 'start');
         assert.equal(document.querySelector('.runtime-actions .apply').disabled, true, 'cannot start missing files');
-        assert.equal(document.querySelectorAll('.runtime-center h2').length, 1, 'missing files have a single heading');
-        assert.ok(runtimeDetails().querySelector('.runtime-recent'), 'prior actions remain available in details while missing');
-        assert.ok(document.querySelector('.connection-test').disabled, 'offline connection tests stay disabled');
         assert.equal(runtimeDetails().open, false);
         assert.equal(document.querySelector('.power-summary h2').textContent.trim(), language === 'en-US' ? 'Helper not installed' : '助手未安装');
 

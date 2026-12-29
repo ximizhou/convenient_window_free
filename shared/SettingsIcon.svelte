@@ -1,7 +1,6 @@
 <script lang="ts">
   // Lucide static icons. License included in the host stylesheet.
-  export let name: 'palette' | 'cloud' | 'folder-clock' | 'monitor' | 'shield-check' | 'sun' | 'moon' | 'chevron-down' | 'check' | 'file-input' | 'file-output' | 'rotate-ccw' | 'refresh-cw' | 'upload' | 'download' | 'history' | 'settings-2'
-    | 'activity' | 'unplug' | 'circle-alert' | 'loader-circle' | 'power' | 'circle-check' | 'cable' | 'cpu' | 'monitor-cog' | 'triangle-alert' | 'arrow-up-right' | 'copy' | 'trash-2' | 'file-text' | 'folder-open';
+  export let name: 'palette' | 'cloud' | 'folder-clock' | 'monitor' | 'shield-check' | 'sun' | 'moon' | 'chevron-down' | 'check' | 'file-input' | 'file-output' | 'rotate-ccw' | 'refresh-cw' | 'upload' | 'download' | 'history' | 'settings-2';
   export let size = 17;
 </script>
 
@@ -76,87 +75,6 @@
     <path d="M19 7h-9" />
     <circle cx="17" cy="17" r="3" />
     <circle cx="7" cy="7" r="3" />
-  {:else if name === 'activity'}
-    <path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" />
-  {:else if name === 'unplug'}
-    <path d="m19 5 3-3" />
-    <path d="m2 22 3-3" />
-    <path d="M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4Z" />
-    <path d="M7.5 13.5 10 11" />
-    <path d="M10.5 16.5 13 14" />
-    <path d="m12 6 6 6 2.3-2.3a2.4 2.4 0 0 0 0-3.4l-2.6-2.6a2.4 2.4 0 0 0-3.4 0Z" />
-  {:else if name === 'circle-alert'}
-    <circle cx="12" cy="12" r="10" />
-    <line x1="12" x2="12" y1="8" y2="12" />
-    <line x1="12" x2="12.01" y1="16" y2="16" />
-  {:else if name === 'loader-circle'}
-    <path d="M21 12a9 9 0 1 1-6.219-8.56" />
-  {:else if name === 'power'}
-    <path d="M12 2v10" />
-    <path d="M18.4 6.6a9 9 0 1 1-12.77.04" />
-  {:else if name === 'circle-check'}
-    <circle cx="12" cy="12" r="10" />
-    <path d="m9 12 2 2 4-4" />
-  {:else if name === 'cable'}
-    <path d="M17 19a1 1 0 0 1-1-1v-2a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2a1 1 0 0 1-1 1z" />
-    <path d="M17 21v-2" />
-    <path d="M19 14V6.5a1 1 0 0 0-7 0v11a1 1 0 0 1-7 0V10" />
-    <path d="M21 21v-2" />
-    <path d="M3 5V3" />
-    <path d="M4 10a2 2 0 0 1-2-2V6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2a2 2 0 0 1-2 2z" />
-    <path d="M7 5V3" />
-  {:else if name === 'cpu'}
-    <path d="M12 20v2" />
-    <path d="M12 2v2" />
-    <path d="M17 20v2" />
-    <path d="M17 2v2" />
-    <path d="M2 12h2" />
-    <path d="M2 17h2" />
-    <path d="M2 7h2" />
-    <path d="M20 12h2" />
-    <path d="M20 17h2" />
-    <path d="M20 7h2" />
-    <path d="M7 20v2" />
-    <path d="M7 2v2" />
-    <rect x="4" y="4" width="16" height="16" rx="2" />
-    <rect x="8" y="8" width="8" height="8" rx="1" />
-  {:else if name === 'monitor-cog'}
-    <path d="M12 17v4" />
-    <path d="m14.305 7.53.923-.382" />
-    <path d="m15.228 4.852-.923-.383" />
-    <path d="m16.852 3.228-.383-.924" />
-    <path d="m16.852 8.772-.383.923" />
-    <path d="m19.148 3.228.383-.924" />
-    <path d="m19.53 9.696-.382-.924" />
-    <path d="m20.772 4.852.924-.383" />
-    <path d="m20.772 7.148.924.383" />
-    <path d="M22 13v2a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7" />
-    <path d="M8 21h8" />
-    <circle cx="18" cy="6" r="3" />
-  {:else if name === 'triangle-alert'}
-    <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
-    <path d="M12 9v4" />
-    <path d="M12 17h.01" />
-  {:else if name === 'arrow-up-right'}
-    <path d="M7 7h10v10" />
-    <path d="M7 17 17 7" />
-  {:else if name === 'copy'}
-    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
-    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
-  {:else if name === 'trash-2'}
-    <path d="M10 11v6" />
-    <path d="M14 11v6" />
-    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
-    <path d="M3 6h18" />
-    <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-  {:else if name === 'file-text'}
-    <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
-    <path d="M14 2v5a1 1 0 0 0 1 1h5" />
-    <path d="M10 9H8" />
-    <path d="M16 13H8" />
-    <path d="M16 17H8" />
-  {:else if name === 'folder-open'}
-    <path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2" />
   {/if}
 </svg>
 
