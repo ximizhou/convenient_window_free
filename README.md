@@ -110,6 +110,8 @@
 
 </details>
 
+In **Settings**, expand **Appearance & language** to choose separate light and dark palettes. **Settings & backups** includes import, export, local backups and reset. **Offline displays** and **Permissions & advanced** show their current status even when collapsed.
+
 **Use the same gestures on another PC.** Connect your own server in **Settings → WebDAV cloud sync** to sync gestures, feature settings, theme and language. Display and window layouts stay on each PC.
 
 ---

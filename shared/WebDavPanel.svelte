@@ -1,10 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { ConfigSync, syncError, type SyncConnection, type SyncResponse } from './config-sync';
+  import Icon from './SettingsIcon.svelte';
   export let client: ConfigSync;
   export let english = false;
   const defaults: SyncConnection = {provider:'jianguo',url:'https://dav.jianguoyun.com/dav/',username:'',directory:'convenient-window',name:'default',automatic:false};
   let form={...defaults}, password='', busy=false, loading=true;
+  let editing = false;
   let automaticDraft:boolean|null=null;
   let confirm:'sync'|'upload'|'download'|'restore'|null=null;
   let message: [string, string] | string = '';
@@ -61,49 +63,72 @@
   function provider(){password='';automaticDraft=null;form={...form,url:form.provider==='jianguo'?defaults.url:''};}
 </script>
 
-<details class="webdav-panel">
+<details name="settings-group" class="webdav-panel">
   <summary aria-live="polite">
-    <span class="sync-title">{text('WebDAV 云同步','WebDAV cloud sync')}</span>
-    <span class="sync-summary" class:issue={!!issue}>
-      <strong>{summary}</strong>
-      {#if lastSync && !Number.isNaN(lastSync.getTime())}
-        <span>{text('上次完成：','Last completed: ')}<time datetime={lastSync.toISOString()}>{lastSync.toLocaleString(english?'en-US':'zh-CN')}</time></span>
-      {/if}
-    </span>
+    <Icon name="cloud"/><b>{text('WebDAV 云同步','WebDAV cloud sync')}</b>
+    <span class="group-value" class:issue={!!issue} class:connected={!issue && !working && status.conditional && status.connection?.automatic}>{summary}</span>
+    <Icon name="chevron-down" size={15}/>
   </summary>
   <div class="sync-body">
-  <p class="sync-description">{text('同步功能配置、手势、主题和语言。显示器、窗口布局、总开关和启动权限保留在本机。','Sync features, gestures, theme and language. Displays, layouts, the master switch and startup permissions stay local.')}</p>
-  {#if paused}
-    <p class="sync-notice">{text('自动同步不会自行开启。勾选「自动同步」并保存可继续自动同步；也可手动上传或下载，自动同步仍保持暂停。','Automatic sync will not start on its own. Select Automatic sync and save to resume, or Upload or Download manually without resuming it.')}</p>
-  {/if}
-  <div class="sync-fields">
-    <label for="sync-provider">{text('服务商','Provider')}</label><select id="sync-provider" bind:value={form.provider} on:change={provider} disabled={working}><option value="jianguo">{text('坚果云','Nutstore')}</option><option value="custom">{text('自建 / 自定义 WebDAV','Self-hosted / custom WebDAV')}</option></select>
-    <label for="sync-url">{text('服务器地址','Server URL')}</label><input id="sync-url" bind:value={form.url} spellcheck="false" placeholder="https://example.com/dav/" disabled={working} />
-    <label for="sync-user">{text('WebDAV 账户','Account')}</label><input id="sync-user" bind:value={form.username} autocomplete="off" disabled={working} />
-    <label for="sync-password">{text('应用密码','App password')}</label><input id="sync-password" type="password" bind:value={password} autocomplete="new-password" placeholder={status.hasPassword && !changedAccount?text('已保存；留空保持原密码','Saved; leave blank to keep'):text('填写 WebDAV 应用密码','Enter an app password')} disabled={working} />
-    <p class="sync-hint">{form.provider==='jianguo'?text('请在坚果云「账户信息 → 安全选项 → 第三方应用管理」生成应用密码。','Generate an app password in Nutstore account security settings.'):text('填写服务提供的 HTTPS WebDAV 地址；保留证书校验。','Use the server’s HTTPS WebDAV URL. Certificate verification stays enabled.')}</p>
-    <label for="sync-directory">{text('远程根目录','Remote directory')}</label><input id="sync-directory" bind:value={form.directory} disabled={working} />
-    <label for="sync-name">{text('同步配置名','Configuration name')}</label><input id="sync-name" bind:value={form.name} disabled={working} />
-    <p class="sync-hint">{text('需要互通的设备使用相同目录和配置名。','Use the same directory and name on all devices.')}</p>
-    <label class="sync-toggle"><input id="sync-auto" type="checkbox" checked={!changedTarget && automatic} on:change={e=>automaticDraft=e.currentTarget.checked} disabled={working || changedTarget || !status.conditional} /><span>{text('自动同步','Automatic sync')}</span></label>
-    <p class="sync-hint">{text('默认关闭。先保存并测试连接；修改开关后点击保存。两端都有修改时暂停。','Off by default. Save and test first; save again after changing this switch. Conflicting edits pause sync.')}</p>
-  </div>
-  <div class="sync-actions">
-    <button type="button" disabled={working} on:click={()=>connection('test')}>{text('测试连接','Test connection')}</button>
-    <button type="button" disabled={working} on:click={()=>connection('save')}>{text('保存配置','Save connection')}</button>
-    <button type="button" disabled={working} on:click={()=>connection('clear')}>{text('清除连接','Clear connection')}</button>
-  </div>
-  <div class="sync-state" aria-live="polite" data-state={status.error?.code??status.state}>
-    {#if issue}<p class="issue">{syncError(issue,english)}</p>{/if}
-    {#if status.connection && unsaved}<small>{text('连接已修改，保存后才能传输。','Save the edited connection before transferring.')}</small>{/if}
-    {#if Array.isArray(message)}<p>{text(...message)}</p>{/if}
-  </div>
-  <div class="sync-actions transfer">
-    <button class="primary" type="button" disabled={working || unsaved || !status.connection || !status.conditional || conflict} on:click={()=>paused?confirm='sync':transfer('sync')}>{text('立即同步','Sync now')}</button>
-    <button type="button" disabled={working || unsaved || !status.connection} on:click={()=>confirm='upload'}>{text('上传到云端','Upload')}</button>
-    <button type="button" disabled={working || unsaved || !status.connection} on:click={()=>confirm='download'}>{text('从云端下载','Download')}</button>
-    <button type="button" disabled={working} on:click={()=>confirm='restore'}>{text('恢复本机备份','Restore local backup')}</button>
-  </div>
+    {#if status.connection}
+      <div class="sync-meta">
+        <div>
+          <strong>{status.connection.provider === 'jianguo' ? text('坚果云','Nutstore') : text('自定义 WebDAV','Custom WebDAV')}</strong>
+          {#if lastSync && !Number.isNaN(lastSync.getTime())}
+            <div class="sync-hint">{text('上次同步　','Last sync ')}<time datetime={lastSync.toISOString()}>{lastSync.toLocaleString(english?'en-US':'zh-CN',{dateStyle:'short', timeStyle:'short'})}</time></div>
+          {/if}
+        </div>
+        <button type="button" class="edit" aria-expanded={editing} aria-controls="sync-editor" on:click={()=>{editing=!editing;confirm=null;}}>
+          <Icon name="settings-2" size={15}/>{editing?text('收起设置','Collapse'):text('连接设置','Connection')}
+        </button>
+      </div>
+    {/if}
+    <div id="sync-editor" hidden={!!status.connection && !editing}>
+      <p class="sync-description">{text('同步功能配置、手势、主题和语言。显示器、窗口布局、总开关和启动权限保留在本机。','Sync features, gestures, theme and language. Displays, layouts, the master switch and startup permissions stay local.')}</p>
+      <div class="sync-fields">
+        <label for="sync-provider">{text('服务商','Provider')}</label><select id="sync-provider" bind:value={form.provider} on:change={provider} disabled={working}><option value="jianguo">{text('坚果云','Nutstore')}</option><option value="custom">{text('自建 / 自定义 WebDAV','Self-hosted / custom WebDAV')}</option></select>
+        <label for="sync-url">{text('服务器地址','Server URL')}</label><input id="sync-url" bind:value={form.url} spellcheck="false" placeholder="https://example.com/dav/" disabled={working} />
+        <label for="sync-user">{text('WebDAV 账户','Account')}</label><input id="sync-user" bind:value={form.username} autocomplete="off" disabled={working} />
+        <label for="sync-password">{text('应用密码','App password')}</label><input id="sync-password" type="password" bind:value={password} autocomplete="new-password" placeholder={status.hasPassword && !changedAccount?text('已保存；留空保持原密码','Saved; leave blank to keep'):text('填写 WebDAV 应用密码','Enter an app password')} disabled={working} />
+        <p class="sync-hint">{form.provider==='jianguo'?text('请在坚果云「账户信息 → 安全选项 → 第三方应用管理」生成应用密码。','Generate an app password in Nutstore account security settings.'):text('填写服务提供的 HTTPS WebDAV 地址；保留证书校验。','Use the server’s HTTPS WebDAV URL. Certificate verification stays enabled.')}</p>
+        <label for="sync-directory">{text('远程根目录','Remote directory')}</label><input id="sync-directory" bind:value={form.directory} disabled={working} />
+        <label for="sync-name">{text('同步配置名','Configuration name')}</label><input id="sync-name" bind:value={form.name} disabled={working} />
+        <p class="sync-hint">{text('需要互通的设备使用相同目录和配置名。','Use the same directory and name on all devices.')}</p>
+        <p class="sync-hint">{text('默认关闭。先保存并测试连接；修改开关后点击保存。两端都有修改时暂停。','Off by default. Save and test first; save again after changing this switch. Conflicting edits pause sync.')}</p>
+      </div>
+      <div class="sync-actions">
+        <button type="button" disabled={working} on:click={()=>connection('test')}>{text('测试连接','Test connection')}</button>
+        <button type="button" disabled={working} on:click={()=>connection('save')}>{text('保存配置','Save connection')}</button>
+        <button type="button" disabled={working} on:click={()=>connection('clear')}>{text('清除连接','Clear connection')}</button>
+      </div>
+    </div>
+    {#if paused}
+      <p class="sync-notice">{text('自动同步不会自行开启。勾选「自动同步」并保存可继续自动同步；也可手动上传或下载，自动同步仍保持暂停。','Automatic sync will not start on its own. Select Automatic sync and save to resume, or Upload or Download manually without resuming it.')}</p>
+    {/if}
+    <label class="sync-toggle">
+      <span>{text('自动同步','Automatic sync')}</span>
+      <span class="mini-switch"><input id="sync-auto" type="checkbox" role="switch" checked={!changedTarget && automatic} on:change={e=>automaticDraft=e.currentTarget.checked} disabled={working || changedTarget || !status.conditional}/><span aria-hidden="true"></span></span>
+    </label>
+    {#if status.connection && unsaved && !editing}
+      <div class="sync-actions">
+        {#if changedTarget}
+          <button type="button" on:click={()=>editing=true}>{text('编辑连接','Edit connection')}</button>
+        {:else}
+          <button type="button" disabled={working} on:click={()=>connection('save')}>{text('保存配置','Save connection')}</button>
+        {/if}
+      </div>
+    {/if}
+    <div class="sync-state" aria-live="polite" data-state={status.error?.code??status.state}>
+      {#if issue}<p class="issue">{syncError(issue,english)}</p>{/if}
+      {#if status.connection && unsaved}<small>{text('连接已修改，保存后才能传输。','Save the edited connection before transferring.')}</small>{/if}
+      {#if Array.isArray(message)}<p>{text(...message)}</p>{/if}
+    </div>
+    <div class="sync-actions transfer">
+      <button class="primary" type="button" disabled={working || unsaved || !status.connection || !status.conditional || conflict} on:click={()=>paused?confirm='sync':transfer('sync')}><Icon name="refresh-cw" size={15}/>{text('立即同步','Sync now')}</button>
+      <button type="button" disabled={working || unsaved || !status.connection} on:click={()=>confirm='upload'}><Icon name="upload" size={15}/>{text('上传到云端','Upload')}</button>
+      <button type="button" disabled={working || unsaved || !status.connection} on:click={()=>confirm='download'}><Icon name="download" size={15}/>{text('从云端下载','Download')}</button>
+      <button class="restore" type="button" disabled={working} on:click={()=>confirm='restore'}><Icon name="history" size={15}/>{text('恢复本机备份','Restore local backup')}</button>
+    </div>
   {#if confirm}
     <div class="sync-notice" role="group" aria-label={text('确认同步操作','Confirm sync action')}>
       {#if confirm==='restore'}
@@ -126,25 +151,34 @@
 </details>
 
 <style>
-  .webdav-panel{container-type:inline-size;min-width:0;margin-top:18px;padding:8px 0;border-top:1px solid var(--line,#8884);font-size:13px}
-  summary{cursor:pointer;padding:7px 4px;border-radius:6px;overflow-wrap:anywhere}
-  .sync-title{font-size:15px;font-weight:650;margin-inline-end:10px}
-  .sync-summary{display:inline-flex;flex-wrap:wrap;gap:2px 8px;max-width:100%;color:var(--muted,inherit);font-size:12px}
-  .sync-summary strong{font-weight:600}.issue{color:var(--danger,inherit)}
-  .sync-body{padding-top:8px;overflow-wrap:anywhere}
-  .sync-description,.sync-hint,.sync-state{color:var(--muted,inherit);line-height:1.55}
-  .sync-description{margin:0 0 12px}
-  .sync-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;align-items:center;padding:12px;border:1px solid var(--line,#8884);border-radius:8px;background:var(--surface,#8881)}
-  .sync-fields>label:not(.sync-toggle):not(:first-child){margin-top:4px}
-  input:not([type=checkbox]),select{min-width:0;width:100%;box-sizing:border-box;padding:7px 9px;background:var(--surface,#8881);color:inherit;border:1px solid #8886;border-radius:6px;font:inherit}
-  .sync-hint{margin:0;font-size:12px}.sync-toggle{display:flex;gap:8px;align-items:center}.sync-toggle input{position:static;width:16px;height:16px;flex:none;accent-color:var(--accent,#6b8dff)}
-  .sync-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-  button{max-width:100%;background:transparent;border:1px solid #8886;color:inherit;border-radius:6px;padding:6px 9px;font:inherit;cursor:pointer;white-space:normal}
-  button:disabled{opacity:.5;cursor:default}button:hover:not(:disabled){background:#8882}button.primary{border-color:var(--accent,#6b8dff);font-weight:650}
-  summary:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent,#6b8dff);outline-offset:2px}
-  .sync-state p{margin:8px 0 0}.sync-notice{margin:10px 0;padding:9px 11px;border-inline-start:2px solid var(--accent,#6b8dff);border-radius:4px;background:#8882;line-height:1.55}.sync-notice p{margin:0}.sync-notice p+p{margin-top:6px}
-  @container (min-width:480px){
-    .sync-fields{grid-template-columns:minmax(0,124px) minmax(0,1fr);gap:8px 12px}
-    .sync-hint,.sync-toggle{grid-column:2}.sync-fields>label:not(.sync-toggle):not(:first-child){margin-top:0}
-  }
+  .sync-body { overflow-wrap: anywhere; font-size: var(--fs-md); }
+  .issue { color: var(--danger); }
+  .connected { color: var(--green); }
+  .connected::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .sync-meta, .sync-toggle { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .sync-meta { padding: 6px 0 9px; }
+  .sync-meta strong { font-weight: 600; }
+  .sync-toggle { min-height: 36px; cursor: pointer; }
+  .mini-switch input:disabled + span { opacity: .45; cursor: default; }
+  .sync-description, .sync-hint, .sync-state { color: var(--muted); font-size: var(--fs-sm); line-height: 1.55; }
+  .sync-description { margin: 0 0 10px; }
+  .sync-fields { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 7px 9px; font-size: var(--fs-sm); align-items: center; }
+  .sync-fields input, .sync-fields select { min-width: 0; width: 100%; padding: 6px 7px; background: var(--panel); color: inherit; border: 1px solid var(--line-strong); border-radius: 6px; font: inherit; }
+  .sync-hint { margin: 2px 0; grid-column: 1 / -1; }
+  .sync-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  button { display: flex; align-items: center; justify-content: center; gap: 5px; background: transparent; border: 1px solid var(--line-strong); color: inherit; border-radius: 6px; min-height: 32px; padding: 5px 7px; font-size: var(--fs-sm); white-space: normal; }
+  .sync-actions button { flex: 1; }
+  .transfer { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .transfer .primary, .restore { grid-column: 1 / -1; }
+  .edit, .restore { color: var(--muted); border-color: transparent; }
+  .edit { color: var(--accent-soft); flex: none; }
+  button:disabled { opacity: .5; cursor: default; }
+  button:hover:not(:disabled) { background: var(--hover); }
+  button.primary { background: var(--accent-strong); color: var(--button-text); border-color: transparent; }
+  button.primary:hover:not(:disabled) { background: var(--accent); }
+  input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .sync-state p { margin: 8px 0 0; }
+  .sync-notice { margin: 8px 0; padding: 8px 10px; border-inline-start: 2px solid var(--accent); border-radius: 4px; background: var(--surface); line-height: 1.55; font-size: var(--fs-sm); }
+  .sync-notice p { margin: 0; }
+  .sync-notice p+p { margin-top: 6px; }
 </style>

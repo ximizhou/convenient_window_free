@@ -6,6 +6,7 @@
   export let displays: DisplayInfo[];
   export let ready = false;
   export let english = false;
+  export let offlineCount: number | null = null;
   // The host persists the replacement and publishes it only after saving succeeds.
   export let onRemove: (next: AppSettings) => boolean | Promise<boolean>;
 
@@ -15,6 +16,7 @@
   $: t = english ? monitorProfileLabels.en : monitorProfileLabels.zh;
   $: canManage = canManageMonitorProfiles(displays, ready);
   $: profiles = listOfflineMonitorProfiles(settings, displays, ready);
+  $: offlineCount = canManage ? profiles.length : null;
   $: if (confirming && !profiles.some((profile) => profile.monitorId === confirming)) confirming = "";
 
   async function remove(monitorId: string): Promise<void> {
@@ -32,7 +34,6 @@
 </script>
 
 <section class="offline-profiles" aria-label={t.title}>
-  <h3>{t.title}</h3>
   <p class="description">{t.description}</p>
   {#if !canManage}
     <p class="profile-empty">{t.waiting}</p>
@@ -61,8 +62,7 @@
 </section>
 
 <style>
-  .offline-profiles { min-width: 0; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
-  h3 { margin: 0; color: var(--ink); font-size: var(--fs-md); }
+  .offline-profiles { min-width: 0; }
   p { margin: 5px 0 0; color: var(--faint-text); font-size: var(--fs-xs); line-height: 1.6; }
   ul { margin: 12px 0 0; padding: 0; list-style: none; }
   li { padding: 12px 0; border-top: 1px solid var(--line); }

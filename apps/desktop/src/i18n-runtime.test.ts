@@ -40,6 +40,16 @@ it("keeps every rendered label switchable between Chinese and English", async ()
       const composerLabels = () => [...document.querySelectorAll('.composer-bubble button')].map((node) => node.getAttribute('aria-label'));
       const openSettings = () => { document.querySelector('.settings-toggle').click(); flushSync(); };
       const chooseLanguage = async (value) => {
+        const rows = document.querySelectorAll('.settings-groups > details');
+        assert.equal(rows.length, 5);
+        assert.ok([...rows].every(row => row.getAttribute('name') === 'settings-group'));
+        assert.equal(document.querySelectorAll('.palette-options button').length, 8);
+        assert.equal(document.querySelectorAll('.palette-options button[aria-pressed=true]').length, 2);
+        assert.ok(document.querySelector('.webdav-panel summary'));
+        assert.equal(document.querySelectorAll('.config-actions button').length, 2);
+        assert.ok(document.querySelector('.offline-profiles'));
+        assert.ok(document.querySelector('.permission-settings'));
+        rows[0].open = true;
         const select = document.querySelector('.language-setting select');
         assert.ok(select, 'language selector must be available in the More panel');
         select.value = value;

@@ -23,9 +23,11 @@ describe("window enhancement UI wiring", () => {
     expect(i18n.resolveInitialLanguage("zh-CN", "en-US")).toBe("zh-CN");
     expect(source).toContain('$: ui = translator(language);');
     expect(source).toContain("resolveInitialLanguage(stored, typeof navigator === \"undefined\" ? undefined : navigator.language)");
-    expect(source).toContain('value="en-US"');
+    expect(source).toContain('<SettingsGroups {ui} {language}');
+    const groups = readFileSync(nodePath.join(import.meta.dirname, "../../../shared/SettingsGroups.svelte"), "utf8");
+    expect(groups).toContain('value="en-US"');
     // 语言相关的界面文案必须走字典，不再散落中文字面量。
-    expect(source).toContain('{ui("language")}');
+    expect(groups).toContain("{ui('language')}");
     expect(source).toContain("English");
   });
 

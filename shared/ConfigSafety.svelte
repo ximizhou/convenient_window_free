@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, tick } from 'svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
   import { getOptionalHostBridge } from '../apps/desktop/src/host-bridge';
   import type { AppSettings } from '../apps/desktop/src/types';
   import {
@@ -10,6 +10,7 @@
   import { loadWindowLayouts, type WindowLayoutSnapshot } from '../apps/desktop/src/window-layout-store';
 
   export let english: boolean;
+  export let backupCount: number | null = null;
   export let current: AppSettings;
   export let onApply: (next: AppSettings, layouts?: WindowLayoutSnapshot[]) => Promise<boolean>;
   export let backupStore: ConfigBackupStore | undefined = undefined;
@@ -61,8 +62,9 @@
   let alive = true;
   let generation = 0;
   let history: ConfigBackup[] = [];
-  let historyState: 'closed' | 'loading' | 'ready' | 'failed' = 'closed';
+  let historyState: 'loading' | 'ready' | 'failed' = 'loading';
   let historyGeneration = 0;
+  onMount(() => { void refreshHistory(); });
   onDestroy(() => { alive = false; });
 
   async function refreshHistory(): Promise<void> {
@@ -72,17 +74,10 @@
       const listed = await (backupStore ?? defaultStore).list();
       if (!alive || request !== historyGeneration) return;
       history = listed;
+      backupCount = listed.length;
       historyState = 'ready';
     } catch {
-      if (alive && request === historyGeneration) historyState = 'failed';
-    }
-  }
-
-  function toggleHistory(): void {
-    if (historyState === 'closed') void refreshHistory();
-    else {
-      ++historyGeneration;
-      historyState = 'closed';
+      if (alive && request === historyGeneration) { historyState = 'failed'; backupCount = null; }
     }
   }
 
@@ -138,20 +133,18 @@
     });
     if (!alive) return;
     busy = false;
-    if (historyState !== 'closed') void refreshHistory();
+    void refreshHistory();
     if (result === 'applied') close();
     else issue = result;
   }
 </script>
 
 <div class="history">
-  <button class="history-toggle" type="button" aria-expanded={historyState !== 'closed'} on:click={toggleHistory}>
-    <span aria-hidden="true">{historyState === 'closed' ? '▸' : '▾'}</span> {t('history')}
-  </button>
+  <h4>{t('history')}</h4>
   {#if historyState === 'loading'}
     <p role="status">{t('loading')}</p>
   {:else if historyState === 'failed'}
-    <p class="error" role="alert">{t('historyFailed')}</p>
+    <p class="error" role="alert">{t('historyFailed')} <button type="button" on:click={refreshHistory}>{english ? 'Retry' : '重试'}</button></p>
   {:else if historyState === 'ready'}
     {#if history.length === 0}
       <p>{t('empty')}</p>
@@ -198,7 +191,7 @@
 
 <style>
   .history { min-width: 0; margin-block: 4px 8px; font-size: var(--fs-sm, .875rem); }
-  .history-toggle { padding-inline: 0; color: var(--muted, GrayText); border-color: transparent; background: transparent; }
+  h4 { margin: 0 0 5px; color: var(--muted); font-size: inherit; font-weight: 500; }
   .history p { margin: 4px 0 8px; }
   .backups { list-style: none; padding: 0; margin: 0; }
   .backups li { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; justify-content: space-between; padding: 6px 0; border-top: 1px solid var(--line, GrayText); }

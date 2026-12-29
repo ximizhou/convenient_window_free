@@ -57,7 +57,13 @@ it('keeps a compact live summary, preserves drafts on toggle, and requires resto
         connection={provider:'jianguo',url:'https://dav.jianguoyun.com/dav/',username:'draft user',directory:'convenient-window',name:'default',automatic:true};
         state='ready';await client.initialize();await settle();
         assert.match(summary.textContent,/已连接/);
-        assert.equal(summary.querySelector('time').dateTime,new Date(lastSync).toISOString());
+        assert.equal(target.querySelector('.sync-meta time').dateTime,new Date(lastSync).toISOString());
+        assert.equal(target.querySelector('#sync-editor').hidden,true);
+        click('连接设置');
+        assert.equal(target.querySelector('#sync-editor').hidden,false);
+        assert.equal(password.value,'draft password');
+        click('收起设置');
+        assert.equal(target.querySelector('#sync-editor').hidden,true);
         state='conflict';await client.initialize();await settle();
         assert.match(summary.textContent,/同步冲突/);
         state='ready';error={code:'unavailable'};await client.initialize().catch(()=>{});await settle();

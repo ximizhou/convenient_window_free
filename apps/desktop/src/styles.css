@@ -518,7 +518,7 @@ SOFTWARE.
 .close-drawer:hover { color: var(--ink); background: var(--hover-strong); border-color: var(--line); }
 .drawer-body { min-height: 0; overflow-y: auto; overflow-x: auto; padding: 18px 20px calc(28px + env(safe-area-inset-bottom)); display: block; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--scrollbar) transparent; }
 .setting-title, .subhead { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.setting-title h2, .subhead h2, .config-section h2 { margin: 0; color: var(--ink); font-size: var(--fs-lg); font-weight: 620; }
+.setting-title h2, .subhead h2 { margin: 0; color: var(--ink); font-size: var(--fs-lg); font-weight: 620; }
 .setting-title p, .subhead p { margin: 5px 0 0; color: var(--muted); font-size: var(--fs-sm); line-height: 1.6; }
 /* 小节标题与下方内容留出间距：热区参数这类独立分节不带 list-section 的内边距，
    若不给间距，说明文字会直接贴住下一行的设置标题。 */
@@ -625,27 +625,13 @@ input[type="number"][aria-invalid="true"] { border-color: var(--danger); }
 .quiet:active { transform: translateY(1px); }
 .danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 42%, transparent); }
 .danger:hover { color: var(--button-text); background: color-mix(in srgb, var(--danger) 82%, transparent); border-color: var(--danger); }
-.list-section, .config-section { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.list-section { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
 .app-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .app-list > div { display: flex; align-items: center; gap: 10px; max-width: 100%; padding: 6px 6px 6px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--raised); box-shadow: var(--highlight); font-size: var(--fs-sm); }
 .app-list > div span { overflow: hidden; text-overflow: ellipsis; }
 .app-list button { border: 0; border-radius: var(--radius-2xs); background: transparent; color: var(--faint-text); font-size: var(--fs-lg); padding: 0 4px; transition: color var(--dur-fast), background var(--dur-fast); }
 .app-list button:hover { color: var(--danger); background: var(--danger-bg); }
 .empty { color: var(--faint-text); margin: 8px 0; font-size: var(--fs-sm); }
-.config-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.language-setting { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
-.language-setting h2 { margin: 0; color: var(--ink); font-size: var(--fs-md); font-weight: 620; }
-.language-setting p { margin: 4px 0 0; color: var(--muted); font-size: var(--fs-xs); }
-.language-setting select { width: 116px; height: 34px; padding: 0 9px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); box-shadow: var(--shadow-inset); }
-.language-setting select:focus { border-color: var(--accent); box-shadow: var(--shadow-inset), 0 0 0 3px var(--accent-bg); }
-.palette-setting { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
-.palette-setting-heading h2 { margin: 0; color: var(--ink); font-size: var(--fs-md); font-weight: 620; }
-.palette-setting-heading p { margin: 4px 0 0; color: var(--muted); font-size: var(--fs-xs); line-height: 1.55; }
-.palette-setting-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
-.palette-setting-grid label { min-width: 0; display: grid; gap: 6px; color: var(--muted); font-size: var(--fs-xs); }
-.palette-setting-grid select { width: 100%; min-width: 0; height: 34px; padding: 0 9px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); box-shadow: var(--shadow-inset); }
-.palette-setting-grid select:focus { border-color: var(--accent); box-shadow: var(--shadow-inset), 0 0 0 3px var(--accent-bg); }
-@media (max-width: 520px) { .palette-setting-grid { grid-template-columns: 1fr; } }
 .hidden { display: none; }
 .drawer-body:has(> .power-summary) { scrollbar-gutter: stable both-edges; }
 .power-summary { text-align: center; padding: 18px 0 20px; }
@@ -1199,19 +1185,6 @@ body, .topbar, .drawer, .drawer-head, .mode-nav, .power-facts, .power-orb,
 .permission-startup { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
 .permission-startup > label { flex: 1; }
 .login-toggle { margin-bottom: 10px; }
-.global-settings .language-setting { margin: 0; padding: 0; border: 0; }
-.global-settings h2, .global-settings .permission-toggle > span:first-child, .global-settings .timing label > span { margin: 0; color: var(--ink); font-size: var(--fs-md); font-weight: 500; line-height: 1.5; }
-.global-settings .permission-settings { margin-top: 20px; padding: 0; border: 0; }
-.global-settings .login-toggle { min-height: 34px; margin-bottom: 20px; }
-.global-settings .permission-heading { min-height: 34px; }
-.global-settings .permission-startup { min-height: 34px; margin-top: 20px; }
-.global-settings .permission-state, .global-settings .permission-toggle > .permission-state, .global-settings .permission-toggle small, .global-settings .permission-settings > p { color: var(--muted); font-size: var(--fs-sm); font-weight: 400; line-height: 1.55; }
-.global-settings .permission-state.warning { color: var(--amber); }
-.global-settings .timing { padding-top: 20px; }
-.global-settings .timing label { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
-.global-settings .timing label > div { width: 116px; flex: none; }
-.global-settings .timing input { height: 34px; }
-.global-settings .timing em { top: 9px; font-size: var(--fs-sm); }
 
 /* A small per-area editor; the preview is proportional, not a hit target. */
 .hotzone-geometry { min-width: 0; margin-top: 12px; padding: 13px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); box-shadow: var(--highlight), var(--shadow-raise); }
@@ -1368,7 +1341,7 @@ body, .topbar, .drawer, .drawer-head, .mode-nav, .power-facts, .power-orb,
 .advanced-settings-body { padding: 0 12px 12px; border-top: 1px solid var(--line); }
 .advanced-settings-body > .window-tuning { margin-top: 0; border: 0; background: transparent; box-shadow: none; }
 .advanced-settings-body > .gesture-global-settings { margin-top: 0; }
-.global-advanced .advanced-settings-body, .gesture-advanced > .advanced-settings-body { padding-top: 12px; }
+.gesture-advanced > .advanced-settings-body { padding-top: 12px; }
 @media (prefers-reduced-motion: reduce) { .confirm-dialog::backdrop { backdrop-filter: none; } }
 
 /* Startup applications need room for names and the per-item state. */

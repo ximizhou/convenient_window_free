@@ -8,7 +8,7 @@
   import UndoBar from '../../../shared/UndoBar.svelte';
   import { dismissUndo, offerUndo } from '../../../shared/undo';
   import { SaveFeedback, type SaveState } from '../../../shared/save-feedback';
-  import WebDavPanel from '../../../shared/WebDavPanel.svelte';
+  import SettingsGroups from '../../../shared/SettingsGroups.svelte';
   import { ConfigSync, normalizeSyncSettings } from '../../../shared/config-sync';
   import { gestureDisplayName } from "./gesture-names";
   import { runtimeErrorKey } from "./runtime-error";
@@ -58,7 +58,7 @@
   import { filterLayoutWindows, loadLayoutExclusions } from "./window-layout-exclusions";
   import { loadWindowLayouts, saveWindowLayouts, type WindowLayoutSnapshot } from "./window-layout-store";
   import { loadNavigationPreferences, normalizeNavigationPreferences, saveNavigationPreferences, type NavigationFeatureId, type NavigationPreferences } from "./navigation-preferences";
-  import { applyPaletteAttribute, DARK_PALETTE_KEY, LIGHT_PALETTE_KEY, normalizePalette, readPalette, savePalette, type PaletteId } from "./color-palette";
+  import { applyPaletteAttribute, DARK_PALETTE_KEY, LIGHT_PALETTE_KEY, readPalette, savePalette, type PaletteId } from "./color-palette";
   import type { Language, UiKey } from "./i18n";
   import type {
     ActionKind, AppSettings, DisplayInfo, Edge, HelperPlatformInfo, HelperStatus, HotzoneAction,
@@ -458,8 +458,7 @@
     darkPalette = readPalette(DARK_PALETTE_KEY);
     applyPaletteAttribute(theme, lightPalette, darkPalette);
   }
-  function setPalette(kind: "light" | "dark", event: Event): void {
-    const value = normalizePalette((event.currentTarget as HTMLSelectElement).value);
+  function setPalette(kind: "light" | "dark", value: PaletteId): void {
     if (kind === "light") {
       lightPalette = value;
       savePalette(LIGHT_PALETTE_KEY, value);
@@ -1599,6 +1598,8 @@
     return true;
   }
   let configSafety: ConfigSafety | undefined;
+  let backupCount: number | null = null;
+  let offlineCount: number | null = null;
   function resetSettings() { void configSafety?.previewReset(); }
   function refreshEditors() {
     rejectedDragBinding = false;
@@ -1737,7 +1738,7 @@
     <WorkspaceSplitter workspace={workspaceElement} {mode} controls="workspace-preview" label={ui("resizePanes")} resetLabel={ui("resetPaneWidth")} />
 
     {#if mode !== null}
-      <aside aria-label={mode === "usage" ? ui("usageDetailsTitle") : mode === "more" ? ui("settingsLabel") : navigationLabel(mode)} bind:this={drawerElement} class:gesture-drawer={mode === "gestures"} class="drawer" in:fly={{ x: 16, duration: reducedMotion ? 0 : 180 }}>
+      <aside aria-label={mode === "usage" ? ui("usageDetailsTitle") : mode === "more" ? ui("settingsLabel") : navigationLabel(mode)} bind:this={drawerElement} class:gesture-drawer={mode === "gestures"} class:settings-drawer={mode === "more"} class="drawer" in:fly={{ x: 16, duration: reducedMotion ? 0 : 180 }}>
         <header class="drawer-head">
           <div class="drawer-heading"><h2 class="drawer-title">{mode === "usage" ? ui("usageDetailsTitle") : mode === "more" ? ui("settingsLabel") : mode === "hotzones" ? ui("hotzoneTitle") : mode === "gestures" ? ui("gestureHeading") : navigationLabel(mode)}</h2>
             {#if mode !== "usage" && saveFeedbackKey}
@@ -1745,7 +1746,7 @@
                 {ui(saveFeedbackKey)}
                 {#if saveFeedback === 'error'}<button type="button" on:click={() => persist()}>{ui('saveRetry')}</button>{/if}
               </div>
-            {:else}{#if mode !== "edge-hide" && mode !== "window-drag" && mode !== "floating-stash" && mode !== "usage"}<p>{mode === "hotzones" ? `${zoneLabel(selectedZone)} · S${Math.max(0, displays.findIndex((item) => item.id === selectedDisplayId)) + 1}` : mode === "gestures" ? ui("gestureSubtitle") : mode === "more" ? ui("moreSubtitle") : mode === "beautification" ? ui("beautificationSubtitle") : mode === "window-layouts" ? ui("windowLayoutsSubtitle") : mode === "startup" ? ui("startupDescription") : ui("powerSubtitle")}</p>{/if}{/if}
+            {:else}{#if mode !== "edge-hide" && mode !== "window-drag" && mode !== "floating-stash" && mode !== "usage" && mode !== "more"}<p>{mode === "hotzones" ? `${zoneLabel(selectedZone)} · S${Math.max(0, displays.findIndex((item) => item.id === selectedDisplayId)) + 1}` : mode === "gestures" ? ui("gestureSubtitle") : mode === "beautification" ? ui("beautificationSubtitle") : mode === "window-layouts" ? ui("windowLayoutsSubtitle") : mode === "startup" ? ui("startupDescription") : ui("powerSubtitle")}</p>{/if}{/if}
           </div>
           <div class="drawer-head-actions">
             {#if mode === "edge-hide"}
@@ -2020,15 +2021,11 @@
               <TaskbarAppearance {english} appearance={settings.taskbarAppearance} connected={helperStatus === "connected"} masterEnabled={settings.enabled} status={taskbarStatus} onChange={updateTaskbarAppearance} />
             {:else}
               <NavigationComposer preferences={navigation} label={navigationLabel} description={navigationDescription} {ui} onChange={applyNavigationPreferences} onOpen={openNavigationFeature} />
-              <div class="global-settings">
-                <div class="language-setting"><h2>{ui("language")}</h2><select aria-label={ui("language")} bind:value={language} on:change={setLanguage}><option value="zh-CN">{ui("chinese")}</option><option value="en-US">{ui("english")}</option></select></div>
-                <section class="palette-setting" aria-label={ui("colorPalette")}>
-                  <div class="palette-setting-heading"><div><h2>{ui("colorPalette")}</h2><p>{ui("colorPaletteDescription")}</p></div></div>
-                  <div class="palette-setting-grid">
-                    <label><span>{ui("dayPalette")}</span><select aria-label={ui("dayPalette")} value={lightPalette} on:change={(event) => setPalette("light", event)}><option value="classic">{ui("paletteOriginal")}</option><option value="mist">{ui("paletteMist")}</option><option value="silver">{ui("paletteSilver")}</option><option value="warm">{ui("paletteWarm")}</option></select></label>
-                    <label><span>{ui("nightPalette")}</span><select aria-label={ui("nightPalette")} value={darkPalette} on:change={(event) => setPalette("dark", event)}><option value="classic">{ui("paletteOriginal")}</option><option value="mist">{ui("paletteNightMist")}</option><option value="silver">{ui("paletteDeepTeal")}</option><option value="warm">{ui("paletteDeepPlum")}</option></select></label>
-                  </div>
-                </section>
+              <SettingsGroups {ui} {language} {english} {lightPalette} {darkPalette} {setPalette} {setLanguage} {configSync}
+                {backupCount} {offlineCount} onExport={exportSettings} onImport={importSettings} onReset={resetSettings}
+                permission={!administratorModeSupported ? ui("runtimeUnavailable") : switchingPrivilege ? ui("adminSwitching") : helperElevated === null ? ui("adminStateUnknown") : helperElevated ? ui("runtimeAdministrator") : ui("runtimeStandard")}>
+                <ConfigSafety slot="history" bind:this={configSafety} bind:backupCount {english} current={settings} onApply={applyReplacement} />
+                <OfflineMonitorProfiles slot="profiles" bind:offlineCount {settings} {displays} ready={helperStatus === "connected" && displayReady} {english} onRemove={saveOfflineProfileRemoval} />
                 <section class="permission-settings" aria-label={ui("runtimePermission")}>
                   {#if host.getStartup}
                     <label class="permission-toggle login-toggle">
@@ -2062,12 +2059,8 @@
                   {#if privilegeNotice}<p class="runtime-notice" role="status">{statusText(privilegeNotice, english)}</p>{/if}
                   {#if helperError}<div class="runtime-notice error" role="alert">{statusText(helperError, english)}</div>{/if}
                 </section>
-                <details class="advanced-settings global-advanced"><summary><span>{ui("advancedSettings")}</span><small>{ui("advancedSettingsDescription")}</small></summary><div class="advanced-settings-body"><div class="timing single"><label><span>{ui("pollInterval")}</span><div><input use:numberSetting={{ value: settings.pollIntervalMs, onChange: (value) => { settings.pollIntervalMs = value; persist(); } }} min="10" max="250" type="number" /><em>ms</em></div></label></div></div></details>
-                <OfflineMonitorProfiles {settings} {displays} ready={helperStatus === "connected" && displayReady} {english} onRemove={saveOfflineProfileRemoval} />
-              <div class="config-section"><h2>{ui("config")}</h2><div class="config-actions"><button class="quiet" on:click={exportSettings} type="button">{ui("export")}</button><button class="quiet" on:click={importSettings} type="button">{ui("import")}</button><button class="danger" on:click={resetSettings} type="button">{ui("reset")}</button></div></div>
-              <ConfigSafety bind:this={configSafety} {english} current={settings} onApply={applyReplacement} />
-              {#if configSync}<WebDavPanel client={configSync} {english} />{/if}
-              </div>
+                <div class="timing single"><label><span>{ui("pollInterval")}</span><div><input use:numberSetting={{ value: settings.pollIntervalMs, onChange: (value) => { settings.pollIntervalMs = value; persist(); } }} min="10" max="250" type="number" /><em>ms</em></div></label></div>
+              </SettingsGroups>
             {/if}
           </div>
         {/key}

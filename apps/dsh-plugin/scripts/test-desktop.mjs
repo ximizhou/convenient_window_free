@@ -325,6 +325,10 @@ try {
         `${metadata.name}-0.3.6.tgz`,
         'c1302b26da2c4da231bada893ce143024cbcdf567f8544f0a41e39c4e632ae0e',
       ],
+      [
+        `${metadata.name}-0.3.8.tgz`,
+        '0a7bb26b3317a0c9ad9185c53fc347cf9ef67bfea87fcdb4457935b577382056',
+      ],
     ]);
     assert.equal(
       known.get(basename(old)),
@@ -600,6 +604,7 @@ try {
     assert.equal(await feature(id).getAttribute('aria-current'), 'page');
   }
   await frame.locator('.theme-toggle.settings-toggle').click();
+  await frame.locator('.appearance-settings > summary').click();
   await frame.locator('.language-setting select').selectOption('en-US');
   await frame.locator('html[lang="en-US"]').waitFor();
   await lookup(
@@ -652,6 +657,7 @@ try {
   assert.notEqual(originalStripSize, 23);
   change.edgeHide.stripSize = 23;
   const selected = page.waitForEvent('filechooser');
+  await frame.locator('.config-section > summary').click();
   await frame.locator('.config-actions button').nth(1).click();
   await (
     await selected
@@ -679,6 +685,7 @@ try {
       return false;
     }
   });
+  await frame.locator('.appearance-settings > summary').click();
   await frame.locator('.language-setting select').selectOption('zh-CN');
   await frame.locator('html[lang="zh-CN"]').waitFor();
   await frame.locator('.theme-toggle:not(.settings-toggle)').click();
