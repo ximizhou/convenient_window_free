@@ -3,6 +3,7 @@ export {
   normalizeSettings,
   MAX_SETTINGS_STORAGE_BYTES,
 } from '../../desktop/src/settings-store';
+export { LIGHT_PALETTE_KEY, DARK_PALETTE_KEY, PALETTE_IDS } from '../../desktop/src/color-palette';
 export { settingsForHelper } from '../../desktop/src/runtime-settings';
 export { translator } from '../../desktop/src/i18n';
 export { gestureLabels } from '../../desktop/src/gesture-names';

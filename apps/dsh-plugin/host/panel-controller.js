@@ -8,6 +8,9 @@ import { assets, metadata, root, verifyPayload } from './assets.js';
 import { atomicJSON, readPrefs, runtimeConfig } from './settings.js';
 import {
   defaultSettings,
+  LIGHT_PALETTE_KEY,
+  DARK_PALETTE_KEY,
+  PALETTE_IDS,
   normalizeSettings,
   settingsForHelper,
   MAX_SETTINGS_STORAGE_BYTES,
@@ -32,7 +35,10 @@ async function readConfigBackups(dir) {
     throw error;
   }
 }
+// These are profile-local view preferences, independent of the synced theme mode.
+const paletteKeys = new Set([LIGHT_PALETTE_KEY, DARK_PALETTE_KEY]);
 const keys = new Set([
+  ...paletteKeys,
   'convenient-window-theme',
   'convenient-window-language',
   'convenient-window-navigation',
@@ -615,7 +621,8 @@ export class PanelController {
         if (
           !keys.has(b.key) ||
           typeof b.value !== 'string' ||
-          b.value.length > 750000
+          b.value.length > 750000 ||
+          (paletteKeys.has(b.key) && !PALETTE_IDS.includes(b.value))
         )
           throw Error('invalid-settings');
         if ((this.view[b.key] ?? null) !== b.previous) throw Error('stale');

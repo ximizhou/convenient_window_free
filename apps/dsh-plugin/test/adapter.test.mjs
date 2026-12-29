@@ -190,6 +190,24 @@ test('uses only saved desktop settings for IPC, explicit feature allowlist; neve
   await cmd('stop');
   assert.equal((await c.request(null)).running, false);
 });
+test('day and night palettes persist separately across panel restarts and stay local', async (t) => {
+  const { c, cmd, dir, calls } = await fixture(t);
+  const day = 'convenient-window-light-palette';
+  const night = 'convenient-window-dark-palette';
+  const before = await cmd('sync-read');
+  await cmd('view', { key: day, previous: null, value: 'mist' });
+  await cmd('view', { key: night, previous: null, value: 'warm' });
+  await cmd('view', { key: day, previous: 'mist', value: 'silver' });
+  await assert.rejects(cmd('view', { key: day, previous: 'mist', value: 'classic' }), /stale/);
+  await assert.rejects(cmd('view', { key: night, previous: 'warm', value: 'other' }), /invalid-settings/);
+  const reopened = await new PanelController(dir).request(null);
+  assert.equal(reopened.view[day], 'silver');
+  assert.equal(reopened.view[night], 'warm');
+  await cmd('view', { key: night, previous: 'warm', value: 'classic' });
+  assert.equal((await c.request(null)).view[night], 'classic');
+  assert.deepEqual(await cmd('sync-read'), before);
+  assert.deepEqual(calls, []);
+});
 test('view data persists within its profile, concurrent edits conflict; command actions are not silently accepted', async (t) => {
   const { c, cmd, dir } = await fixture(t);
   await cmd('view', {
