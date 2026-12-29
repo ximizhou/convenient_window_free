@@ -176,7 +176,7 @@
   .keys svg { color: var(--drawer-icon); }
   kbd { color: var(--ink); font: inherit; font-weight: 600; line-height: 1.45; background: var(--panel); border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 6px; padding: 4px 8px; white-space: nowrap; }
   .actions { margin-top: 10px; column-gap: 13px; }
-  button { border: 0; color: var(--ink); background: transparent; padding: 0; font-size: var(--fs-sm); border-radius: 6px; transition: background .13s ease, color .13s ease; }
+  button { border: 0; color: var(--ink); background: transparent; padding: 0; font-size: var(--fs-sm); border-radius: 6px; transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
   button:disabled { opacity: .52; cursor: default; }
   .bind { color: white; background: var(--accent-strong); font-weight: 560; padding: 7px 11px; }
   .bind:enabled:hover { background: var(--accent); }

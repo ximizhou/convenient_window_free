@@ -117,7 +117,7 @@ it("reviews a conflict in place, switches language, and undoes edits independent
     writeFileSync(runFile, `
       import { Window } from 'happy-dom';
       const window = new Window();
-      for (const name of ['window', 'document', 'localStorage', 'Node', 'Element', 'Text', 'Comment', 'HTMLElement', 'HTMLMediaElement', 'KeyboardEvent']) {
+      for (const name of ['window', 'document', 'localStorage', 'Node', 'Element', 'Text', 'Comment', 'HTMLElement', 'HTMLMediaElement', 'CustomEvent', 'KeyboardEvent']) {
         globalThis[name] = name === 'window' ? window : window[name];
       }
       try { await import('./bundle/entry.mjs'); }

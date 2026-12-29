@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { changed, reorder, surface } from "./motion";
   import { onMount, tick } from "svelte";
   import { offerUndo } from "./undo";
   import type { HelperClient } from "./helper-client";
@@ -29,6 +30,7 @@
   export let platformSupportsWindowControl = true;
   export let foregroundApp = "";
 
+  let layoutList: HTMLElement | undefined;
   let layouts: WindowLayoutSnapshot[] = loadWindowLayouts();
   let exclusions: string[] = loadLayoutExclusions();
   let busy: "capture" | string = "";
@@ -65,7 +67,11 @@
   };
 
   onMount(() => {
-    const offLayouts = onWindowLayoutsChanged((next) => { layouts = next; });
+    const offLayouts = onWindowLayoutsChanged((next) => {
+      const moved = layouts.length !== next.length || next.some((item, i) => item.id !== layouts[i]?.id);
+      if (layoutList && moved) reorder(layoutList, () => { layouts = next; });
+      else layouts = next;
+    });
     const offStatus = onLayoutHotkeySyncStatus((next) => { syncStatus = next; });
     layouts = loadWindowLayouts();
     return () => { recording?.release(); offLayouts(); offStatus(); };
@@ -328,7 +334,7 @@
     <div class="window-layouts-connection" role="status"><i></i>{text("windowLayoutsHelperOutdated")}</div>
   {/if}
   {#if status}
-    <div class:success={status.kind === "success"} class:warning={status.kind === "warning"} class:error={status.kind === "error"} class="window-layouts-status" role="status"><i></i>{status.key === "stale" || status.key === "saveError" ? copy[status.key] : text(status.key, status.values)}</div>
+    <div class:success={status.kind === "success"} class:warning={status.kind === "warning"} class:error={status.kind === "error"} class="window-layouts-status" use:changed={status.key} role="status"><i></i>{status.key === "stale" || status.key === "saveError" ? copy[status.key] : text(status.key, status.values)}</div>
   {/if}
   {#if syncStatus.kind === "offline" && layouts.some((layout) => layout.shortcut)}
     <div class="window-layouts-status warning" role="status"><i></i>{copy.offline}</div>
@@ -346,7 +352,7 @@
       <p>{text("windowLayoutsEmptyDescription")}</p>
     </div>
   {:else}
-    <div class="window-layout-list">
+    <div class="window-layout-list" bind:this={layoutList}>
       {#each layouts as layout (layout.id)}
         {@const visibleWindows = filterLayoutWindows(layout.windows, exclusions)}
         {@const bounds = previewBounds(visibleWindows)}
@@ -355,7 +361,7 @@
         {@const reviewing = proposal?.id === layout.id ? proposal : null}
         {@const owners = reviewing ? layouts.filter((item) => reviewing.owners.includes(item.id)) : duplicates}
         {@const shortcutAria = recordingShortcutId === layout.id ? text("windowLayoutsShortcutRecording") : layout.shortcut ? text("windowLayoutsShortcutAria", { name: layout.name }) : text("windowLayoutsShortcutSet")}
-        <article class="window-layout-row">
+        <article class="window-layout-row" in:surface={'pane'}>
           <button class="layout-preview" aria-label={text("windowLayoutsRestoreAria", { name: layout.name })} disabled={!connected || !supported || Boolean(busy) || shortcutBusy} on:click={() => restoreLayout(layout)} type="button">
             <span class="layout-preview-grid" aria-hidden="true"></span>
             <span class="layout-preview-canvas" aria-hidden="true">

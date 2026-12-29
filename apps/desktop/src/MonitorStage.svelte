@@ -109,8 +109,10 @@
         on:click={() => onSelectDisplay(display.id)}
         type="button"
       >
-        <span class="screen-index">S{index + 1}</span>
-        <strong>{display.id === selectedDisplayId ? `S${index + 1} · ${displayReady ? ui("stageCurrent") : ui("stagePreview")}` : `S${index + 1}`}</strong>
+        <span class="screen-labels">
+          <span class="screen-index">S{index + 1}</span>
+          <strong>{display.id === selectedDisplayId ? `S${index + 1} · ${displayReady ? ui("stageCurrent") : ui("stagePreview")}` : `S${index + 1}`}</strong>
+        </span>
         <small>{displayLabel(display)}</small>
       </button>
 
@@ -167,7 +169,7 @@
 <style>
   .monitor-stage{position:relative;min-height:0;height:100%;overflow:hidden;isolation:isolate}
   .blueprint-grid{position:absolute;inset:3% 1% 10%;opacity:.6;background-image:linear-gradient(var(--grid-line) 1px,transparent 1px),linear-gradient(90deg,var(--grid-line) 1px,transparent 1px);background-size:28px 28px;mask-image:radial-gradient(ellipse at center,#000 20%,transparent 76%)}
-  .physical-monitor{--slot:0;position:absolute;left:14%;top:13%;width:70%;height:63%;transition: left var(--dur-scene) var(--ease-out),top var(--dur-scene) var(--ease-out),width var(--dur-scene) var(--ease-out),height var(--dur-scene) var(--ease-out),opacity var(--dur-base),filter var(--dur-base),transform var(--dur-scene) var(--ease-out);z-index:3}
+  .physical-monitor{--slot:0;position:absolute;left:14%;top:13%;width:70%;height:63%;transition: opacity var(--dur-base) var(--ease-out);z-index:3}
   .physical-monitor.hotzone-layer{z-index:20}
   .has-companions .active-monitor{left:22%;width:68%}
   .screen{position:absolute;inset:0 0 17%;border:1px solid var(--line-strong);border-radius: var(--radius);background:linear-gradient(160deg,var(--screen-a),var(--screen-b));color:var(--ink);padding:18px;text-align:left;box-shadow:0 16px 36px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.06);transition: border-color var(--dur-base),box-shadow var(--dur-base),background var(--dur-slow)}
@@ -175,14 +177,15 @@
   .active-monitor .screen{border-color:var(--accent);box-shadow:0 16px 36px rgba(0,0,0,.18),0 0 0 3px var(--accent-bg),inset 0 1px 0 rgba(255,255,255,.06)}
   .preview-monitor .screen{border-color:var(--line-strong);box-shadow:0 16px 36px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.06)}
   .preview-monitor .screen-index,.preview-monitor .screen strong{color:var(--muted)}
+  .screen-labels{position:absolute;inset:0;pointer-events:none}
   .screen-index{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);font-family:"Cascadia Mono",monospace;font-size:26px;color:var(--accent-soft);border:1.5px solid currentColor;border-radius:50%;width:52px;height:52px;display:grid;place-items:center}
   .screen strong{position:absolute;left:50%;top:63%;transform:translateX(-50%);color:var(--accent-soft);font: 600 var(--fs-md)/1.2 "Segoe UI Variable","Microsoft YaHei",sans-serif;white-space:nowrap}
-  .screen small{position:absolute;left:16px;bottom:14px;color: var(--faint-text);font: var(--fs-xs)/1.2 "Cascadia Mono","Microsoft YaHei",sans-serif}
+  .screen small{position:absolute;transform-origin:left;left:16px;bottom:14px;color: var(--faint-text);font: var(--fs-xs)/1.2 "Cascadia Mono","Microsoft YaHei",sans-serif}
   /* Keep display metadata between the identity and bottom controls, clear of corner targets. */
-  .hotzone-layer .screen small{left:48px;right:48px;bottom:28px;text-align:center}
+  .hotzone-layer .screen small{transform-origin:center;left:48px;right:48px;bottom:28px;text-align:center}
   .monitor-neck{position:absolute;left:46%;right:46%;bottom:5%;height:12%;background:var(--stand);border-radius:2px;z-index:-1}
   .monitor-foot{position:absolute;left:34%;right:34%;bottom:3%;height:5px;background:var(--stand);border-radius:3px}
-  .companion-monitor{left:2%;top:5%;width:27%;height:31%;opacity:.65;filter:saturate(.6);transform:translate(calc(var(--slot) * 18px),calc(var(--slot) * 22px));z-index:calc(6 - var(--slot))}
+  .companion-monitor{left:2%;top:5%;width:27%;height:31%;opacity:.65;filter:saturate(.6);margin-left:calc(var(--slot) * 18px);margin-top:calc(var(--slot) * 22px);z-index:calc(6 - var(--slot))}
   .companion-monitor .screen{inset:0 0 20%;padding:10px;box-shadow:0 10px 22px rgba(0,0,0,.14)}
   .companion-monitor .screen-index{width:30px;height:30px;font-size: var(--fs-md);top:43%}
   .companion-monitor .screen strong{display:none}.companion-monitor .screen small{left:9px;bottom:8px;font-size: var(--fs-3xs)}.companion-monitor .monitor-foot{left:32%;right:32%;bottom:1%}
@@ -197,10 +200,9 @@
   .zone::before{content:"";position:absolute;inset:-5px;border:1px dashed transparent;border-radius: var(--radius);opacity:0;pointer-events:none;transition: opacity var(--dur-base),border-color var(--dur-base)}
   .zone.configured:not(.active)::before{opacity:1;border-width:1.5px;border-color:var(--zone-configured)}
   .zone:hover{color:#fff;border-color:var(--accent);background:var(--accent);transform:scale(1.06)}
-  .zone.active,.zone.configured.active{color:#fff;border-color:var(--accent);background:var(--accent);box-shadow:0 0 0 3px var(--accent-bg),0 6px 14px rgba(35,84,190,.24);transform:scale(1.06);animation:zone-select-fill .28s var(--ease-bounce)}
+  .zone.active,.zone.configured.active{color:#fff;border-color:var(--accent);background:var(--accent);box-shadow:0 0 0 3px var(--accent-bg),0 6px 14px rgba(35,84,190,.24);transform:scale(1.06)}
   .zone:active{transform:scale(.96)}
   .zone.active::before,.zone:hover::before{opacity:0}
-  @keyframes zone-select-fill{0%{background:var(--zone-bg);transform:scale(.94)}65%{background:var(--accent);transform:scale(1.1)}100%{background:var(--accent);transform:scale(1.06)}}
   .zone em{position:absolute;display:grid;place-items:center;min-width:16px;height:16px;padding:0 3px;border-radius: var(--radius-sm);background:var(--accent);color:#fff;font: var(--fs-3xs)/1 "Cascadia Mono",monospace;font-style:normal}
   .zone span{position:absolute;opacity:0;white-space:nowrap;padding:4px 8px;background:var(--tooltip-bg);border:1px solid var(--line-strong);border-radius: var(--radius-xs);color:var(--ink);font-size: var(--fs-xs);pointer-events:none;transition: opacity var(--dur-fast);box-shadow:var(--shadow-menu)}
   .zone:hover span{opacity:1}
@@ -209,15 +211,18 @@
   .zone em{right:-7px;top:-7px}.zone span{left:32px;top:-4px}.zone-top span,.zone-bottom span{left:50%;top:18px;transform:translateX(-50%)}.zone-right span,.zone-top-right span,.zone-bottom-right span{left:auto;right:32px}
   .window-demo{position:absolute;inset:20% 15% 31%;z-index:5;border:1px solid var(--line-strong);border-radius: var(--radius-sm);background:linear-gradient(160deg,var(--window-a),var(--window-b));display:grid;place-items:center;box-shadow:0 10px 24px rgba(0,0,0,.14);pointer-events:auto}
   .window-demo>span{font: var(--fs-sm) "Segoe UI Variable","Microsoft YaHei",sans-serif;color:var(--muted)}
-  .window-demo button{position:absolute;border:1px solid var(--line-strong);border-radius: var(--radius-xs);background:var(--raised);color:var(--muted);pointer-events:auto;font-size: var(--fs-xs);padding:0;box-shadow:0 2px 8px rgba(0,0,0,.12);transition: transform var(--dur-fast) var(--ease-bounce),background-color var(--dur-fast),color var(--dur-fast),border-color var(--dur-fast),box-shadow var(--dur-base),opacity var(--dur-base)}
+  .window-demo button{position:absolute;border:1px solid var(--line-strong);border-radius: var(--radius-xs);background:var(--raised);color:var(--muted);pointer-events:auto;font-size: var(--fs-xs);padding:0;box-shadow:0 2px 8px rgba(0,0,0,.12);transition: transform var(--dur-fast) var(--ease-out),background-color var(--dur-fast),color var(--dur-fast),border-color var(--dur-fast),box-shadow var(--dur-base),opacity var(--dur-base)}
   .window-demo button.configured:not(.active){outline:1.5px dashed var(--zone-configured);outline-offset:5px}
-  .window-demo button:hover:not(:disabled){border-color:var(--accent);background:var(--accent);color:#fff;outline-color:transparent;box-shadow:0 0 0 3px var(--accent-bg),0 6px 14px rgba(35,84,190,.22);transform:scale(1.08)}
-  .window-demo button.active{border-color:var(--accent);background:var(--accent);color:#fff;outline-color:transparent;box-shadow:0 0 0 3px var(--accent-bg),0 6px 14px rgba(35,84,190,.24);animation:edge-select-fill .28s var(--ease-bounce)}
-  .window-demo button:active:not(:disabled){transform:scale(.92)}
+  .window-demo button:hover:not(:disabled){border-color:var(--accent);background:var(--accent);color:#fff;outline-color:transparent;box-shadow:0 0 0 3px var(--accent-bg),0 6px 14px rgba(35,84,190,.22);transform:scale(1.04)}
+  .window-demo button.active{border-color:var(--accent);background:var(--accent);color:#fff;outline-color:transparent;box-shadow:0 0 0 3px var(--accent-bg),0 6px 14px rgba(35,84,190,.24)}
+  .window-demo button:active:not(:disabled){transform:scale(.97)}
   .window-demo button.unavailable{border-color:var(--line);background:var(--unavailable-bg);color:var(--unavailable-ink);cursor:not-allowed;opacity:.6;box-shadow:none}
-  @keyframes edge-select-fill{0%{background:var(--raised);transform:scale(.92)}65%{background:var(--accent);transform:scale(1.1)}100%{background:var(--accent);transform:scale(1)}}
   .window-demo .edge-left,.window-demo .edge-right{top:27%;bottom:27%;width:20px}.window-demo .edge-left{left:-10px}.window-demo .edge-right{right:-10px}.window-demo .edge-top,.window-demo .edge-bottom{left:31%;right:31%;height:20px}.window-demo .edge-top{top:-10px}.window-demo .edge-bottom{bottom:-10px}
+  @media(max-height:460px){
+    .active-monitor .screen-index{width:34px;height:34px;font-size:18px;top:38%}
+    .active-monitor .screen strong{top:59%;font-size:var(--fs-xs)}
+    .hotzone-layer .screen small{bottom:14px}
+  }
   @media(max-width:900px){.physical-monitor{left:12%;width:74%}.has-companions .active-monitor{left:23%;width:70%}.companion-monitor{left:1%;width:26%}.swap-note{left:21%}}
   @media(max-width:700px){.physical-monitor{left:10%;top:17%;width:80%;height:58%}.has-companions .active-monitor{left:20%;width:76%}.companion-monitor{left:3%;top:4%;width:25%;height:27%}.focus-path{height:52%}.swap-note{top:11%}}
-  @media(prefers-reduced-motion:reduce){.physical-monitor{transition-duration:.01ms}.zone.active,.zone.configured.active,.window-demo button.active{animation:none}}
 </style>

@@ -391,13 +391,13 @@
   .composer-layer { position: absolute; top: var(--layer-top); left: 0; right: 0; }
   .composer-caption { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; height: var(--row-caption); margin: 0; }
   .composer-caption > span { color: var(--muted); font-size: var(--fs-sm); font-weight: 500; }
-  .composer-caption > em { color: var(--faint-text); font-size: var(--fs-xs); font-style: normal; white-space: nowrap; transition: color var(--dur-fast) ease; }
+  .composer-caption > em { color: var(--faint-text); font-size: var(--fs-xs); font-style: normal; white-space: nowrap; transition: color var(--dur-fast) var(--ease-out); }
   .composer-caption > em.alert { color: var(--danger); font-weight: 620; }
 
-  .composer-tray { position: relative; display: flex; align-items: center; justify-content: center; height: var(--row-height); border-radius: var(--radius-lg); transition: border-color var(--dur-base) ease, background var(--dur-base) ease, box-shadow var(--dur-mid) ease; }
+  .composer-tray { position: relative; display: flex; align-items: center; justify-content: center; height: var(--row-height); border-radius: var(--radius-lg); transition: border-color var(--dur-base) var(--ease-out), background var(--dur-base) var(--ease-out), box-shadow var(--dur-mid) var(--ease-out); }
   .composer-tray-active { border: 1px solid transparent; background: var(--drawer-tint); }
   .composer-tray-hidden { background: var(--surface); }
-  .composer-tray-active.rejected { border-color: color-mix(in srgb, var(--danger) 64%, transparent); background: linear-gradient(180deg, color-mix(in srgb, var(--danger-bg) 88%, var(--surface)), color-mix(in srgb, var(--danger-bg) 30%, var(--surface))); box-shadow: 0 0 0 1px color-mix(in srgb, var(--danger) 24%, transparent), 0 0 20px color-mix(in srgb, var(--danger) 24%, transparent), inset 0 1px 0 rgba(255, 255, 255, .28); animation: composer-reject-pulse 640ms var(--ease-out); }
+  .composer-tray-active.rejected { border-color: color-mix(in srgb, var(--danger) 64%, transparent); background: linear-gradient(180deg, color-mix(in srgb, var(--danger-bg) 88%, var(--surface)), color-mix(in srgb, var(--danger-bg) 30%, var(--surface))); box-shadow: 0 0 0 1px color-mix(in srgb, var(--danger) 24%, transparent), 0 0 20px color-mix(in srgb, var(--danger) 24%, transparent), inset 0 1px 0 rgba(255, 255, 255, .28); animation: composer-reject-pulse var(--dur-scene) var(--ease-out); }
   .composer-empty { color: var(--faint-text); font-size: var(--fs-xs); letter-spacing: .02em; pointer-events: none; }
 
   .composer-bubble, .composer-placeholder { position: absolute; top: 0; left: 0; width: var(--bubble-size); height: var(--bubble-size); border-radius: 50%; }
@@ -406,7 +406,7 @@
      仅提高内部 tooltip 的 z-index 无法越过设置面板的后续内容。 */
   .composer-bubble:has(.composer-bubble-button:hover),
   .composer-bubble:has(.composer-bubble-button:focus-visible) { z-index: 30; }
-  .composer-stage.measured .composer-bubble { transition: transform var(--dur-mid) var(--ease-out), opacity var(--dur-base) ease; }
+  .composer-stage.measured .composer-bubble { transition: transform var(--dur-mid) var(--ease-out), opacity var(--dur-base) var(--ease-out); }
   .composer-stage.measured .composer-bubble.dragging { z-index: 8; opacity: 1; transition: none; }
   .composer-bubble.dragging .composer-bubble-button { background: linear-gradient(180deg, var(--chip-a), var(--chip-b)); }
   .composer-bubble.dim:not(:hover, :focus-within, .dragging) { opacity: .88; }
@@ -425,10 +425,10 @@
     user-select: none;
     color: var(--drawer-icon);
     box-shadow: 0 2px 4px var(--line), var(--highlight);
-    transition: color var(--dur-fast) ease, border-color var(--dur-fast) ease, box-shadow var(--dur-base) ease, transform var(--dur-base) ease, background var(--dur-base) ease;
+    transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out), background var(--dur-base) var(--ease-out);
   }
   .composer-bubble-button:hover, .composer-bubble-button:focus-visible { color: var(--accent-soft); border-color: color-mix(in srgb, var(--accent-line) 72%, var(--line)); box-shadow: 0 8px 20px rgba(15, 23, 42, .12), 0 0 0 3px color-mix(in srgb, var(--accent-line) 20%, transparent), inset 0 1px 0 rgba(255, 255, 255, .55); outline: none; }
-  .composer-bubble.dragging .composer-bubble-button { cursor: grabbing; color: var(--accent-soft); transform: scale(1.06); box-shadow: 0 18px 34px rgba(15, 23, 42, .22), 0 0 0 1px color-mix(in srgb, var(--accent-line) 42%, transparent), inset 0 1px 0 rgba(255, 255, 255, .55); }
+  .composer-bubble.dragging .composer-bubble-button { transition: none; cursor: grabbing; color: var(--accent-soft); transform: scale(1.06); box-shadow: 0 18px 34px rgba(15, 23, 42, .22), 0 0 0 1px color-mix(in srgb, var(--accent-line) 42%, transparent), inset 0 1px 0 rgba(255, 255, 255, .55); }
   .composer-bubble.rejected .composer-bubble-button { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 58%, transparent); box-shadow: 0 18px 34px rgba(15, 23, 42, .2), 0 0 0 2px color-mix(in srgb, var(--danger) 52%, transparent), 0 0 24px color-mix(in srgb, var(--danger) 30%, transparent), inset 0 1px 0 rgba(255, 255, 255, .4); }
   .composer-bubble.dim:not(.dragging) .composer-bubble-button:not(:hover, :focus-visible) { color: var(--muted); background: linear-gradient(180deg, var(--chip-dim-a), var(--chip-dim-b)); box-shadow: 0 1px 1px rgba(15, 23, 42, .03), inset 0 1px 0 rgba(255, 255, 255, .3); }
 
@@ -437,7 +437,7 @@
 
   .composer-placeholder { z-index: 1; border: 1.5px dashed color-mix(in srgb, var(--accent) 68%, transparent); background: color-mix(in srgb, var(--accent-bg) 62%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-line) 46%, transparent), 0 0 0 4px color-mix(in srgb, var(--accent-line) 10%, transparent); pointer-events: none; transition: transform var(--dur-mid) var(--ease-out); }
 
-  .composer-tooltip { position: absolute; top: calc(100% + 8px); left: var(--tooltip-left); z-index: 30; display: grid; width: max-content; max-width: var(--tooltip-width); gap: 3px; padding: 7px 9px; border: 1px solid var(--line-strong); border-radius: 11px; background: color-mix(in srgb, var(--panel) 95%, var(--raised)); box-shadow: 0 12px 28px rgba(15, 23, 42, .18), 0 1px 2px rgba(15, 23, 42, .08); color: var(--ink); text-align: left; opacity: 0; visibility: hidden; pointer-events: none; transform: translate(-50%, -4px) scale(.98); transform-origin: top center; transition: opacity var(--dur-fast) ease, transform var(--dur-fast) ease, visibility var(--dur-fast) ease; }
+  .composer-tooltip { position: absolute; top: calc(100% + 8px); left: var(--tooltip-left); z-index: 30; display: grid; width: max-content; max-width: var(--tooltip-width); gap: 3px; padding: 7px 9px; border: 1px solid var(--line-strong); border-radius: 11px; background: color-mix(in srgb, var(--panel) 95%, var(--raised)); box-shadow: 0 12px 28px rgba(15, 23, 42, .18), 0 1px 2px rgba(15, 23, 42, .08); color: var(--ink); text-align: left; opacity: 0; visibility: hidden; pointer-events: none; transform: translate(-50%, -4px) scale(.98); transform-origin: top center; transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out), visibility var(--dur-fast) var(--ease-out); }
   .composer-tooltip strong { color: var(--ink); font-size: var(--fs-xs); font-weight: 650; white-space: nowrap; }
   .composer-tooltip small { color: var(--muted); font-size: var(--fs-3xs); line-height: 1.35; white-space: normal; }
   .composer-bubble-button:hover .composer-tooltip, .composer-bubble-button:focus-visible .composer-tooltip { opacity: 1; visibility: visible; transform: translate(-50%, 0) scale(1); }
@@ -454,6 +454,6 @@
 
   @media (prefers-reduced-motion: reduce) {
     .composer-bubble, .composer-placeholder, .composer-tooltip, .composer-capacity, .composer-caption > em { transition-duration: 0s; }
-    .composer-tray-active.rejected { animation-duration: 1ms; }
+    .composer-tray-active.rejected { animation: none; }
   }
 </style>

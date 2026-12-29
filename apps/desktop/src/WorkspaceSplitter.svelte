@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { stopScene } from "./motion";
   import { onMount } from "svelte";
   import { loadHostValue, saveHostValue } from "./host-storage";
   import { NAVIGATION_FEATURES } from "./navigation-preferences";
@@ -87,11 +88,15 @@
     activeWorkspace?.style.removeProperty(WIDTH_PROPERTY);
     activeWorkspace = element;
     activeMode = nextMode && MODES.includes(nextMode) ? nextMode : null;
-    available = false;
-    if (!activeWorkspace || !activeMode) return;
+    if (!activeWorkspace || !activeMode) {
+      available = false;
+      return;
+    }
     observer = new window.ResizeObserver(scheduleRefresh);
     observer.observe(activeWorkspace);
-    scheduleRefresh();
+    // Apply a saved width before measuring the new scene for its transition.
+    if (preferences[activeMode] !== undefined) refresh();
+    else scheduleRefresh();
   }
 
   function beginDrag(event: PointerEvent): void {
@@ -101,6 +106,7 @@
     event.preventDefault();
     handle.focus({ preventScroll: true });
     drag = { id: event.pointerId, startX: event.clientX, startWidth: currentWidth, x: event.clientX, moved: false };
+    stopScene(activeWorkspace);
     activeWorkspace.classList.add("resizing");
     window.addEventListener("pointermove", moveDrag);
     window.addEventListener("pointerup", endDrag);
@@ -164,6 +170,7 @@
     }
     if (!["ArrowLeft", "ArrowRight", "Home"].includes(event.key) || !available || !activeMode) return;
     event.preventDefault();
+    stopScene(activeWorkspace);
     if (event.key === "Home") { reset(); return; }
     finishDrag(false);
     applyWidth(currentWidth + (event.key === "ArrowLeft" ? STEP : -STEP));
@@ -172,6 +179,7 @@
   }
 
   function stopForViewportChange(): void {
+    stopScene(activeWorkspace);
     finishDrag(false);
     scheduleRefresh();
   }

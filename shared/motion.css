@@ -1,0 +1,212 @@
+/* All hosts use these millisecond values. Scripted surfaces read these tokens
+   too. Only the instructional demo and feedback lifetime have their own clock. */
+:root {
+  --dur-instant: 80ms;
+  --dur-fast: 120ms;
+  --dur-base: 160ms;
+  --dur-mid: 200ms;
+  --dur-slow: 240ms;
+  --dur-scene: 280ms;
+  --dur-spin: 720ms;
+  --dur-demo: 6400ms;
+  --dur-feedback: 1500ms;
+  --ease-out: cubic-bezier(.33, 1, .67, 1);
+  --ease-std: cubic-bezier(.3, 0, .2, 1);
+  --ease-in: cubic-bezier(.4, 0, 1, 1);
+}
+
+/* A track is a single moving selection, even when the labels or count change.
+   Percentage math follows the live grid, with no observer or layout polling. */
+:is(.mode-nav, .trigger-tabs, .beauty-materials, .motion-presets) {
+  --inset: 3px;
+  --gap: 3px;
+  --index: 0;
+  position: relative;
+  isolation: isolate;
+}
+.mode-nav, .motion-presets { --inset: 4px; --gap: 4px; }
+@container (max-width: 620px) { .mode-nav { --inset: 3px; } }
+.trigger-tabs { --segments: 5; }
+.beauty-materials, .motion-presets { --segments: 3; }
+:is(.mode-nav, .trigger-tabs, .beauty-materials, .motion-presets):has(> :is(.active, .chosen):nth-child(2)) { --index: 1; }
+:is(.mode-nav, .trigger-tabs, .beauty-materials, .motion-presets):has(> :is(.active, .chosen):nth-child(3)) { --index: 2; }
+:is(.mode-nav, .trigger-tabs):has(> .active:nth-child(4)) { --index: 3; }
+:is(.mode-nav, .trigger-tabs):has(> .active:nth-child(5)) { --index: 4; }
+.mode-nav:has(> .active:nth-child(6)) { --index: 5; }
+:is(.mode-nav, .trigger-tabs, .beauty-materials, .motion-presets)::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  inset: var(--inset) auto var(--inset) var(--inset);
+  width: calc((100% - 2 * var(--inset) + var(--gap)) / var(--segments) - var(--gap));
+  border-radius: var(--radius-sm);
+  display: none;
+  opacity: 0;
+  background: var(--chip-a);
+  box-shadow: var(--shadow-raise);
+  transform: translateX(calc((100% + var(--gap)) * var(--index)));
+  transition: opacity var(--dur-fast) var(--ease-out), transform 0s var(--dur-fast),
+    display var(--dur-fast) allow-discrete;
+}
+.mode-nav .nav-label {
+  display: flex; flex-direction: inherit; gap: inherit; min-width: 0; max-width: 100%;
+  align-items: center; justify-content: center;
+}
+.scene .monitor-stage.shifting { overflow: visible; }
+.physical-monitor:has(> .window-demo) .screen-labels { visibility: hidden; }
+.mode-nav::before {
+  border-radius: var(--radius);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 18%, transparent), var(--accent-bg));
+  box-shadow: var(--ring-accent), 0 1px 0 rgba(255, 255, 255, .05) inset;
+}
+.motion-presets::before { background: var(--accent-bg); box-shadow: var(--ring-accent); }
+.feature-drawer .motion-presets:has(> .active:disabled)::before { opacity: 0; }
+/* Start at the selected item. Only travel when a selection is already visible. */
+:is(.mode-nav, .trigger-tabs, .beauty-materials, .motion-presets):has(> :is(.active, .chosen))::before {
+  display: block;
+  opacity: 1;
+  transition: transform var(--dur-base) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+}
+@starting-style {
+  :is(.mode-nav, .trigger-tabs, .beauty-materials, .motion-presets):has(> :is(.active, .chosen))::before { opacity: 0; }
+}
+/* The pane uses the outer dimensions, its controls don't. Stop transient
+   width values at the scrollport so resizing a long list doesn't restyle
+   every row just to position the drawer and its divider. */
+.drawer-body {
+  --drawer-width: initial;
+  --user-drawer-width: initial;
+  --exit-width: initial;
+  --exit-height: initial;
+  --tail: initial;
+}
+.workspace:not(.drawer-open) > .drawer[inert] {
+  top: auto;
+  width: min(100%, var(--exit-width, 100%));
+  height: min(100%, var(--exit-height, 100%));
+  min-width: 0;
+  pointer-events: none;
+}
+.drawer:is(.settings-drawer, .feature-drawer) { backdrop-filter: none; }
+/* Extend only the trailing background by the uncovered distance while a
+   narrower pane moves right. It follows the same edge during a reversal. */
+.drawer[data-adjusting="in"] {
+  box-shadow: var(--tail) 0 0 var(--tail) color-mix(in srgb, var(--surface) 60%, var(--bg)), var(--shadow-drawer);
+  clip-path: inset(0 calc(-2 * var(--tail)) 0 -96px);
+}
+.feature-drawer :is(.motion-presets, .trigger-tabs, .beauty-materials) button:is(.active, .chosen) {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Direct manipulation owns position. Cancel a pending layout move as soon
+   as the user grabs the divider. No long-running compositing hints. */
+.workspace.resizing :is(.physical-monitor, .mode-nav, .composer-bubble, .composer-placeholder, .drawer) {
+  transition: none !important;
+  translate: none !important;
+  scale: none !important;
+}
+:where(button, [role="button"], summary) {
+  transition: background-color var(--dur-fast), color var(--dur-fast), border-color var(--dur-fast),
+    translate var(--dur-instant) var(--ease-out);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :where(.drawer, .picker-menu, .undo-bar, dialog, .mode-nav)
+    button:enabled:active:not(.composer-bubble-button, .feature-help-button, .drag-window, .sample, .sample-slot, .startup-switch) {
+    translate: 0 1px;
+  }
+  :is(.mini-switch, .master, .beauty-check):has(input:enabled):active > :is(span, i)::after {
+    scale: 1.1 .96;
+  }
+}
+:is(.gesture-enable, .beauty-panel) :is(.mini-switch, .beauty-check) > i::after {
+  transition: transform var(--dur-base) var(--ease-out), scale var(--dur-instant) var(--ease-out), background-color var(--dur-fast);
+}
+:is(.app-shell .gesture-workbench, .gesture-advanced, .gesture-paused-apps, .feature-settings-body) {
+  transition: opacity var(--dur-base) var(--ease-out);
+}
+:is(.settings-groups, .feature-drawer) :is(summary, summary b, summary svg:first-child, .patch, .group-value, .startup-switch),
+:is(.gesture-library, .drawer-head) .nav-icon-svg, .beauty-status, .action-state i, .startup-switch,
+.status-rail, .status-rail strong, .shortcut-recorder > button:first-child, .modifier-recorder > button:first-child,
+.drag-preview .bindings > span, .startup-state > span, .sync-state, .window-layouts-status, .connection-test, .power-orb {
+  transition: background-color var(--dur-fast), color var(--dur-fast), border-color var(--dur-fast), box-shadow var(--dur-fast);
+}
+/* Recolor a long list in one paint on theme changes. The active row keeps
+   full feedback. Switch motion still follows state changes in every row. */
+.startup-item:not(:hover, :focus-within) :is(summary, .startup-switch, .startup-state > span) {
+  transition-property: translate;
+}
+.startup-item:not(:hover, :focus-within) .startup-switch i {
+  transition-property: transform;
+}
+:is(.feature-drawer, .settings-groups) .advanced-settings > summary::after {
+  transition: transform var(--dur-base) var(--ease-out);
+}
+:is(.drawer, .usage-overview) :is(output, .value, .count, .group-value, .facts dd, .hero-time, .readout, .timing input, .install-console) {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes feedback-in { from { opacity: .55; translate: 0 2px; } }
+@keyframes content-in { from { opacity: .55; } }
+@keyframes tools-in { 0%, 35% { opacity: 0; } }
+@keyframes disclose { from { opacity: .55; translate: 0 -4px; } }
+@keyframes check-in { from { opacity: 0; scale: .72; } }
+@media (prefers-reduced-motion: no-preference) {
+  :is(.runtime-notice, .window-layouts-status, .startup-message, .sync-notice, .recording-notice,
+    .diagnostics-feedback, .modifier-error, .undo-bar button, .startup-draft, .layout-name-input, #panel-message:not(:empty)) {
+    animation: feedback-in var(--dur-fast) var(--ease-out);
+  }
+  .scene:has(.monitor-stage.shifting) :is(.zone, .stage-caption, .scene-tools p, .window-demo) {
+    animation: tools-in var(--dur-base) var(--ease-out);
+  }
+  :is(.window-demo, .scene-tools p, .usage-scene, .direction-tabs, .gesture-action, .screenshot-panel,
+      .feature-help-card, .hotzone-footprint, .picker-menu [aria-selected="true"] i,
+      .drag-preview, .peek-demo, .layout-review, .window-layouts-empty, .gesture-warning,
+      .gesture-library .active > svg, .layout-shortcut.recording, .startup-empty) {
+    animation: content-in var(--dur-fast) var(--ease-out);
+  }
+  .startup-refresh[aria-busy=true] svg { animation: connection-spin var(--dur-spin) linear infinite; }
+  .modifier-recorder.recording i, .key-row kbd:last-child,
+  .zone em, .install-stages .done i { animation: check-in var(--dur-fast) var(--ease-out); }
+
+  /* Expand in native layout once. The surrounding scrollable pane never
+     animates height or scrollTop. Content becomes interactive immediately. */
+  details[open]::details-content { animation: disclose var(--dur-base) var(--ease-out); }
+
+  /* Keep the old form visible only while the next headings cover it. Out of
+     flow, clipped and inert, it cannot alter the new layout or receive Tab. */
+  @supports (interactivity: inert) and (transition-behavior: allow-discrete) {
+    .settings-groups > details:not([open])::details-content {
+      position: absolute; top: 100%; inset-inline: 0;
+      padding: 0 var(--settings-inset);
+      background: var(--panel); box-shadow: 0 var(--settings-inset) var(--panel);
+      pointer-events: none; interactivity: inert;
+      transition: content-visibility var(--dur-base) allow-discrete;
+    }
+  }
+  .workspace-splitter { transition: opacity var(--dur-instant) var(--ease-out); }
+  .workspace:has(> .drawer[data-adjusting]) > .workspace-splitter {
+    opacity: 0; pointer-events: none; transition: none;
+  }
+  dialog::backdrop { transition: background-color var(--dur-fast) var(--ease-out); }
+  dialog[inert]::backdrop { background-color: transparent; }
+  @starting-style { dialog[open]::backdrop { background-color: transparent; } }
+  dialog:not(.confirm-dialog) {
+    opacity: 0;
+    scale: .98;
+    transition: opacity var(--dur-fast) var(--ease-out), scale var(--dur-base) var(--ease-out),
+      display var(--dur-fast) allow-discrete, overlay var(--dur-fast) allow-discrete;
+  }
+  dialog:not([open]) { pointer-events: none; }
+  dialog:not(.confirm-dialog)[open] { opacity: 1; scale: 1; }
+  @starting-style { dialog:not(.confirm-dialog)[open] { opacity: 0; scale: .98; } }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, dialog::backdrop {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation: none !important;
+  }
+}

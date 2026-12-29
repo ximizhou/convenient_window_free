@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
-  import { fly } from "svelte/transition";
+  import { changed, surface } from "./motion";
 
   export let options: { label: string; group: string }[];
   export let value: number;
@@ -13,30 +13,23 @@
   let activeIndex = value;
   let menuStyle = "";
   let selected: { label: string; group: string };
-  let reducedMotion = false;
-
-  onMount(() => {
-    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => { reducedMotion = preference.matches; };
-    update();
-    preference.addEventListener("change", update);
-    return () => preference.removeEventListener("change", update);
-  });
 
   $: if (!open) activeIndex = value;
   $: selected = options[value] ?? options[0];
 
   onMount(() => {
-    const closeOutside = (event: PointerEvent) => {
+    const closeOutside = (event: PointerEvent | FocusEvent) => {
       const target = event.target as Node;
       if (open && !root.contains(target) && !menu?.contains(target)) open = false;
     };
-    const reposition = () => { if (open) positionMenu(); };
+    const reposition = (event: Event) => { if (open && event.target !== menu) positionMenu(); };
     document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("focusin", closeOutside);
     window.addEventListener("resize", reposition);
     window.addEventListener("scroll", reposition, true);
     return () => {
       document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("focusin", closeOutside);
       window.removeEventListener("resize", reposition);
       window.removeEventListener("scroll", reposition, true);
     };
@@ -51,19 +44,28 @@
     open = true;
     activeIndex = value;
     await tick();
+    if (!open) return;
     positionMenu();
+    await tick();
+    if (!open) return;
     menu?.querySelector<HTMLElement>(`#action-option-${activeIndex}`)?.scrollIntoView({ block: "nearest" });
   }
 
   function positionMenu(): void {
-    if (!trigger) return;
+    if (!trigger || !open) return;
     const rect = trigger.getBoundingClientRect();
+    const drawer = trigger.closest(".drawer");
+    // A portalled menu must stay anchored during the drawer intro.
+    const offset = drawer?.parentElement
+      ? drawer.getBoundingClientRect().right - drawer.parentElement.getBoundingClientRect().right
+      : 0;
+    const left = Math.max(4, Math.min(rect.left - offset, window.innerWidth - rect.width - 4));
     const below = window.innerHeight - rect.bottom - 9;
     const above = rect.top - 9;
     const openUp = below < 210 && above > below;
-    const maxHeight = Math.max(150, Math.min(320, openUp ? above : below));
+    const maxHeight = Math.max(0, Math.min(320, openUp ? above : below));
     const top = openUp ? Math.max(8, rect.top - maxHeight - 6) : rect.bottom + 6;
-    menuStyle = `left:${rect.left}px;top:${top}px;width:${rect.width}px;max-height:${maxHeight}px`;
+    menuStyle = `--menu-origin:${openUp ? 5 : -5}px;left:${left}px;top:${top}px;width:${Math.min(rect.width, window.innerWidth - 8)}px;max-height:${maxHeight}px`;
   }
 
   function choose(index: number): void {
@@ -74,7 +76,7 @@
 
   function handleKey(event: KeyboardEvent): void {
     if (event.key === "Escape") {
-      if (open) { event.preventDefault(); open = false; }
+      if (open) { event.preventDefault(); open = false; trigger.focus({ preventScroll: true }); }
       return;
     }
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -104,7 +106,7 @@
     on:keydown={handleKey}
     type="button"
   >
-    <span><small>{selected.group}</small><strong>{selected.label}</strong></span><i aria-hidden="true"></i>
+    <span use:changed={selected.label}><small>{selected.group}</small><strong>{selected.label}</strong></span><i aria-hidden="true"></i>
   </button>
 </div>
 
@@ -114,8 +116,9 @@
     class="picker-menu"
     id="action-picker-menu"
     bind:this={menu}
-    in:fly={{ y: -5, duration: reducedMotion ? 0 : 150 }}
+    transition:surface={'menu'}
     role="listbox"
+    on:keydown={handleKey}
     style={menuStyle}
     tabindex="-1"
     use:portal
@@ -148,5 +151,5 @@
   .group-label{display:block;padding:9px 9px 4px;color: var(--faint-text);font: 600 var(--fs-xs)/1.2 "Segoe UI Variable","Microsoft YaHei",sans-serif;letter-spacing:.08em}
   .picker-menu button{width:100%;min-height:30px;padding:6px 9px;border:0;border-radius: var(--radius-xs);background:transparent;color:var(--muted);display:flex;align-items:center;justify-content:space-between;text-align:left;font-size: var(--fs-sm);transition: background-color var(--dur-fast),color var(--dur-fast)}
   .picker-menu button:hover,.picker-menu button.active{background:var(--accent-bg);color:var(--ink)}.picker-menu button.selected{color:var(--accent-soft)}.picker-menu button i{color:var(--accent-soft);font-style:normal;font-size: var(--fs-sm)}
-  @media(prefers-reduced-motion:reduce){.picker-trigger,.picker-trigger>i,.picker-menu button{transition-duration:.01ms}}
+  @media(prefers-reduced-motion:reduce){.picker-trigger,.picker-trigger>i,.picker-menu button{transition:none}}
 </style>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { changed } from "./motion";
   import { onDestroy } from "svelte";
   import { zh, en, format } from "./i18n";
   import type { UiKey } from "./i18n";
@@ -115,7 +116,7 @@
       </button>
     {/each}
   </div>
-  <p class="beauty-material-detail" id="taskbar-material-detail">{t[selected.detail]}</p>
+  <p class="beauty-material-detail" id="taskbar-material-detail" use:changed={selected.detail}>{t[selected.detail]}</p>
 
   <div class="beauty-controls" class:disabled={!tintEnabled}>
     <label class="beauty-range"><span><strong>{t.beautyOpacity}</strong><output>{tintEnabled ? `${appearance.opacity}%` : "—"}</output></span><input aria-label={t.beautyOpacity} aria-describedby="taskbar-material-detail" max="100" min="0" step="1" type="range" value={appearance.opacity} disabled={!tintEnabled} on:input={(event) => onChange({ opacity: Number((event.currentTarget as HTMLInputElement).value) })} /></label>
@@ -126,7 +127,7 @@
   {#if status?.backend === "classic"}<p class="beauty-material-detail" data-taskbar-compatibility>{t.beautyClassicNote}</p>{/if}
 
   <div class="beauty-actions"><button class="apply" disabled={!canApply || retryPending || (busy && appearance.enabled) || applied} on:click={applyAppearance} type="button">{applied ? t.enabledState : appearance.enabled ? t.beautyTryAgain : t.beautyActivate}</button><button class="quiet" disabled={!appearance.enabled && !applied && !busy && !retryPending && !status?.terminal && status?.state !== "error"} on:click={restoreAppearance} type="button">{t.beautyRestore}</button></div>
-  <div class="beauty-status" class:success={applied} class:problem={status?.state === "error" || status?.state === "conflict" || status?.state === "unsupported"} aria-live="polite"><i></i><div><span>{t[stateKey]}</span>{#if status?.backgrounds && applied}<small>{format(status.backgrounds === 1 ? t.beautyMonitorsOne : t.beautyMonitorsMany, {count: status.backgrounds})}</small>{/if}</div></div>
+  <div class="beauty-status" use:changed={stateKey} class:success={applied} class:problem={status?.state === "error" || status?.state === "conflict" || status?.state === "unsupported"} aria-live="polite"><i></i><div><span>{t[stateKey]}</span>{#if status?.backgrounds && applied}<small>{format(status.backgrounds === 1 ? t.beautyMonitorsOne : t.beautyMonitorsMany, {count: status.backgrounds})}</small>{/if}</div></div>
   {#if status?.errorCode || status?.backend}<details class="beauty-diagnostics"><summary>{t.beautyDiagnostics}</summary>{#if status?.backend}<code>{t.beautyBackend}: {status.backend}</code>{/if}{#if status?.errorCode}<code>{status.errorCode}</code>{/if}</details>{/if}
   <details class="beauty-safety"><summary>{t.beautySafety}</summary><p>{t.beautySafetyDetail}</p><p>{t.beautyScope}</p><p>{t.beautyPreviewNote}</p></details>
 </section>

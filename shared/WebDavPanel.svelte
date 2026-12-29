@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { changed } from './motion';
   import { onMount } from 'svelte';
   import { ConfigSync, syncError, type SyncConnection, type SyncResponse } from './config-sync';
   import Icon from './SettingsIcon.svelte';
@@ -118,7 +119,7 @@
         {/if}
       </div>
     {/if}
-    <div class="sync-state" aria-live="polite" data-state={status.error?.code??status.state}>
+    <div class="sync-state" use:changed={status.error?.code ?? status.state} aria-live="polite" data-state={status.error?.code??status.state}>
       {#if issue}<p class="issue">{syncError(issue,english)}</p>{/if}
       {#if status.connection && unsaved}<small>{text('连接已修改，保存后才能传输。','Save the edited connection before transferring.')}</small>{/if}
       {#if Array.isArray(message)}<p>{text(...message)}</p>{/if}

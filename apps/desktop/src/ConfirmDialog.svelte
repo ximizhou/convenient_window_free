@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { surface } from "./motion";
 
   export let title: string;
   export let description: string;
@@ -12,8 +13,15 @@
   let cancelButton: HTMLButtonElement;
 
   onMount(() => {
+    const previous = document.activeElement;
     dialog.showModal();
     cancelButton.focus();
+    return () => {
+      dialog.close();
+      if (previous instanceof HTMLElement && previous.isConnected && document.activeElement === document.body) {
+        previous.focus({ preventScroll: true });
+      }
+    };
   });
 </script>
 
@@ -22,6 +30,8 @@
   aria-labelledby="confirm-dialog-title"
   bind:this={dialog}
   class="confirm-dialog"
+  transition:surface={'dialog'}
+  on:keydown={(event) => { if (event.key === "Escape") event.stopPropagation(); }}
   on:cancel={(event) => { event.preventDefault(); onCancel(); }}
   on:click={(event) => { if (event.target === dialog) onCancel(); }}
 >

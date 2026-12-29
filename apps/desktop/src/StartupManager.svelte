@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { initialRows, progressiveRows } from "./motion";
   import { onMount } from "svelte";
   import { filterStartupItems, readStartupItems, startupErrorKey, startupNameFromPath } from "./startup-manager";
   import type { StartupErrorKey, StartupFilter, StartupItem, StartupRequest, StartupResponse } from "./startup-manager";
@@ -57,6 +58,9 @@
   let alive = false;
   let generation = 0;
   $: visibleItems = filterStartupItems(items, query, filter);
+
+  let rendered = initialRows;
+  const fillList = progressiveRows(limit => { rendered = limit; });
   $: busy = pending !== null || picking;
   $: blocked = error === "unsupported" || error === "needsHelper";
 
@@ -121,7 +125,7 @@
 
 <section class="startup-manager" aria-label={text.title}>
   <div class="startup-heading"><div><p>{text.description}</p></div><button class="startup-add" disabled={busy || blocked} on:click={chooseApplication} type="button"><span aria-hidden="true">＋</span>{text.add}</button></div>
-  <div class="startup-search"><svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="8" cy="8" r="5.5" /><path d="m12 12 5 5" /></svg><input aria-label={text.search} placeholder={text.search} bind:value={query} type="search" /><button class="startup-refresh" disabled={busy} on:click={() => perform({ action: "list" })} type="button" title={text.refresh} aria-label={text.refresh}><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M16.5 8a6.5 6.5 0 1 0-.8 5M16.5 3v5h-5" /></svg></button></div>
+  <div class="startup-search"><svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="8" cy="8" r="5.5" /><path d="m12 12 5 5" /></svg><input aria-label={text.search} placeholder={text.search} bind:value={query} type="search" /><button class="startup-refresh" aria-busy={pending === "list"} disabled={busy} on:click={() => perform({ action: "list" })} type="button" title={text.refresh} aria-label={text.refresh}><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M16.5 8a6.5 6.5 0 1 0-.8 5M16.5 3v5h-5" /></svg></button></div>
   <div class="startup-filters" aria-label={text.title}>{#each ["all", "enabled", "disabled"] as value}<button aria-pressed={filter === value} class:active={filter === value} on:click={() => { filter = value as StartupFilter; }} type="button">{text[value as StartupFilter]}</button>{/each}</div>
 
   {#if draft}
@@ -136,9 +140,9 @@
   {#if partial}<p class="startup-message warning" role="status">{text.partial}</p>{/if}
   {#if pending === "list" && !loaded}<p class="startup-empty" role="status">{text.loading}</p>{/if}
   {#if loaded}
-    <ul class="startup-list" aria-busy={pending !== null}>
-      {#each visibleItems as item (item.id)}
-        <li class="startup-item" data-startup-id={item.id}>
+    <ul class="startup-list" use:fillList={visibleItems.length} aria-busy={pending !== null || rendered < visibleItems.length}>
+      {#each visibleItems.slice(0, rendered) as item, index (item.id)}
+        <li class="startup-item" data-startup-id={item.id} aria-setsize={visibleItems.length} aria-posinset={index + 1}>
           <div class="startup-row"><span class="startup-icon" aria-hidden="true">{item.name.slice(0, 1).toLocaleUpperCase() || "□"}</span>
             <div class="startup-item-title"><strong title={item.name}>{item.name}</strong><span>{text[item.source]}</span></div>
             <div class="startup-state"><span class:on={item.enabled === true}>{pendingId === item.id ? text.updating : item.enabled === null ? text.unknown : item.enabled ? text.enabled : text.disabled}</span>
@@ -186,9 +190,9 @@
   .startup-state > span { font-size: var(--fs-xs); color: var(--muted); }
   .startup-state > span.on { color: var(--green); }
   .startup-switch { width: 32px; height: 19px; padding: 2px; border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: var(--track); }
-  .startup-switch i { display: block; width: 13px; height: 13px; border-radius: 50%; background: var(--muted); }
+  .startup-switch i { transition: transform var(--dur-base) var(--ease-out), background-color var(--dur-fast); display: block; width: 13px; height: 13px; border-radius: 50%; background: var(--muted); }
   .startup-switch.on { background: var(--accent); border-color: var(--accent); }
-  .startup-switch.on i { margin-left: 13px; background: var(--button-text); }
+  .startup-switch.on i { transform: translateX(13px); background: var(--button-text); }
   .startup-item details { margin: 7px 0 0 41px; min-width: 0; }
   .startup-item summary { color: var(--muted); font-size: var(--fs-xs); cursor: pointer; width: fit-content; }
   .startup-readonly { margin-left: 8px; color: var(--faint-text); }

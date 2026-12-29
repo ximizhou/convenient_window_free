@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { changed } from './motion';
   import {
     canEstimateUsageAction, canPlotUsageTime, defaultUsageRates, legacyUsageCount, shiftUsageDate,
     usageActions, usageCount, usagePeriods, usageSavings, usageTrend,
@@ -159,7 +160,7 @@
           <circle cx="12" cy="12" r="9" /><path d="M9.6 9a2.5 2.5 0 1 1 4 2c-1 .7-1.6 1-1.6 2v.3M12 16.5h.01" />
         </svg>
       </button>
-      <p class="hero-time" class:unavailable={estimated === null}>
+      <p class="hero-time" use:changed={estimated} class:unavailable={estimated === null}>
         {#if estimated !== null}
           {#each usageDurationParts(estimated, t) as part}
             <span>{format(part.value)}<small>{part.unit}</small></span>
@@ -172,12 +173,12 @@
         {#each [{ label: t.total, value: total }, { label: t.todayCount, value: today }] as fact}
           <div class="fact">
             <dt>{fact.label}</dt>
-            <dd>{fact.value === null ? "—" : format(fact.value)}{#if fact.value !== null && t.countUnit}<small>{t.countUnit}</small>{/if}</dd>
+            <dd use:changed={fact.value}>{fact.value === null ? "—" : format(fact.value)}{#if fact.value !== null && t.countUnit}<small>{t.countUnit}</small>{/if}</dd>
           </div>
         {/each}
         <div class="fact view-time" title={t.viewTimeHint}>
           <dt>{t.floatingViewTime}</dt>
-          <dd>
+          <dd use:changed={viewSeconds}>
             {#if viewSeconds === null}
               —
             {:else}
@@ -270,7 +271,7 @@
           {#if series.previous.some(p => p.value !== null)}<span>{t.prior($model.period)}</span>{/if}
         </div>
         <!-- svelte-ignore a11y_no_noninteractive_tabindex a11y_no_noninteractive_element_interactions (The plot supports keyboard and pointer inspection of daily values.) -->
-        <div class="plot" role="group" aria-label={t.trendKeys} tabindex="0"
+        <div class="plot" use:changed={[$model.period, metric, $model.selected].join("/")} role="group" aria-label={t.trendKeys} tabindex="0"
           bind:clientWidth={width} bind:clientHeight={height}
           on:pointermove={pointAt} on:pointerdown={pointAt} on:pointerleave={() => { active = null; }}
           on:focus={focusPlot} on:blur={() => { active = null; }} on:keydown={stepPlot}>

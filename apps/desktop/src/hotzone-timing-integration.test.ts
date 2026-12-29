@@ -100,7 +100,7 @@ it("keeps monitor-specific timings through detection, profile migration, zone sw
     writeFileSync(nodePath.join(directory, "run.mjs"), `
       import { Window } from 'happy-dom';
       const window = new Window();
-      for (const name of ['window', 'document', 'localStorage', 'Node', 'Text', 'Comment', 'Element', 'HTMLElement', 'HTMLInputElement', 'HTMLMediaElement', 'Event', 'MutationObserver', 'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame']) {
+      for (const name of ['window', 'document', 'localStorage', 'Node', 'Text', 'Comment', 'Element', 'HTMLElement', 'HTMLInputElement', 'HTMLMediaElement', 'Event', 'CustomEvent', 'MutationObserver', 'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame']) {
         globalThis[name] = name === 'window' ? window : window[name];
       }
       Object.defineProperty(globalThis, 'navigator', { value: window.navigator, configurable: true });

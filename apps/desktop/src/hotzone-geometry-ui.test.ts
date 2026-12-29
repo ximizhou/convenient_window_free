@@ -208,7 +208,7 @@ it("edits geometry through the real App, isolates areas and displays, and round-
       const window = new Window({ width: 640, height: 600 });
       class ResizeObserver { observe() {} unobserve() {} disconnect() {} }
       window.ResizeObserver = ResizeObserver;
-      for (const name of ['window', 'document', 'localStorage', 'Node', 'Text', 'Comment', 'Element', 'HTMLElement', 'HTMLInputElement', 'HTMLMediaElement', 'Event', 'KeyboardEvent', 'MutationObserver', 'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame']) {
+      for (const name of ['window', 'document', 'localStorage', 'Node', 'Text', 'Comment', 'Element', 'HTMLElement', 'HTMLInputElement', 'HTMLMediaElement', 'Event', 'CustomEvent', 'KeyboardEvent', 'MutationObserver', 'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame']) {
         globalThis[name] = name === 'window' ? window : window[name];
       }
       globalThis.ResizeObserver = ResizeObserver;

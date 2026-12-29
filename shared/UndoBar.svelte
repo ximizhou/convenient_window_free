@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { changed, surface } from './motion';
   import { dismissUndo, listenUndo, performUndo, type Notice } from './undo';
   export let english: boolean;
   export let hold: () => (() => void) | undefined;
@@ -8,8 +9,8 @@
 </script>
 
 {#if notice}
-  <div class="undo-bar" role="status">
-    <span>{english ? notice.en : notice.zh}</span>
+  <div class="undo-bar" role="status" transition:surface={'undo'}>
+    <span use:changed={notice.en}>{english ? notice.en : notice.zh}</span>
     {#if !notice.failed}<button type="button" disabled={notice.busy} on:click={performUndo}>{english ? 'Undo' : '撤销'}</button>{/if}
     <button class="dismiss" type="button" aria-label={english ? 'Dismiss' : '关闭提示'} on:click={dismissUndo}>×</button>
   </div>

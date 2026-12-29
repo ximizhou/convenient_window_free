@@ -51,7 +51,7 @@
 <style>
   :global(*) { box-sizing: border-box; }
   :global(body) { color: #f4f5f7; font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; user-select: none; overflow: hidden; }
-  .hud { height: 100vh; width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 16px; border: 1px solid #343944; }
+  .hud { --dur-instant: 80ms; height: 100vh; width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 16px; border: 1px solid #343944; }
   .icon { width: 24px; flex-shrink: 0; color: #d5e1f8; }
   svg { display: block; width: 24px; height: 24px; }
   .wave, .rays { transition: opacity var(--dur-instant) linear; }
@@ -64,5 +64,9 @@
   .fill { height: 100%; background: #9bbcff; border-radius: inherit; transform-origin: left; transition: transform var(--dur-instant) linear; }
   .unavailable { visibility: hidden; }
   .error .icon, .error .value { color: #f2b4a5; }
+  @media (prefers-reduced-motion: no-preference) {
+    .icon, .heading { animation: hud-in var(--dur-instant) ease-out; }
+    @keyframes hud-in { from { opacity: .55; } }
+  }
   @media (prefers-reduced-motion: reduce) { .fill, .wave, .rays, .sun { transition: none; } }
 </style>

@@ -1,3 +1,5 @@
+@import "./motion.css";
+
 /* The same drawer is rendered by all three hosts. Derive the ink and surfaces
    on the drawer so switching either the day or night palette recolors it in place. */
 .drawer:is(.settings-drawer, .feature-drawer) {

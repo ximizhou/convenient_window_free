@@ -1,9 +1,11 @@
 <script lang="ts">
+  import { changed, reorder } from './motion';
   import { legacyUsageCount, usageActions, usageCount, usageSavings, type UsageModel } from "./usage";
   import { usageCopy, usageDuration } from "./usage-copy";
 
   export let model: UsageModel;
   export let english: boolean;
+  let entries: HTMLElement;
 
   $: t = usageCopy(english);
   $: format = (value: number) => value.toLocaleString(t.locale);
@@ -23,6 +25,10 @@
     : (b.seconds ?? -1) - (a.seconds ?? -1));
   $: maximum = $model.sort === "count" ? sorted[0]?.count ?? 0 : sorted[0]?.seconds ?? 0;
 
+  function sortBy(sort: "count" | "time") {
+    if ($model.sort !== sort) reorder(entries, () => model.setSort(sort));
+  }
+
   function selectAction(action: typeof usageActions[number]) {
     model.toggleAction(action);
     if (matchMedia("(max-width: 740px)").matches) {
@@ -34,10 +40,10 @@
 <div class="usage-details" data-usage-details>
   {#if history}
     <div class="group" role="group" aria-label={t.sort}>
-      <button type="button" aria-pressed={$model.sort === "count"} on:click={() => model.setSort("count")}>{t.countSort}</button>
-      <button type="button" aria-pressed={$model.sort === "time"} on:click={() => model.setSort("time")}>{t.timeSort}</button>
+      <button type="button" aria-pressed={$model.sort === "count"} on:click={() => sortBy("count")}>{t.countSort}</button>
+      <button type="button" aria-pressed={$model.sort === "time"} on:click={() => sortBy("time")}>{t.timeSort}</button>
     </div>
-    <div class="entries">
+    <div class="entries" bind:this={entries}>
       {#each sorted as row (row.action)}
         {@const share = maximum ? 100 * (($model.sort === "count" ? row.count : row.seconds) ?? 0) / maximum : 0}
         {@const countLabel = t.countUnit ? format(row.count) + " " + t.countUnit : format(row.count)}
@@ -69,9 +75,9 @@
           </span>
           <span class="action">
             <strong>{t.actions[row.action]}</strong>
-            <span class="track" aria-hidden="true"><i style:width={share + "%"}></i></span>
+            <span class="track" aria-hidden="true"><i style:transform={"scaleX(" + share / 100 + ")"}></i></span>
           </span>
-          <span class="value">
+          <span class="value" use:changed={$model.sort === "count" ? countLabel : timeLabel}>
             <b>{$model.sort === "count" ? countLabel : timeLabel}</b>
             <small>{$model.sort === "count" ? timeLabel : countLabel}</small>
           </span>
@@ -161,7 +167,7 @@
   .value b { font-weight: 650; font-size: var(--fs-md); }
   .value small { display: block; color: var(--muted); font-size: var(--fs-xs); line-height: 1.3; margin-top: 3px; }
   .track { display: block; height: 5px; margin-top: 7px; background: var(--track); border-radius: var(--radius-pill); overflow: hidden; }
-  .track i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 83%, white)); border-radius: inherit; }
+  .track i { display: block; height: 100%; transform-origin: left; transition: transform var(--dur-base) var(--ease-out); background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 83%, white)); border-radius: inherit; }
   .insight { padding: 12px 14px; border-radius: var(--radius); background: var(--accent-bg); }
   .insight h3, footer, footer span, .link { display: flex; align-items: center; gap: 6px; }
   .insight h3 { font-size: var(--fs-md); font-weight: 640; color: var(--accent-soft); margin: 0; }

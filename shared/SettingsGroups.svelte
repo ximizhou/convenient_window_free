@@ -2,6 +2,7 @@
   import type { UiKey, Language } from '../apps/desktop/src/i18n';
   import { PALETTE_IDS, type PaletteId } from '../apps/desktop/src/color-palette';
   import type { ConfigSync } from './config-sync';
+  import { captureRows } from './motion';
   import WebDavPanel from './WebDavPanel.svelte';
   import Icon from './SettingsIcon.svelte';
 
@@ -31,22 +32,40 @@
   // Only move this drawer, keeping the feature area and the host page in place.
   function trackGroup(list: HTMLElement) {
     const drawer = list.closest('.drawer-body');
-    function reveal(event: Event) {
-      const section = event.target as HTMLDetailsElement;
-      if (!drawer || section.parentNode !== list) return;
+    let commit: ReturnType<typeof captureRows>;
+
+    function prepare(event: Event) {
+      const section = (event.target as Element).closest('summary')?.parentElement;
+      if (!drawer || section?.parentElement !== list || event.defaultPrevented) return;
+      const rows = Array.from(list.children) as HTMLElement[];
+      const composer = drawer.querySelector<HTMLElement>('.navigation-composer');
+      if (composer) rows.unshift(composer);
+      commit = captureRows(rows);
+    }
+    function finish() {
+      const animate = commit;
+      commit = undefined;
+      if (!drawer || !list.isConnected) return;
       const open = list.querySelector<HTMLElement>(':scope > details[open]');
-      if (!open) {
-        drawer.scrollTop = 0;
-      } else if (open === section) {
+      if (!open) drawer.scrollTop = 0;
+      else {
         const { top, bottom } = drawer.getBoundingClientRect();
         const rect = open.getBoundingClientRect();
         // Reveal the form without scrolling a short section out from under the pointer.
         if (rect.top < top) drawer.scrollTop += rect.top - top;
         else if (rect.bottom > bottom) drawer.scrollTop += Math.min(rect.top - top, rect.bottom - bottom + 8);
       }
+      animate?.();
     }
-    list.addEventListener('toggle', reveal, true);
-    return { destroy: () => list.removeEventListener('toggle', reveal, true) };
+    // 'toggle' may be delivered after paint. The native open mutations arrive
+    // together before paint, even when the browser closes a sibling for us.
+    const observer = new MutationObserver(finish);
+    for (const row of list.children) observer.observe(row, { attributeFilter: ['open'] });
+    list.addEventListener('click', prepare);
+    return { destroy() {
+      list.removeEventListener('click', prepare);
+      observer.disconnect();
+    } };
   }
 </script>
 
@@ -77,7 +96,7 @@
             <button type="button" aria-pressed={selected[kind] === id} on:click={() => setPalette(kind, id)}>
               <span class={'swatch patch ' + kind + ' ' + id}>
                 <i></i><em></em>
-                {#if selected[kind] === id}<Icon name="check" size={14}/>{/if}
+                <Icon name="check" size={14}/>
               </span>
               {ui(names[kind][id])}
             </button>
@@ -217,7 +236,11 @@
   .patch em { padding: 7px 6px; }
   .patch em::before, .patch em::after { content: ""; display: block; width: 70%; height: 3px; border-radius: 2px; background: var(--tone); }
   .patch em::after { width: 48%; background: #8992a2; opacity: .55; margin-top: 4px; }
-  .patch :global(svg) { position: absolute; right: 3px; bottom: 3px; background: var(--accent-strong); color: white; border-radius: 50%; padding: 2px; stroke-width: 3; }
+  .patch :global(svg) {
+    opacity: 0; transform: scale(.72);
+    transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-base) var(--ease-out);
+    position: absolute; right: 3px; bottom: 3px; background: var(--accent-strong); color: white; border-radius: 50%; padding: 2px; stroke-width: 3; }
+  button[aria-pressed=true] .patch :global(svg) { opacity: 1; transform: scale(1); }
   button:hover .patch { outline: 1px solid var(--faint-text); outline-offset: 1px; }
   button[aria-pressed=true] { color: var(--accent-soft); font-weight: 600; }
   button[aria-pressed=true] .patch { outline: 2px solid var(--accent); outline-offset: 1px; }

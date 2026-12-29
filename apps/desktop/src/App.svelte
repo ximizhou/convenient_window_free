@@ -15,7 +15,7 @@
   import { onMount, tick } from "svelte";
   import { afterUiPaint } from '../../../shared/ui-paint';
   import { ContinuousSettingsScheduler } from '../../../shared/continuous-settings';
-  import { fade, fly } from "svelte/transition";
+  import { changed, motionRoot, moveDrawer, moveScene, surface } from "./motion";
   import { HelperClient, isSupportedHelperProtocol, isSupportedHelperSchema, SUPPORTED_HELPER_PROTOCOL, SUPPORTED_HELPER_SCHEMA } from "./helper-client";
   import { needsHelperUpgrade } from "./helper-version";
   import { HelperRecoveryGuard } from "./helper-recovery";
@@ -67,14 +67,6 @@
   } from "./types";
 
   type Mode = NavigationFeatureId | "more";
-  let reducedMotion = false;
-  onMount(() => {
-    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => { reducedMotion = preference.matches; };
-    update();
-    preference.addEventListener("change", update);
-    return () => preference.removeEventListener("change", update);
-  });
   let observedHelper: { version?: unknown; protocolVersion?: unknown; schemaVersion?: unknown } = {};
   async function saveOfflineProfileRemoval(next: AppSettings): Promise<boolean> {
     const prepared = prepareSettingsUpdate(next);
@@ -943,6 +935,8 @@
 
   let workspaceElement: HTMLElement | null = null;
   let drawerElement: HTMLElement | null = null;
+  $: moveDrawer(workspaceElement, mode);
+  $: moveScene(workspaceElement, mode, selectedDisplayId);
   let focusBeforeDrawer: HTMLElement | null = null;
   let pendingGestureDelete = false;
   let pendingHelperRemoval = false;
@@ -963,6 +957,7 @@
 
   function handleDrawerKeydown(event: KeyboardEvent): void {
     if (event.defaultPrevented || event.key !== "Escape" || !mode || pendingGestureDelete || pendingHelperRemoval) return;
+    if (event.repeat || document.querySelector("dialog[open]")) return;
     const target = event.target;
     if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true'], .shortcut-recorder, .modifier-recorder, .layout-shortcut.recording")) return;
     event.preventDefault();
@@ -1672,10 +1667,10 @@
 <svelte:window on:keydown={handleDrawerKeydown} on:focus={usageHistory.checkDate} />
 <svelte:document on:visibilitychange={updateUsageVisibility} />
 
-<div class:app-disabled={!settings.enabled} class="app-shell">
+<div class:app-disabled={!settings.enabled} class="app-shell" use:motionRoot>
   <header class="topbar">
     <div class="brand"><img src="app-icon.png" alt="" /><strong>{ui("brandName")}</strong></div>
-    <div class:connected={runtimeState === "running"} class="connection"><i></i>{connectionLabel}</div>
+    <div class:connected={runtimeState === "running"} class="connection" use:changed={connectionLabel}><i></i>{connectionLabel}</div>
     <label class="master" class:busy={starting || stopping || switchingPrivilege || runtimeState === "starting"} aria-busy={starting || stopping || switchingPrivilege || runtimeState === "starting"}><small class="master-status" aria-live="polite" role="status">{switchingPrivilege ? ui("adminSwitching") : stopping ? ui("runtimeStopping") : starting || runtimeState === "starting" ? ui("runtimeStarting") : ""}</small>{ui("masterState")} <input aria-label={ui("masterState")} checked={settings.enabled} disabled={starting || stopping || switchingPrivilege} on:change={togglePower} type="checkbox" /><span><i aria-hidden="true"></i></span></label>
     <button aria-label={ui("settingsLabel")} title={ui("settingsLabel")} class="theme-toggle settings-toggle" class:active={mode === "more"} aria-expanded={mode === "more"} on:click={() => toggleMode("more")} type="button">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="m9.4 3-.5 2.1-1.8 1-2.1-.6-2.2 3.8 1.6 1.5v2.2l-1.6 1.5L5 18.3l2.1-.6 1.8 1 .5 2.1h4.4l.5-2.1 1.8-1 2.1.6 2.2-3.8-1.6-1.5v-2.2l1.6-1.5-2.2-3.8-2.1.6-1.8-1-.5-2.1z"/><circle cx="11.6" cy="12" r="3.1"/></svg>
@@ -1694,7 +1689,7 @@
       <div class="scene-tools">
         <div class:ready={displayReady} class:pending={detectingDisplays} class="display-picker" role="status">
           <i aria-hidden="true" class:ready={displayReady} class:pending={detectingDisplays}></i>
-          <span class="display-status">{displayReady ? formatCount(ui, displays.length, "displayCountOne", "displayCountMany") : detectingDisplays ? ui("detectingDisplays") : ui("displayPreview")}</span>
+          <span class="display-status" use:changed={displayReady ? displays.length : detectingDisplays}>{displayReady ? formatCount(ui, displays.length, "displayCountOne", "displayCountMany") : detectingDisplays ? ui("detectingDisplays") : ui("displayPreview")}</span>
         </div>
         {#if mode === "hotzones"}<p>{ui("chooseArea")}</p>{:else if mode === "edge-hide"}<p>{ui("chooseEdge")}</p>{:else if mode === "gestures"}<p>{ui("drawGesture")}</p>{:else if mode === null}<p>{ui("chooseFeature")}</p>{/if}
       </div>
@@ -1725,11 +1720,10 @@
 
       {/if}
 
-      <nav class="mode-nav" aria-label={ui("featureNavigation")}>
+      <nav class="mode-nav" style:--segments={visibleNavigation.length} aria-label={ui("featureNavigation")}>
         {#each visibleNavigation as item (item)}
           <button aria-current={mode === item ? "page" : undefined} aria-label={navigationLabel(item)} title={navigationLabel(item)} data-feature-id={item} class:active={mode === item} on:click={() => openNavigationFeature(item)} type="button">
-            <NavGlyph id={item} />
-            <b>{navigationTabLabel(item)}</b>
+            <span class="nav-label"><NavGlyph id={item} /><b>{navigationTabLabel(item)}</b></span>
           </button>
         {/each}
       </nav>
@@ -1739,16 +1733,16 @@
 
     {#if mode !== null}
       {@const feature = mode === "hotzones" || mode === "edge-hide" || mode === "window-drag" || mode === "gestures" || mode === "floating-stash" || mode === "beautification" ? mode : null}
-      <aside aria-label={mode === "usage" ? ui("usageDetailsTitle") : mode === "more" ? ui("settingsLabel") : navigationLabel(mode)} bind:this={drawerElement} class:gesture-drawer={mode === "gestures"} class:settings-drawer={mode === "more"} class:feature-drawer={feature !== null} class="drawer" in:fly={{ x: 16, duration: reducedMotion ? 0 : 180 }}>
+      <aside aria-label={mode === "usage" ? ui("usageDetailsTitle") : mode === "more" ? ui("settingsLabel") : navigationLabel(mode)} bind:this={drawerElement} class:gesture-drawer={mode === "gestures"} class:settings-drawer={mode === "more"} class:feature-drawer={feature !== null} class="drawer" out:surface={'drawer'}>
         <header class="drawer-head">
           {#if feature}<NavGlyph id={feature} />{/if}
-          <div class="drawer-heading"><h2 class="drawer-title">{mode === "usage" ? ui("usageDetailsTitle") : mode === "more" ? ui("settingsLabel") : mode === "hotzones" ? ui("hotzoneTitle") : mode === "gestures" ? ui("gestureHeading") : navigationLabel(mode)}</h2>
+          <div class="drawer-heading"><h2 class="drawer-title" use:changed={mode}>{mode === "usage" ? ui("usageDetailsTitle") : mode === "more" ? ui("settingsLabel") : mode === "hotzones" ? ui("hotzoneTitle") : mode === "gestures" ? ui("gestureHeading") : navigationLabel(mode)}</h2>
             {#if mode !== "usage" && saveFeedbackKey}
-              <div class="save-feedback" class:error={saveFeedback === 'error' || saveFeedback === 'rejected'} class:applied={saveFeedback === 'applied'} role="status">
+              <div class="save-feedback" use:changed={saveFeedback} class:error={saveFeedback === 'error' || saveFeedback === 'rejected'} class:applied={saveFeedback === 'applied'} role="status">
                 {ui(saveFeedbackKey)}
                 {#if saveFeedback === 'error'}<button type="button" on:click={() => persist()}>{ui('saveRetry')}</button>{/if}
               </div>
-            {:else}{#if mode !== "edge-hide" && mode !== "window-drag" && mode !== "floating-stash" && mode !== "usage" && mode !== "more"}<p>{mode === "hotzones" ? `${zoneLabel(selectedZone)} · S${Math.max(0, displays.findIndex((item) => item.id === selectedDisplayId)) + 1}` : mode === "gestures" ? ui("gestureSubtitle") : mode === "beautification" ? ui("beautificationSubtitle") : mode === "window-layouts" ? ui("windowLayoutsSubtitle") : mode === "startup" ? ui("startupDescription") : ui("powerSubtitle")}</p>{/if}{/if}
+            {:else}{#if mode !== "edge-hide" && mode !== "window-drag" && mode !== "floating-stash" && mode !== "usage" && mode !== "more"}<p use:changed={mode === "hotzones" ? selectedZone + selectedDisplayId : mode}>{mode === "hotzones" ? `${zoneLabel(selectedZone)} · S${Math.max(0, displays.findIndex((item) => item.id === selectedDisplayId)) + 1}` : mode === "gestures" ? ui("gestureSubtitle") : mode === "beautification" ? ui("beautificationSubtitle") : mode === "window-layouts" ? ui("windowLayoutsSubtitle") : mode === "startup" ? ui("startupDescription") : ui("powerSubtitle")}</p>{/if}{/if}
           </div>
           <div class="drawer-head-actions">
             {#if mode === "edge-hide"}
@@ -1767,7 +1761,7 @@
         </header>
 
         {#key mode}
-          <div class="drawer-body" in:fade={{ duration: reducedMotion ? 0 : 140 }}>
+          <div class="drawer-body" in:surface={'pane'}>
             {#if mode === "hotzones"}
               <div class="feature-intro hotzone-master-intro">
                 <FeatureIntroCopy summary={ui("hotzoneSummary")} description={ui("hotzoneDescription")} detailsLabel={ui("featureDetails")} />
@@ -1807,7 +1801,7 @@
                 </div>
                 {#if hotzoneModifierDraft === null}
                 {#key `${selectedDisplayId}:${selectedZone}:${activeTrigger}:${modifierId(selectedHotzoneModifiers)}:${actionEditorRevision}`}
-                <div class="action-editor">
+                <div class="action-editor" in:surface={'pane'}>
                   <label><span>{ui("action")}</span><ActionPicker options={actionOptions()} value={presetIndex(currentAction())} onSelect={setActionPreset} /></label>
                   {#if currentAction().kind === "toggle-window-topmost"}{@render topmostPinOption()}{/if}
                   {#if currentAction().kind === "open-command" || (currentAction().kind === "shortcut" && !actionPresets.some((item) => item.kind === "shortcut" && item.value !== undefined && item.value === currentAction().value))}
@@ -1922,7 +1916,7 @@
                   </div>
                 </section>
 
-                <section class:screenshot-editor={activeGesture.mode === "region-screenshot"} class="gesture-editor">
+                <section class:screenshot-editor={activeGesture.mode === "region-screenshot"} class="gesture-editor" use:changed={activeGesture.id}>
                   <div class="gesture-paper-head">
                     <label><span>{ui("currentGesture")}</span><input aria-label={ui("gestureNameLabel")} value={gestureName(activeGesture)} on:input={renameGesture} /></label>
                     <span class:special={activeGesture.mode === "region-screenshot"} class="gesture-kind">{activeGesture.mode === "region-screenshot" ? ui("screenshotMode") : formatCount(ui, activeGesture.samples.length, "sampleCountOne", "sampleCountMany")}</span>
@@ -1995,22 +1989,22 @@
               {/if}
               <div class="power-summary" data-state={runtimeState}>
                 <div class="power-orb" class:on={runtimeState === "running"} class:warning={runtimeState === "missing" || runtimeState === "disconnected"} class:error={runtimeState === "error"} aria-hidden="true"><span></span></div>
-                <h2 aria-live="polite">{ui(runtimeLabelKey)}</h2>
+                <h2 aria-live="polite" use:changed={runtimeLabelKey}>{ui(runtimeLabelKey)}</h2>
               </div>
               <dl class="power-facts" aria-label={ui("currentState")}>
                 <div class="runtime-card"><dt>{ui("masterState")}</dt><dd><strong class:on={settings.enabled}>{settings.enabled ? ui("masterOn") : ui("masterOffState")}</strong><p>{ui("runtimeRulesBrief")}</p></dd></div>
                 <div class="runtime-card"><dt>{ui("helperSection")}</dt><dd><strong class:on={helperStatus === "connected"} class:warning={!helperInstallState.installed || (settings.enabled && helperStatus === "disconnected")}>{!helperInstallState.installed ? ui("runtimeHelperNotInstalled") : helperStatus === "connected" ? ui("connected") : helperStatus === "connecting" ? ui("connecting") : ui("disconnected")}</strong><p>{ui("runtimeHelperBrief")}</p></dd></div>
               </dl>
               {#if administratorModeSupported && helperElevated === null && settings.enabled}<p class="runtime-notice warning runtime-permission-warning" role="status">{ui("runtimePermissionUnknownHint")}</p>{/if}
-              {#if privilegeNotice}<p class="runtime-notice" role="status">{statusText(privilegeNotice, english)}</p>{/if}
-              {#if helperError}<div class="runtime-notice error" role="alert">{statusText(helperError, english)}</div>{:else if runtimeState === "disconnected"}<p class="runtime-notice warning" role="status">{ui("runtimeReconnectHint")}</p>{/if}
-              <div class="power-actions runtime-actions"><button class="apply" data-action={runtimePowerActive ? "stop" : "start"} disabled={switchingPrivilege || starting || stopping || (!runtimePowerActive && !helperInstallState.installed)} on:click={() => setPowerEnabled(!runtimePowerActive)} type="button">{runtimePowerActive ? ui("closeFeature") : ui("openFeature")}</button><button aria-live="polite" class:failed={connectionTestState === "failed"} class:success={connectionTestState === "success"} class:testing={connectionTestState === "testing"} class="quiet connection-test" disabled={helperStatus !== "connected" || connectionTestState === "testing"} on:click={runConnectionTest} type="button"><i aria-hidden="true"></i><span>{connectionTestState === "testing" ? ui("connectionTesting") : connectionTestState === "success" ? ui("connectionOk") : connectionTestState === "failed" ? ui("connectionFailed") : ui("connectionTest")}</span></button></div>
+              {#if privilegeNotice}<p class="runtime-notice" role="status" use:changed={privilegeNotice}>{statusText(privilegeNotice, english)}</p>{/if}
+              {#if helperError}<div class="runtime-notice error" role="alert" use:changed={helperError}>{statusText(helperError, english)}</div>{:else if runtimeState === "disconnected"}<p class="runtime-notice warning" role="status">{ui("runtimeReconnectHint")}</p>{/if}
+              <div class="power-actions runtime-actions"><button class="apply" data-action={runtimePowerActive ? "stop" : "start"} disabled={switchingPrivilege || starting || stopping || (!runtimePowerActive && !helperInstallState.installed)} on:click={() => setPowerEnabled(!runtimePowerActive)} type="button">{runtimePowerActive ? ui("closeFeature") : ui("openFeature")}</button><button aria-live="polite" class:failed={connectionTestState === "failed"} class:success={connectionTestState === "success"} class:testing={connectionTestState === "testing"} class="quiet connection-test" disabled={helperStatus !== "connected" || connectionTestState === "testing"} on:click={runConnectionTest} type="button"><i aria-hidden="true"></i><span use:changed={connectionTestState}>{connectionTestState === "testing" ? ui("connectionTesting") : connectionTestState === "success" ? ui("connectionOk") : connectionTestState === "failed" ? ui("connectionFailed") : ui("connectionTest")}</span></button></div>
               <details class="runtime-details">
                 <summary>{ui("runtimeDetails")}</summary>
                 <div class="runtime-details-body">
                   {#if helperPlatform}<div class="runtime-platform"><span>{ui("runtimePlatform")}</span><p>{helperPlatform.system} · {helperPlatform.architecture}{helperPlatform.session ? ` · ${helperPlatform.session}` : ""}</p><p>{unavailableCapabilityText(helperPlatform)}</p></div>{/if}
                   <div class="helper-meta"><span>{format(ui("helperVersion"), { version: helperInstallState.version })}</span><button on:click={() => openHelperPage("repository")} type="button">{ui("publicDownload")}</button><code>{helperInstallState.installDir ?? ui("helperInstallDirUnknown")}</code></div>
-                  <div class:error={Boolean(helperError)} class="status-rail"><div><span>{ui("recentAction")}</span><strong>{statusText(lastAction || "noAction", english)}</strong></div><div><span>{ui("currentState")}</span><strong aria-live="polite">{statusText(helperError, english) || renderedLastMessage}</strong></div></div>
+                  <div class:error={Boolean(helperError)} class="status-rail"><div><span>{ui("recentAction")}</span><strong use:changed={lastAction}>{statusText(lastAction || "noAction", english)}</strong></div><div><span>{ui("currentState")}</span><strong aria-live="polite" use:changed={helperError || renderedLastMessage}>{statusText(helperError, english) || renderedLastMessage}</strong></div></div>
                   <button class="quiet" on:click={copyDiagnostics} type="button">{ui("diagnostics")}</button>
                 </div>
               </details>
@@ -2058,8 +2052,8 @@
                     <p id="admin-startup-description">{ui("adminStartupDetail")}</p>
                   {/if}
                   {#if startupNotice || startup.error || adminStartup.error}<p role="status">{statusText(startupNotice || startup.error || adminStartup.error || "", english)}</p>{/if}
-                  {#if privilegeNotice}<p class="runtime-notice" role="status">{statusText(privilegeNotice, english)}</p>{/if}
-                  {#if helperError}<div class="runtime-notice error" role="alert">{statusText(helperError, english)}</div>{/if}
+                  {#if privilegeNotice}<p class="runtime-notice" role="status" use:changed={privilegeNotice}>{statusText(privilegeNotice, english)}</p>{/if}
+                  {#if helperError}<div class="runtime-notice error" role="alert" use:changed={helperError}>{statusText(helperError, english)}</div>{/if}
                 </section>
                 <div class="timing single"><label><span>{ui("pollInterval")}</span><div><input use:numberSetting={{ value: settings.pollIntervalMs, onChange: (value) => { settings.pollIntervalMs = value; persist(); } }} min="10" max="250" type="number" /><em>ms</em></div></label></div>
               </SettingsGroups>

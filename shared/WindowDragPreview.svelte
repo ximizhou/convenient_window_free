@@ -97,7 +97,7 @@
     <div class="drag-screen" bind:this={screen}>
       <button type="button" class="drag-window" bind:this={target} class:resizing={drag?.mode === 'resize'}
         aria-label={english ? 'Preview window. Arrow keys move, Shift and arrows resize.' : '预览窗口，方向键移动，Shift 加方向键缩放'}
-        style:left={box.x / width * 100 + '%'} style:top={box.y / height * 100 + '%'}
+        style:translate={`${box.x / box.w * 100}% ${box.y / box.h * 100}%`}
         style:width={box.w / width * 100 + '%'} style:height={box.h / height * 100 + '%'}
         on:pointerdown={begin} on:pointermove={track} on:pointerup={finish}
         on:pointercancel={finish} on:lostpointercapture={finish} on:keydown={keydown}
@@ -145,7 +145,7 @@
       radial-gradient(ellipse at 50% 25%, var(--accent-bg), transparent 80%), linear-gradient(153deg,var(--screen-a),var(--screen-b));
   }
   .drag-window {
-    position: absolute; padding: 0; border-radius: 7px; border: 1px solid var(--accent-line); overflow: hidden;
+    position: absolute; left: 0; top: 0; padding: 0; border-radius: 7px; border: 1px solid var(--accent-line); overflow: hidden;
     color: var(--accent-soft); background: var(--panel); box-shadow: var(--shadow-raise); box-sizing: border-box;
     touch-action: none; user-select: none; cursor: grab; transition: border-color var(--dur-fast);
   }
@@ -169,7 +169,7 @@
   .drag-reset:hover { background: var(--hover); color: var(--accent-soft); }
   .bindings, .bindings span { justify-content: center; }
   .bindings span { column-gap: 6px; }
-  kbd { font: inherit; padding: 3px 7px; background: var(--panel); border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 5px; }
+  kbd { transition: background-color var(--dur-fast), border-color var(--dur-fast), color var(--dur-fast); font: inherit; padding: 3px 7px; background: var(--panel); border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 5px; }
   .active kbd { color: var(--accent-soft); background: var(--accent-bg); border-color: var(--accent-line); }
   .compact { padding: 0; gap: 9px; font-size: var(--fs-xs); }
   .compact .monitor { max-width: 360px; }

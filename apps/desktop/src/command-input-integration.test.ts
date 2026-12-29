@@ -184,7 +184,7 @@ it.each(["hotzone", "gesture", "gesture-modifier-select", "gesture-modifier-add"
     writeFileSync(nodePath.join(directory, "run.mjs"), `
       import { Window } from 'happy-dom';
       const window = new Window();
-      for (const name of ['window', 'document', 'localStorage', 'Node', 'Text', 'Comment', 'Element', 'HTMLElement', 'HTMLInputElement', 'HTMLMediaElement', 'Event', 'KeyboardEvent', 'MutationObserver', 'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame']) {
+      for (const name of ['window', 'document', 'localStorage', 'Node', 'Text', 'Comment', 'Element', 'HTMLElement', 'HTMLInputElement', 'HTMLMediaElement', 'Event', 'CustomEvent', 'KeyboardEvent', 'MutationObserver', 'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame']) {
         globalThis[name] = name === 'window' ? window : window[name];
       }
       Object.defineProperty(globalThis, 'navigator', { value: window.navigator, configurable: true });

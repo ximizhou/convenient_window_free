@@ -1,5 +1,11 @@
 # Architecture
 
+## Motion and input
+
+The desktop and DSH settings panels use the timing and easing tokens in `shared/motion.css`. The motion helpers measure the current and final bounds once per layout change. Direct manipulation cancels the pending scene move. Native controls, focus and configuration updates remain independent of the presentation clock. The system reduced-motion preference takes effect during a transition as well as on startup.
+
+On Windows the helper checks client area animation preferences separately. Edge transitions skip missed frames and re-read the real window rectangle when the pointer reverses an eligible transition. The controller retains the original topmost state and the configured delay. Final placement also runs when animation is disabled.
+
 ## Usage statistics
 
 The usage page reads lifetime totals from the helper's per-action counts, independently of daily retention. An authenticated client with the `usageHistory` capability can request `usage.history.get` for the lifetime breakdown and at most 180 local calendar days of history. The response echoes the request ID in `usage.history.data.requestId`. Changing the 7, 30 or 90 day range affects only the trend and its previous-period comparison.

@@ -143,7 +143,7 @@
     <div class="sample-slot" class:front={state === 'active' || state === 'peek' || drag !== null} class:stashed={state === 'icon'} data-edge={state === 'icon' ? edge : null}
       style:--opacity={opacity / 100} style:--docked={config.dockedOpacity / 100}
       style:--size={`${icon}px`} style:--w={`${w}px`} style:--h={`${h}px`}
-      style:left={`${state === 'icon' ? ix : left}px`} style:top={`${state === 'icon' ? iy : top}px`}>
+      style:translate={`${state === 'icon' ? ix : left}px ${state === 'icon' ? iy : top}px`}>
     <button type="button" class="sample" class:expanded={state !== 'icon'} class:using={state === 'active'} class:moving={drag?.moved}
       aria-label={title} title={state === 'icon' ? title : undefined} aria-expanded={state !== 'icon'}
       on:pointerenter={enter} on:pointerleave={leave} on:pointerdown={down} on:pointermove={move}
@@ -168,11 +168,11 @@
     {/if}
     </div>
 <style>
-  .sample-slot { position: absolute; opacity: var(--opacity); }
+  .sample-slot { position: absolute; left: 0; top: 0; opacity: var(--opacity); }
   .sample-slot.stashed { z-index: 1; }
   .sample-slot.front { z-index: 2; }
-  .sample-slot[data-edge] { transition: opacity 100ms ease-out; }
-  .sample-slot[data-edge]:not(:hover, :has(:focus-visible)) { opacity: var(--docked); transition-duration: 150ms; }
+  .sample-slot[data-edge] { transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
+  .sample-slot[data-edge]:not(:hover, :has(:focus-visible)) { opacity: var(--docked); transition-duration: var(--dur-base); }
   .ordinal { position: absolute; bottom: 9%; left: 10%; background: #425267; color: white; font: 600 10px/14px system-ui; width: 14px; border-radius: 50%; pointer-events: none; }
   [data-edge="left"] .ordinal { left: auto; right: 10%; }
   [data-edge="bottom"] .ordinal { top: 9%; bottom: auto; }
@@ -183,19 +183,20 @@
   .sample-slot[data-edge="bottom"] { transform: translateY(50%); }
   .sample-slot[data-edge]:is(:hover, :has(:focus-visible)) { transform: none; }
   .sample-slot[data-edge]:not(:hover, :has(:focus-visible)) .unstash { opacity: 0; pointer-events: none; }
-  .unstash { position: absolute; top: 0; right: 0; width: 40%; aspect-ratio: 1; padding: 0; border: 1.5px solid white; border-radius: 50%; color: white; background: #425267; font: 600 13px/1 Arial, sans-serif; display: grid; place-items: center; cursor: pointer; }
+  .unstash { transition: opacity var(--dur-fast) var(--ease-out), background-color var(--dur-fast); position: absolute; top: 0; right: 0; width: 40%; aspect-ratio: 1; padding: 0; border: 1.5px solid white; border-radius: 50%; color: white; background: #425267; font: 600 13px/1 Arial, sans-serif; display: grid; place-items: center; cursor: pointer; }
   .unstash:hover, .unstash:focus-visible { background: #25384c; }
   .sample { padding: 0; border: 0; background: none; width: var(--size); height: var(--size); border-radius: 28%; display: grid; place-items: center; touch-action: none; user-select: none; }
   .sample:not(.expanded) { position: relative; background: #fffefb; box-shadow: 0 3px 8px #18335640, 0 1px 2px #1e305329, inset 0 0 0 1px #0000000b; cursor: grab; }
   .sample:not(.expanded):hover { box-shadow: 0 4px 12px #1833564f, 0 0 0 3px #ffffff5c; }
   .sample.moving { cursor: grabbing; }
+  .sample.moving .note, .sample.moving .note-icon { animation: none; }
   .sample:focus-visible { outline: 2px solid white; outline-offset: 3px; }
-  .note-icon { width: 80%; height: 80%; animation: appear .11s ease-out; }
+  .note-icon { width: 80%; height: 80%; animation: appear var(--dur-fast) var(--ease-out); }
   /* Match the native tile's 7% drag rim, including gaps in the artwork. */
   .tile-interior { position: absolute; inset: 7%; border-radius: 14%; }
   .note-icon { pointer-events: none; }
   .expanded { width: var(--w); height: var(--h); border-radius: 10px; }
-  .note { width: 100%; height: 100%; background: var(--panel); border-radius: inherit; overflow: hidden; text-align: left; box-shadow: 0 7px 26px #122b4e42, 0 0 0 1px #0001; color: var(--ink); animation: appear .125s cubic-bezier(.15,.8,.25,1); }
+  .note { width: 100%; height: 100%; background: var(--panel); border-radius: inherit; overflow: hidden; text-align: left; box-shadow: 0 7px 26px #122b4e42, 0 0 0 1px #0001; color: var(--ink); animation: appear var(--dur-base) var(--ease-out); }
   .using .note { outline: 2px solid var(--accent-soft); }
   .note-bar { display: flex; align-items: center; gap: 7px; padding: 10px 14px; font-size: 12px; color: var(--muted); background: var(--raised); cursor: move; }
   .note-bar i { width: 12px; height: 12px; background: linear-gradient(#ffbd41 32%, #ffe694 32%); border-radius: 3px; }

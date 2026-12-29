@@ -113,10 +113,17 @@
   function close(event?: Event): void {
     event?.preventDefault();
     if (busy) return;
-    ++generation;
+    const closing = ++generation;
     dialog.close();
-    preview = null;
-    issue = null;
+    // Native close releases modal focus immediately. Never clear a newer preview.
+    const clear = () => {
+      if (!alive || closing !== generation) return;
+      preview = null;
+      issue = null;
+    };
+    const exit = dialog.getAnimations?.().find(a => 'transitionProperty' in a && a.transitionProperty === 'opacity');
+    if (exit) void exit.finished.then(clear, clear);
+    else clear();
   }
   function handleDialogKeydown(event: KeyboardEvent): void {
     // Let the dialog's native cancel event handle Escape, not the App drawer.

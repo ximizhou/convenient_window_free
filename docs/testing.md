@@ -1,5 +1,11 @@
 # Testing
 
+## Motion and interruption
+
+Switch between the gesture pane and a narrow pane, reverse a close halfway through and immediately drag the divider. Check the edge position and hit targets during the change. Use Escape to dismiss one layer at a time. Close and reopen settings groups with the keyboard and verify that unsaved text stays intact. Test both themes, a short landscape viewport, narrow and wide layouts, and a live change of the system motion preference.
+
+With a long startup list, filter while items are arriving, press End, then repeat with Home or a new filter. Verify focus, scroll extent and expanded commands after resizing. Measure first use separately from repeated interactions and check frame intervals, layout time and long tasks. Use a disposable Windows window to verify edge reversal, delay, topmost state and final placement with animation disabled.
+
 ## Homepage screenshots
 
 The English and Chinese galleries show the desktop 0.6.17 production UI with simulated host and helper responses. Display names, window layouts, shortcuts and usage counts are examples. These screenshots document the interface. Native behavior requires separate Windows checks.
