@@ -1,0 +1,179 @@
+/* The same drawer is rendered by all three hosts. Derive the ink and surfaces
+   on the drawer so switching either the day or night palette recolors it in place. */
+.drawer:is(.settings-drawer, .feature-drawer) {
+  --settings-inset: 14px;
+  --settings-gap: 16px;
+  --drawer-icon: color-mix(in srgb, var(--accent-soft) 48%, color-mix(in srgb, var(--muted) 90%, var(--ink)));
+  --drawer-tint: color-mix(in srgb, var(--drawer-icon) 10%, var(--panel));
+  --drawer-control: color-mix(in srgb, var(--accent) 68%, var(--muted));
+  background: color-mix(in srgb, var(--surface) 60%, var(--bg));
+}
+:is(.settings-drawer, .feature-drawer) .drawer-head {
+  padding: 0 16px 0 20px; border: 0; background: transparent;
+}
+:is(.settings-drawer, .feature-drawer) .drawer-head .drawer-title { font-size: var(--fs-xl); }
+:is(.settings-drawer, .feature-drawer) .close-drawer {
+  width: 28px; height: 28px; border: 0; border-radius: 50%; background: var(--hover);
+}
+:is(.settings-drawer, .feature-drawer) .close-drawer:hover { background: var(--hover-strong); }
+:is(.settings-drawer, .feature-drawer) .drawer-body {
+  padding: 2px 6px calc(var(--settings-gap) + env(safe-area-inset-bottom, 0px));
+  scrollbar-gutter: stable both-edges;
+}
+@media (max-height: 639px) {
+  .drawer:is(.settings-drawer, .feature-drawer) { --settings-inset: 11px; --settings-gap: 8px; }
+  :is(.settings-drawer, .feature-drawer) .drawer-head .drawer-title { font-size: var(--fs-lg); }
+}
+
+/* Keep the native hit target and the grey, editable paused state. */
+:is(.settings-drawer, .feature-drawer) .mini-switch > span {
+  background: color-mix(in srgb, var(--muted) 9%, var(--surface));
+  border-color: var(--line); box-shadow: none;
+}
+:is(.settings-drawer, .feature-drawer) .mini-switch > span::after {
+  top: 2px; left: 2px; width: calc(var(--track-height) - 6px); height: calc(var(--track-height) - 6px);
+}
+:is(.settings-drawer, .feature-drawer) .mini-switch input:checked + span,
+.feature-drawer .gesture-enable .mini-switch input:checked + i,
+.feature-drawer .beauty-check input:checked ~ i {
+  border-color: transparent; background: var(--drawer-control); box-shadow: none;
+}
+
+.drawer.feature-drawer { grid-template-rows: auto minmax(0, 1fr); }
+.feature-drawer .drawer-head { min-height: 62px; padding: 8px 16px; }
+@media (max-height: 639px) {
+  .feature-drawer .drawer-head { min-height: 52px; padding-block: 5px; }
+}
+.feature-drawer .drawer-head > .nav-icon-svg {
+  width: 30px; height: 30px; padding: 6px; border-radius: var(--radius);
+  color: var(--drawer-icon); background: var(--drawer-tint); stroke-width: 2;
+}
+.feature-drawer .drawer-head p { margin-top: 1px; color: var(--muted); }
+.feature-drawer :is(.feature-intro, .gesture-intro) { margin: 0 4px; padding: 0 0 10px; border: 0; }
+.feature-drawer .feature-copy-heading { margin-top: 2px; }
+.feature-drawer .feature-details > summary { color: var(--drawer-icon); }
+.feature-drawer :is(.window-options, .edge-trigger-methods, .monitor-hotzone-settings,
+  .hotzone-hint-setting, .hotzone-geometry, .list-section, .drag-bindings, .drag-entry,
+  .advanced-settings, .gesture-catalog, .gesture-editor) {
+  padding: var(--settings-inset); border: 0; border-radius: var(--radius-lg);
+  background: var(--panel); box-shadow: none;
+}
+.feature-drawer :is(.list-section, .advanced-settings, .drag-entry) { margin-top: var(--settings-gap); }
+.feature-drawer :is(.setting-title, .subhead) { gap: 10px; align-items: center; }
+.feature-drawer :is(.setting-title, .subhead) > div { min-width: 0; overflow-wrap: anywhere; }
+.feature-drawer :is(.setting-title h2, .setting-title h3, .subhead h2, .drag-bindings span b, .advanced-settings > summary > span) {
+  font-size: calc(var(--fs-md) + 1px); font-weight: 500; line-height: 1.4;
+}
+.feature-drawer :is(.setting-title, .subhead) p { margin: 3px 0 0; line-height: 1.45; text-wrap: balance; }
+.feature-drawer .subhead > button { flex: none; max-width: 48%; padding-inline: 9px; }
+.feature-drawer .app-list { margin-top: 8px; }
+.feature-drawer .app-list .empty { margin: 0; line-height: 1.5; text-wrap: pretty; }
+.feature-drawer .advanced-settings { padding: 0; }
+.feature-drawer .advanced-settings > summary::after {
+  content: ''; position: absolute; width: 6px; height: 6px; top: 18px; right: 17px;
+  border: solid var(--faint); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg);
+}
+.feature-drawer .advanced-settings[open] > summary::after { transform: rotate(45deg); }
+.feature-drawer .drag-entry { color: var(--drawer-icon); font-size: var(--fs-md); }
+.feature-drawer .drag-entry:hover { color: var(--accent-soft); }
+
+/* One row per condition keeps the switch and its explanation together. */
+.feature-drawer :is(.window-options, .edge-trigger-methods, .drag-bindings) {
+  padding-block: 0;
+}
+.feature-drawer .window-options .setting-title,
+.feature-drawer .edge-trigger-method, .feature-drawer .drag-bindings > div {
+  padding: 11px 0;
+}
+.feature-drawer .window-options .setting-title + .setting-title,
+.feature-drawer .edge-trigger-method + .edge-trigger-method,
+.feature-drawer .drag-bindings > div + div { border-top: 1px solid var(--line); }
+.feature-drawer .edge-trigger-method { transition: opacity var(--dur-base); }
+.feature-drawer :is(.edge-trigger-heading, .hotzone-parameters) {
+  margin: var(--settings-gap) 4px 9px; padding: 0; border: 0;
+}
+.feature-drawer :is(.edge-trigger-heading, .hotzone-parameters) h2 { margin: 0; font-size: var(--fs-md); font-weight: 600; }
+.feature-drawer :is(.edge-trigger-heading, .hotzone-parameters) p { font-size: var(--fs-sm); line-height: 1.45; margin: 3px 0 0; color: var(--muted); }
+.feature-drawer .drag-bindings span small { font-size: var(--fs-sm); color: var(--muted); }
+.feature-drawer .drag-bindings select { font-size: var(--fs-sm); }
+
+/* Segmented controls share a subtle raised selection, including the dark themes. */
+.feature-drawer :is(.trigger-tabs, .direction-tabs, .beauty-materials) {
+  background: var(--raised); border: 0; border-radius: var(--radius); box-shadow: none; padding: 3px; gap: 3px;
+}
+.feature-drawer .trigger-tabs { margin: 0; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.feature-drawer .trigger-tabs button { min-width: 0; padding-inline: 1px; overflow-wrap: anywhere; }
+.feature-drawer :is(.trigger-tabs, .direction-tabs) button.active,
+.feature-drawer .material-card.chosen {
+  color: var(--drawer-icon); font-weight: 600; background: var(--chip-a); box-shadow: var(--shadow-raise);
+}
+.feature-drawer .modifier-variants { display: grid; gap: 8px; margin: 10px 0 0; }
+.feature-drawer .variant-tabs button { font-size: var(--fs-sm); }
+.feature-drawer .variant-tabs :is(button.active, .variant-add:enabled:not(:hover)) {
+  border-color: transparent; background: var(--drawer-tint); color: var(--drawer-icon); box-shadow: none;
+}
+.feature-drawer .variant-tabs .variant-add { font-size: var(--fs-xl); border-radius: 50%; }
+.feature-drawer .monitor-hotzone-settings .action-editor { padding: 10px 0; }
+.feature-drawer .action-state { padding-top: 0; }
+.feature-drawer .timing { padding-top: 10px; }
+.feature-drawer .hotzone-hint-setting { margin: 0; }
+.feature-drawer .hotzone-geometry { margin-top: 10px; }
+.feature-drawer .geometry-presets button { min-height: 32px; align-content: center; }
+@media (max-height: 639px) {
+  .feature-drawer .monitor-hotzone-settings .action-editor { padding-block: 7px; }
+  .feature-drawer .hotzone-geometry { margin-top: var(--settings-gap); }
+}
+
+/* Keep the recorded stroke and selected action as the focus of the editor. */
+.feature-drawer .gesture-workbench { margin-top: 0; }
+.feature-drawer .gesture-library { padding: 0; gap: 2px; }
+.feature-drawer .gesture-library button { border-color: transparent; padding-inline: 6px 10px; }
+.feature-drawer .gesture-library button.active:not(.screenshot) {
+  border-color: transparent; background: var(--drawer-tint); box-shadow: none;
+}
+.feature-drawer .gesture-library svg {
+  width: 40px; height: 40px; padding: 3px; border: 0; border-radius: var(--radius);
+  color: var(--drawer-icon); background: var(--surface);
+}
+.feature-drawer .gesture-library button.active svg { background: var(--panel); }
+.feature-drawer .gesture-section-head button { border-color: transparent; background: var(--drawer-tint); color: var(--drawer-icon); }
+.feature-drawer .gesture-section-head button:enabled:hover { background: var(--accent-bg); color: var(--accent-soft); }
+.feature-drawer .gesture-action .modifier-variants { margin-top: 0; }
+
+/* The taskbar material still uses its actual preview tint and opacity. */
+.feature-drawer .beauty-panel { --beauty-gap: 10px; gap: var(--beauty-gap); container-type: inline-size; }
+.feature-drawer .beauty-intro { margin: 0 4px; }
+.feature-drawer .beauty-intro h2 { font-size: var(--fs-lg); font-weight: 600; }
+.feature-drawer .beauty-intro p, .feature-drawer .beauty-material-detail { font-size: var(--fs-sm); }
+.feature-drawer .beauty-wallpaper {
+  position: relative; overflow: hidden; isolation: isolate;
+  border-radius: var(--radius-lg); height: clamp(88px, 16vh, 126px);
+  background: linear-gradient(135deg, var(--panel), color-mix(in srgb, var(--drawer-control) 50%, var(--panel)) 48%, var(--drawer-control));
+}
+.feature-drawer .orbit-one { background: linear-gradient(130deg, var(--panel), transparent); }
+.feature-drawer .orbit-two { background: linear-gradient(140deg, color-mix(in srgb, var(--button-text) 45%, transparent), transparent); }
+.feature-drawer .preview-caption { color: var(--ink); font-size: var(--fs-xs); }
+.feature-drawer .beauty-materials { background: var(--hover); }
+.feature-drawer .material-card { min-height: 40px; border: 0; background: none; box-shadow: none; }
+.feature-drawer .material-card:not(.chosen):hover { background: var(--hover); }
+.feature-drawer .material-card strong { font-size: var(--fs-sm); font-weight: 550; }
+@container (max-width: 324px) {
+  .feature-drawer .material-card:lang(en) { flex-direction: column; gap: 4px; }
+}
+.feature-drawer .material-solid .material-icon { background: var(--drawer-icon); }
+.feature-drawer .beauty-material-detail { margin: -3px 4px 2px; }
+.feature-drawer .beauty-controls { gap: 0; background: var(--panel); border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+.feature-drawer :is(.beauty-range, .beauty-color) { border: 0; background: none; padding: 12px; box-shadow: none; }
+.feature-drawer .beauty-controls.disabled { opacity: 1; }
+.feature-drawer .beauty-controls.disabled > label { opacity: .65; }
+.feature-drawer .beauty-controls strong { font-size: var(--fs-sm); color: var(--ink); }
+.feature-drawer .beauty-range input { accent-color: var(--drawer-control); }
+.feature-drawer .beauty-color small { font-size: var(--fs-xs); }
+.feature-drawer .beauty-check {
+  margin-top: calc(-1 * var(--beauty-gap)); background: var(--panel); border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  padding: 10px 12px; color: var(--ink); font-size: var(--fs-md);
+}
+.feature-drawer .beauty-check::before { content: ""; position: absolute; inset: 0 12px auto; height: 1px; background: var(--line); }
+.feature-drawer .beauty-check input { right: 12px; }
+.feature-drawer .beauty-actions button, .feature-drawer .beauty-safety summary { font-size: var(--fs-sm); }
+.feature-drawer .beauty-status, .feature-drawer .beauty-safety p { font-size: var(--fs-xs); }

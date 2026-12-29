@@ -2,6 +2,7 @@ import { mount } from 'svelte';
 
 import App from '../../desktop/src/App.svelte';
 import '../../desktop/src/styles.css';
+import '../../../shared/drawer-groups.css';
 import './panel.css';
 import {
   configureHostBridge,

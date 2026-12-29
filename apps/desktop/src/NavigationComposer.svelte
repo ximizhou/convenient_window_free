@@ -383,7 +383,7 @@
   }
   .composer-capacity b { font-weight: 600; }
   .composer-capacity i { font-style: normal; }
-  .composer-capacity.full { background: var(--accent-bg); color: var(--accent-soft); }
+  .composer-capacity.full { background: var(--drawer-tint); color: var(--drawer-icon); }
 
   .composer-stage { position: relative; width: 100%; height: var(--stage-height); min-height: var(--stage-height); }
   .composer-stage:has(.composer-bubble-button:hover),
@@ -395,7 +395,7 @@
   .composer-caption > em.alert { color: var(--danger); font-weight: 620; }
 
   .composer-tray { position: relative; display: flex; align-items: center; justify-content: center; height: var(--row-height); border-radius: var(--radius-lg); transition: border-color var(--dur-base) ease, background var(--dur-base) ease, box-shadow var(--dur-mid) ease; }
-  .composer-tray-active { border: 1px solid transparent; background: var(--accent-bg); }
+  .composer-tray-active { border: 1px solid transparent; background: var(--drawer-tint); }
   .composer-tray-hidden { background: var(--surface); }
   .composer-tray-active.rejected { border-color: color-mix(in srgb, var(--danger) 64%, transparent); background: linear-gradient(180deg, color-mix(in srgb, var(--danger-bg) 88%, var(--surface)), color-mix(in srgb, var(--danger-bg) 30%, var(--surface))); box-shadow: 0 0 0 1px color-mix(in srgb, var(--danger) 24%, transparent), 0 0 20px color-mix(in srgb, var(--danger) 24%, transparent), inset 0 1px 0 rgba(255, 255, 255, .28); animation: composer-reject-pulse 640ms var(--ease-out); }
   .composer-empty { color: var(--faint-text); font-size: var(--fs-xs); letter-spacing: .02em; pointer-events: none; }
@@ -423,7 +423,7 @@
     cursor: grab;
     touch-action: none;
     user-select: none;
-    color: var(--accent-soft);
+    color: var(--drawer-icon);
     box-shadow: 0 2px 4px var(--line), var(--highlight);
     transition: color var(--dur-fast) ease, border-color var(--dur-fast) ease, box-shadow var(--dur-base) ease, transform var(--dur-base) ease, background var(--dur-base) ease;
   }

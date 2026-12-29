@@ -1738,8 +1738,10 @@
     <WorkspaceSplitter workspace={workspaceElement} {mode} controls="workspace-preview" label={ui("resizePanes")} resetLabel={ui("resetPaneWidth")} />
 
     {#if mode !== null}
-      <aside aria-label={mode === "usage" ? ui("usageDetailsTitle") : mode === "more" ? ui("settingsLabel") : navigationLabel(mode)} bind:this={drawerElement} class:gesture-drawer={mode === "gestures"} class:settings-drawer={mode === "more"} class="drawer" in:fly={{ x: 16, duration: reducedMotion ? 0 : 180 }}>
+      {@const feature = mode === "hotzones" || mode === "edge-hide" || mode === "window-drag" || mode === "gestures" || mode === "floating-stash" || mode === "beautification" ? mode : null}
+      <aside aria-label={mode === "usage" ? ui("usageDetailsTitle") : mode === "more" ? ui("settingsLabel") : navigationLabel(mode)} bind:this={drawerElement} class:gesture-drawer={mode === "gestures"} class:settings-drawer={mode === "more"} class:feature-drawer={feature !== null} class="drawer" in:fly={{ x: 16, duration: reducedMotion ? 0 : 180 }}>
         <header class="drawer-head">
+          {#if feature}<NavGlyph id={feature} />{/if}
           <div class="drawer-heading"><h2 class="drawer-title">{mode === "usage" ? ui("usageDetailsTitle") : mode === "more" ? ui("settingsLabel") : mode === "hotzones" ? ui("hotzoneTitle") : mode === "gestures" ? ui("gestureHeading") : navigationLabel(mode)}</h2>
             {#if mode !== "usage" && saveFeedbackKey}
               <div class="save-feedback" class:error={saveFeedback === 'error' || saveFeedback === 'rejected'} class:applied={saveFeedback === 'applied'} role="status">
@@ -1817,7 +1819,7 @@
                 {/if}
                 <div class:single={activeTrigger !== "hover"} class="timing">{#if activeTrigger === "hover"}<label><span>{ui("hoverDelay")}</span><div><input use:numberSetting={{ key: `${displayReady}:${selectedDisplayId}:${selectedZone}:${activeTrigger}`, value: currentTriggerSlot().hoverDelayMs ?? settings.hoverDelayMs, onChange: (value) => setTriggerTiming("hoverDelayMs", value) }} min="0" max="3000" type="number" /><em>ms</em></div></label>{/if}<label><span>{ui("cooldown")}</span><div><input use:numberSetting={{ key: `${displayReady}:${selectedDisplayId}:${selectedZone}:${activeTrigger}`, value: currentTriggerSlot().cooldownMs ?? settings.actionCooldownMs, onChange: (value) => setTriggerTiming("cooldownMs", value) }} min="10" max="5000" type="number" /><em>ms</em></div></label></div>
                 </div>
-                <div class="subhead" style="margin-top:18px"><div><h2>{ui("hotzoneParameters")}</h2><p>{ui("hotzoneParametersDescription")}</p></div></div>
+                <div class="subhead hotzone-parameters"><div><h2>{ui("hotzoneParameters")}</h2><p>{ui("hotzoneParametersDescription")}</p></div></div>
                 <div class="setting-title hotzone-hint-setting"><div><h2>{ui("showHotzoneHint")}</h2><p>{ui("hotzoneHintDescription")}</p></div><label class="mini-switch"><input aria-label={ui("showHotzoneHint")} bind:checked={settings.showHotzoneHint} on:change={() => persist()} type="checkbox" /><span></span></label></div>
                 <HotzoneGeometryEditor
                   zone={currentDisplayHotzones.find((zone) => zone.id === selectedZone) ?? currentDisplayHotzones[0]}

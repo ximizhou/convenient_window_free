@@ -126,32 +126,14 @@
 
 <style>
   :global(.drawer.settings-drawer) {
-    --settings-inset: 14px;
     --settings-icon: 26px;
     --settings-row: clamp(39px, 8vh - 4px, 52px);
-    --settings-gap: 16px;
     grid-template-rows: 52px minmax(0, 1fr);
-    background: color-mix(in srgb, var(--surface) 60%, var(--bg));
   }
-  :global(.settings-drawer .drawer-head) { padding: 0 16px 0 20px; border: 0; background: transparent; }
   :global(.settings-drawer .drawer-heading) { display: flex; align-items: center; flex-wrap: wrap; gap: 0 12px; }
-  :global(.settings-drawer .drawer-head .drawer-title) { font-size: var(--fs-xl); }
-  :global(.settings-drawer .close-drawer) {
-    width: 28px; height: 28px; border: 0; border-radius: 50%; background: var(--hover);
-  }
-  :global(.settings-drawer .close-drawer:hover) { background: var(--hover-strong); }
-  :global(.settings-drawer .drawer-body) {
-    padding: 2px 6px calc(var(--settings-gap) + env(safe-area-inset-bottom, 0px));
-    scrollbar-gutter: stable both-edges; overflow-anchor: none; container-type: inline-size;
-  }
+  :global(.settings-drawer .drawer-body) { overflow-anchor: none; container-type: inline-size; }
   @media (max-height: 639px) {
-    :global(.drawer.settings-drawer) {
-      --settings-inset: 11px;
-      --settings-icon: 23px;
-      --settings-gap: 8px;
-      grid-template-rows: 42px minmax(0, 1fr);
-    }
-    :global(.settings-drawer .drawer-head .drawer-title) { font-size: var(--fs-lg); }
+    :global(.drawer.settings-drawer) { --settings-icon: 23px; grid-template-rows: 42px minmax(0, 1fr); }
   }
 
   .settings-groups { --icon-gap: 10px; }
@@ -188,14 +170,10 @@
   .settings-groups > :global(details > summary > b) { font-weight: 500; color: var(--ink); text-wrap: balance; }
   .settings-groups > :global(details > summary > svg:first-child) {
     width: var(--settings-icon); height: var(--settings-icon); padding: 4px; border-radius: var(--radius-sm);
-    color: var(--button-text); background: var(--tile, var(--accent)); stroke-width: 2;
+    color: var(--drawer-icon); background: var(--drawer-tint); stroke-width: 1.9;
   }
-  .appearance-settings { --tile: color-mix(in srgb, var(--accent) 68%, var(--danger)); }
-  .config-section { --tile: var(--amber); }
-  .display-settings { --tile: color-mix(in srgb, var(--green) 63%, var(--accent)); }
-  .access-settings { --tile: var(--faint); }
-  :global(:root[data-theme="dark"]) .settings-groups > :global(details > summary > svg:first-child) {
-    background: color-mix(in srgb, var(--tile, var(--accent)) 72%, var(--bg));
+  .settings-groups > :global(details[open] > summary > svg:first-child) {
+    color: var(--accent-soft); background: var(--accent-bg);
   }
   .settings-groups > :global(details > summary > svg:last-child) {
     color: var(--faint); transform: rotate(-90deg); transition: transform var(--dur-base) var(--ease-out);
