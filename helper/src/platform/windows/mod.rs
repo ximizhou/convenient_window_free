@@ -14,6 +14,26 @@ pub mod screenshot;
 pub mod topmost_pin;
 pub mod window;
 
+/// Read at the start of a transition. No polling or settings writes when idle.
+pub(crate) fn client_animations_enabled() -> bool {
+    use ::windows::Win32::Foundation::BOOL;
+    use ::windows::Win32::UI::WindowsAndMessaging::{
+        SystemParametersInfoW, SPI_GETCLIENTAREAANIMATION,
+    };
+    let mut enabled = BOOL::default();
+    // SAFETY: SPI_GETCLIENTAREAANIMATION writes one BOOL and retains no pointer.
+    unsafe {
+        SystemParametersInfoW(
+            SPI_GETCLIENTAREAANIMATION,
+            0,
+            Some(std::ptr::addr_of_mut!(enabled).cast()),
+            Default::default(),
+        )
+        .is_ok()
+            && enabled.as_bool()
+    }
+}
+
 pub(crate) use audio::adjust_system_volume;
 pub(crate) use brightness::{adjust_monitor_brightness, reset_software_brightness};
 pub use hints::*;

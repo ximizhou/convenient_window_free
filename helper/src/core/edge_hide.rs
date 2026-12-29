@@ -89,6 +89,20 @@ enum EdgeHideState {
     },
 }
 
+pub(crate) struct MotionPointer {
+    last: Point,
+    left_at: Option<Instant>,
+}
+
+impl MotionPointer {
+    pub(crate) fn new(last: Point) -> Self {
+        Self {
+            last,
+            left_at: None,
+        }
+    }
+}
+
 pub struct EdgeHideController {
     states: HashMap<WindowHandle, EdgeHideState>,
     restore_queue: VecDeque<EdgeHideCommand>,
@@ -1312,6 +1326,114 @@ impl EdgeHideController {
         }
     }
 
+    /// Only direct pointer intent can redirect a pending edge move. Relocation,
+    /// layout cleanup and foreground activation always keep their original goal.
+    pub(crate) fn redirect_motion(
+        &mut self,
+        command: EdgeHideCommand,
+        pointer: &mut MotionPointer,
+        cursor: Point,
+        now: Instant,
+        config: &EdgeHideConfig,
+        monitors: &[Monitor],
+        safe_foreground: impl FnOnce(WindowHandle) -> Option<bool>,
+    ) -> Option<EdgeHideCommand> {
+        let previous = std::mem::replace(&mut pointer.last, cursor);
+        match command {
+            EdgeHideCommand::Collapse { handle, rect } => {
+                if cursor == previous {
+                    return None;
+                }
+                let EdgeHideState::Collapsing {
+                    edge,
+                    restore_rect,
+                    hidden_rect,
+                    original_topmost,
+                    ..
+                } = *self.states.get(&handle)?
+                else {
+                    return None;
+                };
+                let hit = reveal_target(restore_rect, hidden_rect, edge, monitors)?;
+                if rect != hidden_rect || !hit.contains(cursor) || hit.contains(previous) {
+                    return None;
+                }
+                safe_foreground(handle)?;
+                pointer.left_at = None;
+                self.pointer_expansion = Some(handle);
+                self.states.insert(
+                    handle,
+                    EdgeHideState::Expanding {
+                        edge,
+                        restore_rect,
+                        hidden_rect,
+                        original_topmost,
+                        pointer_entered: true,
+                    },
+                );
+                Some(EdgeHideCommand::Restore {
+                    handle,
+                    rect: restore_rect,
+                    topmost: original_topmost,
+                })
+            }
+            EdgeHideCommand::Restore {
+                handle,
+                rect,
+                topmost,
+            } => {
+                if self.pointer_expansion != Some(handle) {
+                    return None;
+                }
+                let EdgeHideState::Expanding {
+                    edge,
+                    restore_rect,
+                    hidden_rect,
+                    original_topmost,
+                    ..
+                } = *self.states.get(&handle)?
+                else {
+                    return None;
+                };
+                if rect != restore_rect
+                    || topmost != original_topmost
+                    || restore_rect
+                        .inflate(config.trigger_distance.max(1))
+                        .contains(cursor)
+                {
+                    pointer.left_at = None;
+                    return None;
+                }
+                let since = *pointer.left_at.get_or_insert(now);
+                if now.saturating_duration_since(since)
+                    < Duration::from_millis(config.restore_delay_ms)
+                {
+                    return None;
+                }
+                pointer.left_at = None;
+                let was_foreground = safe_foreground(handle)?;
+                if was_foreground && config.keep_expanded_when_foreground {
+                    return None;
+                }
+                self.pointer_expansion = None;
+                self.states.insert(
+                    handle,
+                    EdgeHideState::Collapsing {
+                        edge,
+                        restore_rect,
+                        hidden_rect,
+                        original_topmost,
+                        was_foreground,
+                    },
+                );
+                Some(EdgeHideCommand::Collapse {
+                    handle,
+                    rect: hidden_rect,
+                })
+            }
+        }
+    }
+
     fn handle_collapsed(
         &mut self,
         cursor: Point,
@@ -1388,15 +1510,7 @@ impl EdgeHideController {
                 if !active_collapsed.contains(handle) {
                     return None;
                 }
-                let work_area =
-                    exposed_monitor_for_restore(*restore_rect, *edge, monitors)?.work_area;
-                let visible = strip_rect(*hidden_rect, work_area);
-                let hit = if visible.left >= visible.right || visible.top >= visible.bottom {
-                    edge_sense_rect(*restore_rect, work_area, *edge)
-                } else {
-                    visible
-                };
-                if hit.contains(cursor) {
+                if reveal_target(*restore_rect, *hidden_rect, *edge, monitors)?.contains(cursor) {
                     return Some((
                         *handle,
                         *edge,
@@ -1488,15 +1602,8 @@ impl EdgeHideController {
         // They often steal the foreground while the pointer is being moved over
         // the capture surface. Keep the edge-hidden window expanded until a normal
         // foreground window is observed again.
-        let foreground_is_overlay = foreground.is_some_and(|window| {
-            // Clicking the desktop is a normal leave action. Its shell surface
-            // covers the monitor, but is not a temporary capture/game overlay.
-            let desktop = window.class_name.eq_ignore_ascii_case("Progman")
-                || window.class_name.eq_ignore_ascii_case("WorkerW");
-            !desktop
-                && (window.transient
-                    || is_fullscreen_surface(window.rect, monitors, window.maximized))
-        });
+        let foreground_is_overlay =
+            foreground.is_some_and(|window| is_temporary_overlay(window, monitors));
 
         let target = self.states.iter_mut().find_map(|(handle, state)| {
             if let EdgeHideState::Expanded {
@@ -2054,6 +2161,13 @@ fn is_edge_exposed_for_rect(
     })
 }
 
+pub(crate) fn is_temporary_overlay(window: &WindowInfo, monitors: &[Monitor]) -> bool {
+    // A desktop click is a normal leave action, even when the shell fills a monitor.
+    let desktop = window.class_name.eq_ignore_ascii_case("Progman")
+        || window.class_name.eq_ignore_ascii_case("WorkerW");
+    !desktop && (window.transient || is_fullscreen_surface(window.rect, monitors, window.maximized))
+}
+
 fn is_fullscreen_surface(rect: Rect, monitors: &[Monitor], maximized: bool) -> bool {
     if maximized {
         return false;
@@ -2279,6 +2393,18 @@ fn strip_rect(hidden_rect: Rect, work_area: Rect) -> Rect {
     }
 }
 
+fn reveal_target(restore: Rect, hidden: Rect, edge: Edge, monitors: &[Monitor]) -> Option<Rect> {
+    let work = exposed_monitor_for_restore(restore, edge, monitors)?.work_area;
+    let visible = strip_rect(hidden, work);
+    Some(
+        if visible.left >= visible.right || visible.top >= visible.bottom {
+            edge_sense_rect(restore, work, edge)
+        } else {
+            visible
+        },
+    )
+}
+
 // A zero-width hidden window still needs a small hit target for reveal.
 fn edge_sense_rect(restore_rect: Rect, work_area: Rect, edge: Edge) -> Rect {
     const SENSE: i32 = 2;
@@ -2314,6 +2440,128 @@ fn edge_sense_rect(restore_rect: Rect, work_area: Rect, edge: Edge) -> Rect {
 mod tests {
     use super::*;
     use crate::config::{EdgeHideConfig, EdgeHideMonitorProfile};
+
+    #[test]
+    fn pointer_redirects_preserve_delay_hit_target_and_topmost_without_committing_a_stale_goal() {
+        let monitors = [monitor()];
+        let config = EdgeHideConfig {
+            enabled: true,
+            restore_delay_ms: 90,
+            ..Default::default()
+        };
+        let inside = Point { x: 3, y: 330 };
+        let outside = Point { x: 900, y: 900 };
+        let handle = WindowHandle(42);
+        let hidden = Rect {
+            left: -592,
+            top: 120,
+            right: 8,
+            bottom: 700,
+        };
+        let restore = Rect {
+            left: 0,
+            top: 120,
+            right: 600,
+            bottom: 700,
+        };
+        let now = Instant::now();
+        for topmost in [true, false] {
+            let mut controller = collapsed_controller_on_left_monitor();
+            let collapsed = EdgeHideCommand::Collapse {
+                handle,
+                rect: hidden,
+            };
+            let expanded = EdgeHideCommand::Restore {
+                handle,
+                rect: restore,
+                topmost,
+            };
+            controller.states.insert(
+                handle,
+                EdgeHideState::Collapsing {
+                    edge: Edge::Left,
+                    restore_rect: restore,
+                    hidden_rect: hidden,
+                    original_topmost: topmost,
+                    was_foreground: false,
+                },
+            );
+            let mut pointer = MotionPointer::new(inside);
+            let mut sample = |command, cursor, ms, safe| {
+                controller.redirect_motion(
+                    command,
+                    &mut pointer,
+                    cursor,
+                    now + Duration::from_millis(ms),
+                    &config,
+                    &monitors,
+                    |_| safe,
+                )
+            };
+            // Dropping inside the original strip does not immediately reopen it.
+            assert_eq!(sample(collapsed, inside, 0, Some(false)), None);
+            assert_eq!(sample(collapsed, outside, 10, Some(false)), None);
+            assert_eq!(sample(collapsed, inside, 20, None), None);
+            assert_eq!(sample(collapsed, outside, 30, Some(false)), None);
+            assert_eq!(sample(collapsed, inside, 40, Some(false)), Some(expanded));
+            assert_eq!(sample(expanded, outside, 50, Some(false)), None);
+            assert_eq!(sample(expanded, inside, 110, Some(false)), None);
+            assert_eq!(sample(expanded, outside, 120, Some(false)), None);
+            assert_eq!(sample(expanded, outside, 209, Some(false)), None);
+            assert_eq!(sample(expanded, outside, 210, Some(false)), Some(collapsed));
+            assert_eq!(sample(collapsed, inside, 230, Some(false)), Some(expanded));
+            controller.command_succeeded(expanded, EdgeHideLiveState::Visible(restore), now);
+            assert_eq!(controller.original_topmost(handle), Some(topmost));
+            assert!(matches!(
+                controller.states[&handle],
+                EdgeHideState::Expanded { .. }
+            ));
+        }
+    }
+
+    #[test]
+    fn foreground_protection_and_non_pointer_restore_cannot_be_reversed_by_leaving() {
+        let monitors = [monitor()];
+        let config = EdgeHideConfig {
+            enabled: true,
+            restore_delay_ms: 0,
+            keep_expanded_when_foreground: true,
+            ..Default::default()
+        };
+        let inside = Point { x: 3, y: 330 };
+        let outside = Point { x: 900, y: 900 };
+        let now = Instant::now();
+        let mut controller = collapsed_controller_on_left_monitor();
+        let restore = controller
+            .tick(now, &config, inside, &monitors, None)
+            .unwrap();
+        let mut pointer = MotionPointer::new(inside);
+        assert_eq!(
+            controller.redirect_motion(
+                restore,
+                &mut pointer,
+                outside,
+                now,
+                &config,
+                &monitors,
+                |_| Some(true)
+            ),
+            None
+        );
+        controller.pointer_expansion = None;
+        assert_eq!(
+            controller.redirect_motion(
+                restore,
+                &mut pointer,
+                outside,
+                now,
+                &config,
+                &monitors,
+                |_| Some(false)
+            ),
+            None
+        );
+    }
 
     #[test]
     fn zero_strip_keeps_a_two_pixel_reveal_hit_target() {

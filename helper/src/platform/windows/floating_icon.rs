@@ -44,8 +44,8 @@ const DRAG_DISTANCE: i32 = 4;
 const WM_MOUSELEAVE_MESSAGE: u32 = 0x02a3;
 const WM_MOUSEHOVER_MESSAGE: u32 = 0x02a1;
 const FADE_TIMER: usize = 1;
-const FADE_IN: Duration = Duration::from_millis(100);
-const FADE_OUT: Duration = Duration::from_millis(150);
+const FADE_IN: Duration = Duration::from_millis(120);
+const FADE_OUT: Duration = Duration::from_millis(160);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Edge {
@@ -216,7 +216,8 @@ impl Fade {
         if elapsed >= self.duration {
             return (self.to, true);
         }
-        let mix = elapsed.as_secs_f64() / self.duration.as_secs_f64();
+        let progress = elapsed.as_secs_f64() / self.duration.as_secs_f64();
+        let mix = 1.0 - (1.0 - progress).powi(3);
         (
             (f64::from(self.from) + (f64::from(self.to) - f64::from(self.from)) * mix).round()
                 as u8,
@@ -1025,7 +1026,12 @@ fn reveal(icon: WindowHandle, revealed: bool) {
         }
         item.revealed = revealed;
         let target = if revealed { config.free } else { config.docked };
-        item.fade = (item.alpha != target).then(|| Fade {
+        if item.alpha == target || !super::client_animations_enabled() {
+            item.alpha = target;
+            item.fade = None;
+            return true;
+        }
+        item.fade = Some(Fade {
             from: item.alpha,
             to: target,
             start: Instant::now(),
@@ -1968,27 +1974,18 @@ mod tests {
             start,
             duration: FADE_IN,
         };
-        let halfway = start + Duration::from_millis(50);
-        assert_eq!(fade_in.sample(halfway), (192, false));
-        assert_eq!(
-            fade_in.sample(start + Duration::from_millis(100)),
-            (255, true)
-        );
+        let halfway = start + FADE_IN / 2;
+        assert_eq!(fade_in.sample(halfway), (239, false));
+        assert_eq!(fade_in.sample(start + FADE_IN), (255, true));
         let fade_out = Fade {
             from: fade_in.sample(halfway).0,
             to: 128,
             start: halfway,
             duration: FADE_OUT,
         };
-        assert_eq!(fade_out.sample(halfway), (192, false));
-        assert_eq!(
-            fade_out.sample(halfway + Duration::from_millis(75)),
-            (160, false)
-        );
-        assert_eq!(
-            fade_out.sample(halfway + Duration::from_millis(150)),
-            (128, true)
-        );
+        assert_eq!(fade_out.sample(halfway), (239, false));
+        assert_eq!(fade_out.sample(halfway + FADE_OUT / 2), (142, false));
+        assert_eq!(fade_out.sample(halfway + FADE_OUT), (128, true));
     }
 
     #[test]

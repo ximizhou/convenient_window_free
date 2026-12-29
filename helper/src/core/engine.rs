@@ -2,7 +2,8 @@ use crate::config::{ActionKind, AppConfig, HotzoneId, HotzoneSetting, TriggerKin
 use crate::config::{GestureMode, GestureTriggerButton, MouseButton};
 use crate::core::actions::ActionDispatcher;
 use crate::core::edge_hide::{
-    EdgeHideCommand, EdgeHideController, EdgeHideInput, EdgeHideLiveState,
+    is_temporary_overlay, EdgeHideCommand, EdgeHideController, EdgeHideInput, EdgeHideLiveState,
+    MotionPointer,
 };
 use crate::core::floating_stash;
 use crate::core::gesture::{path_length_pixels, GestureRecognizer};
@@ -488,6 +489,7 @@ impl Engine {
                                     suppress_foreground_restore,
                                 },
                                 &mut edge_hide_live_states,
+                                || platform::cursor_position().ok(),
                             );
                             if let Some(usage) = &self.usage {
                                 let count = edge_hide.sample_views(
@@ -1088,6 +1090,7 @@ impl Engine {
         foreground: Option<&platform::WindowInfo>,
         input: EdgeHideInput,
         live_states: &mut HashMap<platform::WindowHandle, EdgeHideLiveState>,
+        mut sample_cursor: impl FnMut() -> Option<platform::Point>,
     ) {
         let drop_window = edge_hide
             .released_top_handle()
@@ -1108,7 +1111,7 @@ impl Engine {
                 return;
             }
         }
-        if let Some(command) = top_drop.or_else(|| {
+        if let Some(mut command) = top_drop.or_else(|| {
             edge_hide.tick_with_live_state(
                 now,
                 &config.edge_hide,
@@ -1119,10 +1122,40 @@ impl Engine {
                 |handle, _| cached_edge_hide_live_state(live_states, handle),
             )
         }) {
-            match execute_edge_hide_command(
-                command,
-                config.edge_hide.animation_enabled,
+            let mut pointer = MotionPointer::new(cursor);
+            match execute_edge_motion(
+                &mut command,
+                config.edge_hide.animation_enabled && config.edge_hide.enabled,
                 Duration::from_millis(config.edge_hide.animation_duration_ms),
+                |pending| {
+                    let current = sample_cursor()?;
+                    edge_hide.redirect_motion(
+                        pending,
+                        &mut pointer,
+                        current,
+                        Instant::now(),
+                        &config.edge_hide,
+                        monitors,
+                        |handle| {
+                            // Check expensive foreground/drag guards only on a new reversal intent.
+                            let buttons = platform::input_state();
+                            if buttons.left_down
+                                || buttons.right_down
+                                || platform::native_window_move_size_active(handle)
+                            {
+                                return None;
+                            }
+                            let (focused, front) = platform::foreground_window_snapshot().ok()?;
+                            if front
+                                .as_ref()
+                                .is_some_and(|window| is_temporary_overlay(window, monitors))
+                            {
+                                return None;
+                            }
+                            Some(focused == Some(handle))
+                        },
+                    )
+                },
             ) {
                 Ok((kind, rect)) => {
                     let handle = edge_hide_command_handle(command);
@@ -1256,53 +1289,79 @@ fn engine_poll_interval(configured_ms: u64, dragging: bool) -> Duration {
 const EDGE_HIDE_ANIMATION_DURATION: Duration = Duration::from_millis(160);
 
 fn execute_edge_hide_command(
-    command: EdgeHideCommand,
+    mut command: EdgeHideCommand,
     animated: bool,
     duration: Duration,
 ) -> Result<(&'static str, platform::Rect)> {
-    let (handle, rect, topmost, kind) = match command {
-        EdgeHideCommand::Collapse { handle, rect } => (handle, rect, true, "edge-hide.collapse"),
-        EdgeHideCommand::Restore {
-            handle,
-            rect,
-            topmost,
-        } => (handle, rect, topmost, "edge-hide.restore"),
-    };
-    let from = if animated {
-        platform::window_info_for_handle(handle)
-            .ok()
-            .flatten()
-            .map(|window| window.rect)
-            .unwrap_or(rect)
-    } else {
-        rect
-    };
-    animate_edge_hide_window(handle, from, rect, topmost, animated, duration)?;
-    Ok((kind, rect))
+    execute_edge_motion(&mut command, animated, duration, |_| None)
 }
 
-fn animate_edge_hide_window(
-    handle: platform::WindowHandle,
-    from: platform::Rect,
-    to: platform::Rect,
-    topmost: bool,
+fn execute_edge_motion(
+    command: &mut EdgeHideCommand,
     animated: bool,
     duration: Duration,
-) -> Result<()> {
-    run_edge_hide_transition(
-        from,
-        to,
-        animated,
-        duration,
-        |rect, final_frame, move_only| {
-            if final_frame {
-                platform::set_window_rect_topmost(handle, rect, topmost)
-            } else {
-                apply_motion_frame(handle, rect, move_only)
+    mut redirect: impl FnMut(EdgeHideCommand) -> Option<EdgeHideCommand>,
+) -> Result<(&'static str, platform::Rect)> {
+    #[cfg(target_os = "windows")]
+    let animated = animated && platform::client_animations_enabled();
+    let start = Instant::now();
+    let budget = duration + EDGE_HIDE_ANIMATION_DURATION;
+    let mut segment = duration;
+    loop {
+        let (handle, rect, topmost, kind) = match *command {
+            EdgeHideCommand::Collapse { handle, rect } => {
+                (handle, rect, true, "edge-hide.collapse")
             }
-        },
-        std::thread::sleep,
-    )
+            EdgeHideCommand::Restore {
+                handle,
+                rect,
+                topmost,
+            } => (handle, rect, topmost, "edge-hide.restore"),
+        };
+        let from = if animated {
+            platform::window_info_for_handle(handle)
+                .ok()
+                .flatten()
+                .map(|window| window.rect)
+                .unwrap_or(rect)
+        } else {
+            rect
+        };
+        let segment_start = Instant::now();
+        let mut next = None;
+        run_edge_hide_transition(
+            from,
+            rect,
+            animated,
+            segment,
+            |frame, final_frame, move_only| {
+                if final_frame {
+                    platform::set_window_rect_topmost(handle, frame, topmost)
+                } else {
+                    apply_motion_frame(handle, frame, move_only)
+                }
+            },
+            |deadline| {
+                if let Some(remaining) = deadline.checked_sub(segment_start.elapsed()) {
+                    std::thread::sleep(remaining);
+                }
+                next = redirect(*command);
+                next.is_none().then(|| segment_start.elapsed())
+            },
+        )?;
+        let Some(reversed) = next else {
+            return Ok((kind, rect));
+        };
+        // Re-read the OS rectangle, never the abandoned goal. Bound this
+        // synchronous operation even if the pointer repeatedly crosses the edge.
+        *command = reversed;
+        segment = duration
+            .min(EDGE_HIDE_ANIMATION_DURATION)
+            .min(budget.saturating_sub(start.elapsed()));
+        if segment < Duration::from_millis(32) {
+            segment = Duration::ZERO;
+        }
+    }
 }
 
 fn apply_motion_frame(
@@ -1324,29 +1383,38 @@ fn run_edge_hide_transition(
     animated: bool,
     duration: Duration,
     mut move_window: impl FnMut(platform::Rect, bool, bool) -> Result<()>,
-    mut sleep: impl FnMut(Duration),
+    mut wait_until: impl FnMut(Duration) -> Option<Duration>,
 ) -> Result<()> {
-    if !animated || from == to {
+    if !animated || from == to || duration < Duration::from_millis(1) {
         return move_window(to, true, false);
     }
-    let frames = (duration.as_millis() / 16).clamp(4, 50) as i32;
-    let frame_duration = duration / frames as u32;
+    let frames = (duration.as_millis() / 16).clamp(4, 50) as u32;
+    let frame_duration = duration / frames;
     let mut applied = from;
-    for frame in 1..=frames {
-        let progress = frame as f64 / frames as f64;
+    let mut elapsed = Duration::ZERO;
+    // Pace against the original start time so slow windows cannot accumulate
+    // delays. Present the current position once, never replay missed frames.
+    loop {
+        let final_frame = elapsed >= frame_duration * (frames - 1);
+        let progress = ((elapsed + frame_duration).as_secs_f64() / duration.as_secs_f64()).min(1.0);
         let eased = 1.0 - (1.0 - progress).powi(3);
-        let final_frame = frame == frames;
         let rect = interpolate_edge_hide_rect(from, to, eased, final_frame);
         if final_frame || rect != applied {
             let move_only = rect.width() == applied.width() && rect.height() == applied.height();
             move_window(rect, final_frame, move_only)?;
             applied = rect;
         }
-        if !final_frame {
-            sleep(frame_duration);
+        if final_frame {
+            return Ok(());
         }
+        let next = (elapsed.as_nanos() / frame_duration.as_nanos()) as u32 + 1;
+        let deadline = frame_duration * next;
+        // A redirection supersedes this goal, including its topmost flag.
+        let Some(actual) = wait_until(deadline) else {
+            return Ok(());
+        };
+        elapsed = actual.max(deadline);
     }
-    Ok(())
 }
 
 fn interpolate_edge_hide_rect(
@@ -2080,6 +2148,7 @@ mod tests {
                     foreground,
                     EdgeHideInput::default(),
                     &mut HashMap::new(),
+                    || Some(cursor),
                 );
             };
         let target = platform::window_info_for_handle(handle).unwrap().unwrap();
@@ -2137,6 +2206,53 @@ mod tests {
             );
             now = finished + Duration::from_millis(101);
         }
+        // Exercise a real HWND without moving the user's cursor or changing
+        // system settings. Only the pointer samples and foreground are injected.
+        let strip = Point { x: 2, y: 200 };
+        let monitors = std::slice::from_ref(&monitor);
+        config.edge_hide.restore_delay_ms = 0;
+        let mut command = controller
+            .tick(now, &config.edge_hide, strip, monitors, Some(&desktop))
+            .unwrap();
+        let mut pointer = MotionPointer::new(strip);
+        let mut changes = 0;
+        let (kind, rect) = execute_edge_motion(
+            &mut command,
+            true,
+            EDGE_HIDE_ANIMATION_DURATION,
+            |pending| {
+                let cursor = if changes == 0 { outside } else { strip };
+                let reversed = controller.redirect_motion(
+                    pending,
+                    &mut pointer,
+                    cursor,
+                    now,
+                    &config.edge_hide,
+                    monitors,
+                    |_| Some(false),
+                );
+                if reversed.is_some() {
+                    changes += 1;
+                }
+                reversed
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            changes,
+            if platform::client_animations_enabled() {
+                2
+            } else {
+                0
+            }
+        );
+        assert_eq!(kind, "edge-hide.restore");
+        assert_eq!(rect, target.rect);
+        let actual = platform::window_info_for_handle(handle).unwrap().unwrap();
+        assert_eq!((actual.rect, actual.topmost), (target.rect, target.topmost));
+        assert!(controller
+            .command_succeeded(command, EdgeHideLiveState::Visible(actual.rect), now)
+            .is_none());
     }
 
     #[cfg(target_os = "windows")]
@@ -2305,7 +2421,10 @@ mod tests {
                     moves.push((rect, final_frame));
                     Ok(())
                 },
-                |duration| sleeps.push(duration),
+                |deadline| {
+                    sleeps.push(deadline);
+                    Some(deadline)
+                },
             )
             .unwrap();
             assert_eq!(moves.last(), Some(&(to, true)));
@@ -2347,7 +2466,10 @@ mod tests {
                 moves.push((rect, final_frame, move_only));
                 Ok(())
             },
-            |_| waits += 1,
+            |deadline| {
+                waits += 1;
+                Some(deadline)
+            },
         )
         .unwrap();
         assert_eq!(moves, [(to, false, true), (to, true, true)]);
@@ -2382,14 +2504,104 @@ mod tests {
                     }
                     Ok(())
                 },
-                |wait| waits.push(wait),
+                |deadline| {
+                    waits.push(deadline);
+                    Some(deadline)
+                },
             )
             .unwrap();
             assert_eq!(final_rect, Some(to));
-            let total: Duration = waits.into_iter().sum();
+            assert!(waits.windows(2).all(|pair| pair[0] < pair[1]));
+            let total = *waits.last().unwrap();
             assert!(total <= Duration::from_millis(ms));
             assert!(total + Duration::from_millis(20) >= Duration::from_millis(ms));
         }
+    }
+
+    #[test]
+    fn reversing_does_not_commit_the_abandoned_position_or_topmost_flag() {
+        let from = Rect {
+            left: 0,
+            top: 0,
+            right: 200,
+            bottom: 100,
+        };
+        let to = Rect {
+            left: -195,
+            right: 5,
+            ..from
+        };
+        let mut frames = Vec::new();
+        run_edge_hide_transition(
+            from,
+            to,
+            true,
+            EDGE_HIDE_ANIMATION_DURATION,
+            |rect, commit, _| {
+                frames.push((rect, commit));
+                Ok(())
+            },
+            |deadline| (deadline < Duration::from_millis(48)).then_some(deadline),
+        )
+        .unwrap();
+        assert_eq!(frames.len(), 3);
+        let current = frames.last().unwrap().0;
+        assert!(current.left > to.left && current.left < from.left);
+        run_edge_hide_transition(
+            current,
+            from,
+            true,
+            EDGE_HIDE_ANIMATION_DURATION,
+            |rect, commit, _| {
+                frames.push((rect, commit));
+                Ok(())
+            },
+            Some,
+        )
+        .unwrap();
+        assert_eq!(frames.iter().filter(|(_, commit)| *commit).count(), 1);
+        assert_eq!(frames.last(), Some(&(from, true)));
+        assert!(frames[3].0.left > current.left && frames[3].0.left < from.left);
+    }
+
+    #[test]
+    fn a_stalled_window_skips_missed_frames_and_still_commits_once() {
+        let from = Rect {
+            left: 100,
+            top: 0,
+            right: 200,
+            bottom: 100,
+        };
+        let to = Rect {
+            left: 0,
+            right: 100,
+            ..from
+        };
+        let mut moves = Vec::new();
+        let mut deadlines = Vec::new();
+        run_edge_hide_transition(
+            from,
+            to,
+            true,
+            Duration::from_millis(160),
+            |rect, last, _| {
+                moves.push((rect.left, last));
+                Ok(())
+            },
+            |deadline| {
+                deadlines.push(deadline.as_millis());
+                Some(Duration::from_millis(if deadlines.len() == 1 {
+                    75
+                } else {
+                    185
+                }))
+            },
+        )
+        .unwrap();
+        assert_eq!(deadlines, [16, 80]);
+        assert_eq!(moves.len(), 3);
+        assert!(moves[0].0 > moves[1].0 && moves[1].0 > 0);
+        assert_eq!(moves[2], (0, true));
     }
 
     #[test]
