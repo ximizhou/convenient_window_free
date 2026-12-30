@@ -1,8 +1,8 @@
 # Release Process
 
-[Desktop 0.6.17](release-notes/0.6.17.md) is the current stable release for Windows 11 x64. Desktop, helper and DSH were promoted on December 27, 2026. [Desktop 0.6.16](release-notes/0.6.16.md) is available for rollback.
+[Desktop 0.6.18](release-notes/0.6.18.md) is the current stable release for Windows 11 x64. Desktop, helper and DSH were promoted on December 30, 2026. [Desktop 0.6.17](release-notes/0.6.17.md) is available for rollback.
 
-[Version 0.6.14](release-notes/0.6.14.md) is the previous stable release. Its desktop build came from `f021e029dc7f17350649fa083cbc42b8cf55c61e` and its helper from `fb02745a69098b90758c871eb6182a7844b42c23`. [Version 0.6.13](release-notes/0.6.13.md) used `94743e2b386ccefaa2140c48d5d79433976afc28` for both.
+[Version 0.6.14](release-notes/0.6.14.md) is an older stable release. Its desktop build came from `f021e029dc7f17350649fa083cbc42b8cf55c61e` and its helper from `fb02745a69098b90758c871eb6182a7844b42c23`. [Version 0.6.13](release-notes/0.6.13.md) used `94743e2b386ccefaa2140c48d5d79433976afc28` for both.
 
 Give each major feature its own heading in the versioned notes, with an entry point, defaults and a concrete use case. Check the rendered “What's new” section on the GitHub Release. For corrections, edit the notes and existing release body. Compare the tag, Latest status, asset IDs, sizes and SHA-256 digests before and after. Never rebuild a release for documentation changes.
 
@@ -17,7 +17,9 @@ DSH packages follow an independent [release process](#dsh-plugin-releases). The 
 
 ## DSH plugin releases
 
-[DSH 0.3.8](release-notes/dsh-0.3.8.md) is the current stable plugin on [GitHub](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.8). It supports DSH `0.4.0-rc.1` and the previously supported Windows x64 hosts, and bundles the 0.6.17 engine. The accepted archive is 7,463,912 bytes with SHA-256 `0a7bb26b3317a0c9ad9185c53fc347cf9ef67bfea87fcdb4457935b577382056`. npm 0.3.8 was not published, so use the fixed GitHub TGZ installation command in the release note.
+[DSH 0.3.9](release-notes/dsh-0.3.9.md) supports Windows x64 DSH `0.4.0-rc.2` and bundles engine 0.6.18. [GitHub](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.9) and [npm](https://www.npmjs.com/package/dsh-convenient-window/v/0.3.9) serve the same archive (7,483,274 bytes, SHA-256 `dc2ff0570ecd486327df548c53c687ce98fade1f89b19c28d7f26d01d1cd8f41`). [Trusted Publishing](https://github.com/ximizhou/convenient_window_free/actions/runs/52657561790) and an isolated installation from npm passed. The five community catalog sources still listed 0.3.7 at publication. See [installation instructions](../apps/dsh-plugin/README.md#安装).
+
+[DSH 0.3.8](release-notes/dsh-0.3.8.md) is available on [GitHub](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.8). It supports DSH `0.4.0-rc.1` and the previously supported Windows x64 hosts, and bundles the 0.6.17 engine. The accepted archive is 7,463,912 bytes with SHA-256 `0a7bb26b3317a0c9ad9185c53fc347cf9ef67bfea87fcdb4457935b577382056`. npm 0.3.8 was not published, so use the fixed GitHub TGZ installation command in the release note.
 
 [DSH 0.3.7](release-notes/dsh-0.3.7.md) is available on [GitHub](https://github.com/ximizhou/convenient_window_free/releases/tag/dsh-v0.3.7) and [npm](https://www.npmjs.com/package/dsh-convenient-window/v/0.3.7). It adds Windows x64 support for DSH 0.3.0-rc.5 with engine 0.6.16. Isolated checks passed for fresh installation, upgrade from 0.3.6, and sidebar loading after restart. The GitHub and npm archives match SHA-256 `d2af969a9739fe0713baf5aa7bca63520658ba3012c79b882c5ae4bc05dd8277`. All five community catalog sources listed 0.3.6 at publication.
 
